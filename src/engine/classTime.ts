@@ -1,7 +1,10 @@
 // 반 시간 규칙. SPEC_students 1장, 3.2. 순수 함수.
 // 교실이 하나라 같은 요일에 시간이 겹치는 반은 있을 수 없다.
 
+/** 기본 수업 길이(분). 반마다 다르면 classMinutes로 읽는다 */
 export const CLASS_MINUTES = 50;
+export const MIN_LESSON_MINUTES = 30;
+export const MAX_LESSON_MINUTES = 120;
 /** 앞 반 종료와 다음 반 시작 사이 최소 간격(미만이면 경고) */
 export const MIN_GAP_MINUTES = 10;
 
@@ -33,13 +36,57 @@ export function startTimeOptions(from = '09:00', to = '21:00'): string[] {
   return out;
 }
 
-export interface TimedClass {
+/** 반의 수업 길이 설정(SPEC_students 3.4). 모두 비면 50분 */
+export interface LessonLength {
+  lessonMinutes?: number;
+  /** 기간 한정 시작·끝 수업월('YYYY-MM'). 둘 다 비면 기간 없이 항상 lessonMinutes */
+  minutesFrom?: string | null;
+  minutesTo?: string | null;
+}
+
+export interface TimedClass extends LessonLength {
   id: string;
   weekday: number;
   startTime: string;
   openedOn: string | null;
   closedOn: string | null;
 }
+
+/** 수업 길이로 쓸 수 있는 값인지(30~120분, 10분 단위) */
+export const isValidLessonMinutes = (m: number) => Number.isInteger(m) && m >= MIN_LESSON_MINUTES && m <= MAX_LESSON_MINUTES && m % 10 === 0;
+
+/** 길이를 따로 정했는지(50분이 아니거나 기간 한정이 있음) */
+export const hasCustomLength = (c: LessonLength) => (c.lessonMinutes ?? CLASS_MINUTES) !== CLASS_MINUTES;
+
+/** 기간 한정이 있는지 */
+export const hasLengthPeriod = (c: LessonLength) => Boolean(c.minutesFrom && c.minutesTo);
+
+/**
+ * 그 수업월(courseMonth, 'YYYY-MM')의 수업 길이(분).
+ * 기간 한정이 없으면 항상 lessonMinutes. 있으면 minutesFrom~minutesTo 안에서만 lessonMinutes, 밖은 50분으로 돌아온다.
+ */
+export function classMinutes(c: LessonLength, courseMonth: string): number {
+  const base = c.lessonMinutes ?? CLASS_MINUTES;
+  if (!hasLengthPeriod(c)) return base;
+  return courseMonth >= c.minutesFrom! && courseMonth <= c.minutesTo! ? base : CLASS_MINUTES;
+}
+
+/**
+ * 시간 겹침·간격을 볼 때 쓰는 "가장 긴 길이". 기간 한정 반도 기간 안에는 긴 길이이므로,
+ * 저장 전 검사는 기간과 상관없이 이 값으로 해서 어느 달에도 겹치지 않게 한다.
+ */
+export const maxClassMinutes = (c: LessonLength) => Math.max(c.lessonMinutes ?? CLASS_MINUTES, CLASS_MINUTES);
+
+/** 수업월을 알아내는 함수: (요일, 날짜) → 'YYYY-MM'. 일정 엔진이 있는 곳에서 만들어 넘기고, 없으면 달력월로 본다 */
+export type CourseMonthOf = (weekday: number, date: string) => string;
+export const calendarMonthOf: CourseMonthOf = (_weekday, date) => date.slice(0, 7);
+
+/** 그 날짜 수업의 길이. 수업월은 courseMonthOf로 알아낸다 */
+export const classMinutesOn = (c: LessonLength & { weekday: number }, date: string, courseMonthOf: CourseMonthOf = calendarMonthOf) =>
+  classMinutes(c, courseMonthOf(c.weekday, date));
+
+/** 시작 시각 + 길이 → 끝 시각 'HH:MM' */
+export const endTimeOf = (startTime: string, minutes: number) => fromMinutes(toMinutes(startTime) + minutes);
 
 /** 그 날짜에 운영 중인 반인지(개설일 이후, 폐반일 전) */
 export function isClassOpenOn(cls: Pick<TimedClass, 'openedOn' | 'closedOn'>, date: string): boolean {
@@ -51,10 +98,11 @@ export function isClassOpenOn(cls: Pick<TimedClass, 'openedOn' | 'closedOn'>, da
 /** 폐반하지 않은 반(앞으로 운영할 반). 개설일이 미래여도 포함 */
 export const isClassActive = (cls: Pick<TimedClass, 'closedOn'>, today: string) => !cls.closedOn || cls.closedOn > today;
 
-/** 두 반 사이 간격(분). 음수면 겹침 */
-export function gapMinutes(a: string, b: string): number {
-  const [first, second] = toMinutes(a) <= toMinutes(b) ? [a, b] : [b, a];
-  return toMinutes(second) - (toMinutes(first) + CLASS_MINUTES);
+/** 두 반 사이 간격(분). 음수면 겹침. 길이를 안 주면 50분으로 본다(앞선 쪽 길이가 간격을 정한다) */
+export function gapMinutes(a: string, b: string, aMinutes = CLASS_MINUTES, bMinutes = CLASS_MINUTES): number {
+  const aFirst = toMinutes(a) <= toMinutes(b);
+  const [first, second, firstMinutes] = aFirst ? [a, b, aMinutes] : [b, a, bMinutes];
+  return toMinutes(second) - (toMinutes(first) + firstMinutes);
 }
 
 export interface TimeCheck {
@@ -73,7 +121,7 @@ export function checkClassTime<T extends TimedClass>(candidate: TimedClass, clas
   const tight: T[] = [];
   for (const c of classes) {
     if (c.id === candidate.id || c.weekday !== candidate.weekday || !isClassActive(c, today)) continue;
-    const gap = gapMinutes(c.startTime, candidate.startTime);
+    const gap = gapMinutes(c.startTime, candidate.startTime, maxClassMinutes(c), maxClassMinutes(candidate));
     if (gap < 0) conflicts.push(c);
     else if (gap < MIN_GAP_MINUTES) tight.push(c);
   }

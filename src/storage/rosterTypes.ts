@@ -19,6 +19,11 @@ export interface ClassRow {
   /** 폐반일. 이 날부터 운영하지 않는다 */
   closedOn: string | null;
   memo: string | null;
+  /** 수업 길이(분, 30~120, 10분 단위). 비면 50 */
+  lessonMinutes?: number;
+  /** 기간 한정: 이 수업월('YYYY-MM')부터 minutesTo까지만 lessonMinutes, 그 밖은 50분. 둘 다 비면 항상 lessonMinutes */
+  minutesFrom?: string | null;
+  minutesTo?: string | null;
 }
 
 export type GuardianRelation = 'mom' | 'dad' | 'other';
@@ -260,6 +265,10 @@ export interface SimClassRow {
   /** 새 반 시작 진도 */
   startStage: StageId | null;
   startUnit: number | null;
+  /** 수업 길이(ClassRow와 같은 뜻) */
+  lessonMinutes?: number;
+  minutesFrom?: string | null;
+  minutesTo?: string | null;
 }
 
 export interface SimMemberRow {
@@ -451,6 +460,18 @@ export interface DevRequestRow {
   createdAt: string;
 }
 
+/** 하린 시간표 블록 안 할 일(도서관 등). 숙제 목록의 숙제와 연결할 수 있다(SPEC_harin 18장) */
+export interface KidBlockItemRow {
+  id: string;
+  blockId: string;
+  /** 숙제 목록의 숙제와 연결(체크 기록을 같이 쓴다). 직접 입력이면 null */
+  homeworkId: string | null;
+  title: string;
+  /** 예상 시간(분) */
+  minutes: number | null;
+  sort: number;
+}
+
 export interface RosterData {
   classes: ClassRow[];
   students: StudentRow[];
@@ -478,6 +499,7 @@ export interface RosterData {
   kidCategories: KidCategoryRow[];
   kidActivities: KidActivityRow[];
   kidBlocks: KidBlockRow[];
+  kidBlockItems: KidBlockItemRow[];
   kidHomeworks: KidHomeworkRow[];
   kidHomeworkChecks: KidHomeworkCheckRow[];
   devRequests: DevRequestRow[];
@@ -514,12 +536,13 @@ export const ROSTER_KEYS: RosterKey[] = [
   'kidActivities',
   'kidBlocks',
   'kidHomeworks',
+  'kidBlockItems',
   'kidHomeworkChecks',
   'devRequests',
 ];
 
 /** 하린이 시간표 표(백업 복원은 따로: replace_kid_timetable) */
-export const KID_KEYS = ['kidTimetables', 'kidCategories', 'kidActivities', 'kidBlocks', 'kidHomeworks', 'kidHomeworkChecks'] as const;
+export const KID_KEYS = ['kidTimetables', 'kidCategories', 'kidActivities', 'kidBlocks', 'kidHomeworks', 'kidHomeworkChecks', 'kidBlockItems'] as const;
 
 export const emptyRoster = (): RosterData => ({
   classes: [],
@@ -548,6 +571,7 @@ export const emptyRoster = (): RosterData => ({
   kidCategories: [],
   kidActivities: [],
   kidBlocks: [],
+  kidBlockItems: [],
   kidHomeworks: [],
   kidHomeworkChecks: [],
   devRequests: [],

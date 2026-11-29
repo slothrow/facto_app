@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>안내 달력 시안</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{
+  /* 임시 브랜드 색: 실제 플레이팩토 로고 파일에서 색을 뽑아 교체 */
+  --brand:#F28C28;      /* 메인(주황) */
+  --brand-deep:#1F3A8A; /* 보조(남색) */
+  --brand-soft:#FFF4E6;
+  --w1:#FFF0C2; --w2:#C5E3A0; --w3:#9BD6CF; --w4:#B7BFEA; --mk:#9C27B0;
+  --ink:#222; --sub:#666; --sun:#E53935; --sat:#1E63D6;
+  --page:#EDEAE4;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);font-family:'Noto Sans KR',sans-serif;color:var(--ink)}
+header.top{padding:20px 16px 4px;text-align:center}
+header.top h1{font-size:20px;margin:0 0 4px}
+header.top p{margin:0;color:#555;font-size:13px;line-height:1.5}
+.grid{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;padding:16px}
+.item{display:flex;flex-direction:column;align-items:center;gap:8px}
+.item h2{font-size:16px;margin:0}
+.item .desc{font-size:12.5px;color:#555;max-width:520px;text-align:center;line-height:1.5;margin:0}
+.frame{width:min(520px,calc(100vw - 32px));aspect-ratio:1/1;position:relative;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.15);border-radius:6px;background:#fff}
+.square{width:1080px;height:1080px;transform-origin:0 0;position:absolute;left:0;top:0}
+/* ---------- 공통 ---------- */
+.logo{display:inline-flex;align-items:center;justify-content:center;border:2px dashed currentColor;border-radius:10px;font-weight:700;font-size:18px;padding:6px 14px;opacity:.85}
+table.cal{width:100%;border-collapse:collapse;table-layout:fixed}
+table.cal th{font-weight:700;font-size:20px;padding:8px 0;color:var(--sub)}
+table.cal th.sun{color:var(--sun)} table.cal th.sat{color:var(--sat)}
+table.cal td{vertical-align:top;height:86px;padding:6px 6px 0}
+.dn{font-size:21px;font-weight:700}
+.sun .dn,.hol .dn{color:var(--sun)} .sat .dn{color:var(--sat)}
+.lab{display:block;margin-top:6px;font-size:17px;font-weight:700;border-radius:6px;padding:4px 6px;text-align:center;white-space:nowrap}
+.l1{background:var(--w1)} .l2{background:var(--w2)} .l3{background:var(--w3)} .l4{background:var(--w4)}
+.lmk{background:var(--mk);color:#fff}
+.lhol{color:var(--sun);font-size:15px;font-weight:700;display:block;margin-top:8px;text-align:center;white-space:nowrap}
+/* ---------- A 클래식 정돈 ---------- */
+.A{background:var(--brand-soft);padding:32px 40px}
+.A .head{display:flex;align-items:center;justify-content:space-between;color:var(--brand-deep)}
+.A .title{font-size:54px;font-weight:900;color:var(--ink);text-align:center;margin:8px 0 16px;letter-spacing:-1px}
+.A .title em{font-style:normal;color:var(--brand)}
+.A .months{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.A .mon{background:#fff;border-radius:14px;padding:16px 14px 6px}
+.A .mname{font-size:40px;font-weight:900;color:var(--brand-deep);margin:0 0 4px 6px}
+.A .mname small{font-size:18px;color:var(--sub);margin-left:6px;font-weight:500}
+.A table.cal td{border-top:1px solid #eee;height:68px}
+.A .lmk{font-size:13px}
+.A .lab{font-size:15px;padding:3px 4px}
+.A .notes{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px}
+.A .note{background:#fff;border-radius:14px;padding:16px 18px;border-top:8px solid var(--brand)}
+.A .note.pay{border-top-color:var(--brand-deep)}
+.A .note h3{margin:0 0 8px;font-size:24px;display:flex;align-items:center;gap:8px}
+.A .note ul{margin:0;padding-left:20px;font-size:17px;line-height:1.55}
+.A .foot{text-align:center;margin-top:12px;font-size:22px;font-weight:700;color:var(--brand-deep)}
+/* ---------- B 카드 헤더 ---------- */
+.B{background:#fff}
+.B .band{background:var(--brand);color:#fff;padding:30px 44px 26px;display:flex;align-items:center;justify-content:space-between}
+.B .band .title{font-size:54px;font-weight:900;letter-spacing:-1px}
+.B .band .logo{color:#fff;border-color:#fff}
+.B .body{padding:22px 40px}
+.B .months{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.B .mon{border:2px solid #eee;border-radius:16px;overflow:hidden}
+.B .mhead{background:var(--brand-deep);color:#fff;font-size:30px;font-weight:900;padding:8px 16px}
+.B table.cal th{font-size:17px;padding:6px 0}
+.B table.cal td{height:72px;padding:4px 4px 0}
+.B .dn{font-size:18px}
+.B .lab{font-size:14px;overflow:hidden;border-radius:999px;padding:3px 2px}
+.B .legend{display:flex;gap:10px;justify-content:center;margin:16px 0 12px;font-size:16px;font-weight:700}
+.B .legend span{padding:4px 12px;border-radius:999px}
+.B .notes{display:flex;flex-direction:column;gap:10px}
+.B .note{display:flex;gap:14px;align-items:flex-start;background:#F6F7FB;border-radius:14px;padding:14px 18px}
+.B .ic{flex:none;width:50px;height:50px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:26px;color:#fff;background:var(--brand)}
+.B .note.pay .ic{background:var(--brand-deep)}
+.B .note b{font-size:21px;display:block;margin-bottom:2px}
+.B .note p{margin:0;font-size:18px;line-height:1.5;color:#333}
+.B .foot{text-align:center;margin-top:12px;font-size:19px;font-weight:700;color:var(--brand-deep)}
+/* ---------- C 미니멀 ---------- */
+.C{background:#FBFAF7;padding:40px 46px}
+.C .head{display:flex;align-items:flex-end;justify-content:space-between;border-bottom:5px solid var(--brand);padding-bottom:14px}
+.C .title{font-size:52px;font-weight:900;letter-spacing:-1px;line-height:1.1}
+.C .title span{display:block;font-size:22px;font-weight:700;color:var(--brand);letter-spacing:0;margin-bottom:6px}
+.C .logo{color:var(--brand-deep)}
+.C .months{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:20px}
+.C .mname{font-size:36px;font-weight:900;color:var(--brand-deep);margin-bottom:2px}
+.C table.cal th{font-size:17px;border-bottom:2px solid #ddd}
+.C table.cal td{height:76px;padding:6px 3px 0}
+.C .dn{font-size:19px}
+.C .lab{background:none !important;font-size:15px;padding:2px 0;display:flex;align-items:center;justify-content:center;gap:5px;color:#333}
+.C .lab::before{content:"";width:12px;height:12px;border-radius:50%;flex:none;background:var(--dot)}
+.C .l1{--dot:#F2C94C}.C .l2{--dot:#7CB342}.C .l3{--dot:#26A69A}.C .l4{--dot:#5C6BC0}
+.C .lmk{color:var(--mk)!important;--dot:var(--mk)}
+.C .notes{margin-top:20px;background:#fff;border:2px solid var(--brand);border-radius:18px;display:grid;grid-template-columns:1fr 1fr}
+.C .note{padding:16px 20px}
+.C .note+.note{border-left:2px dashed #e5d6c4}
+.C .note h3{margin:0 0 8px;font-size:22px;color:var(--brand-deep)}
+.C .note h3 i{font-style:normal;background:var(--brand);color:#fff;border-radius:8px;padding:1px 10px;margin-right:6px;font-size:18px}
+.C .note ul{margin:0;padding-left:18px;font-size:16.5px;line-height:1.55}
+.C .foot{text-align:right;margin-top:12px;font-size:19px;font-weight:700;color:var(--sub)}
+.memo{max-width:760px;margin:0 auto 32px;padding:0 16px;font-size:13px;color:#444;line-height:1.6}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>안내 달력 시안 3종 (정사각형 · 나란히)</h1>
+  <p>샘플 데이터: 2027년 1·2월(공휴일 반영, 휴원은 빼고 계산). 로고는 점선 자리, 색은 임시 브랜드색입니다.</p>
+</header>
+<div class="grid">
+  <div class="item"><h2>A. 클래식 정돈</h2><div class="frame"><div class="square A" id="sqA"></div></div><p class="desc">지금 양식을 살린 버전. 달마다 흰 카드, 주 표시는 날짜보다 작게, 보강·결제는 색 띠가 있는 두 칸 박스.</p></div>
+  <div class="item"><h2>B. 브랜드 헤더 + 아이콘 박스</h2><div class="frame"><div class="square B" id="sqB"></div></div><p class="desc">위쪽 브랜드색 띠에 제목과 로고. 주 표시는 둥근 알약 모양, 범례 한 줄, 안내는 아이콘이 붙은 가로 박스 두 개.</p></div>
+  <div class="item"><h2>C. 미니멀 컬러 점</h2><div class="frame"><div class="square C" id="sqC"></div></div><p class="desc">칸 배경 대신 색 점 + 글자로 가장 깔끔하게. 안내는 브랜드색 테두리 박스 하나를 반으로 나눠 사용.</p></div>
+</div>
+<div class="memo">
+<b>공통으로 바뀐 점</b>: 주 표시 글씨를 날짜 숫자보다 작게(날짜 21px 기준 15~17px) 맞췄고, 안내 문구는 16~17px로 키웠습니다. 다른 수업월 회차는 "2월 1주"처럼 표시합니다.
+</div>
+<script>
+const W={1:'l1',2:'l2',3:'l3',4:'l4'};
+// [날짜, 라벨, 주번호] / hol: 공휴일 이름 / mk: 보강
+const jan={y:2027,m:1,cells:{
+ 1:{hol:'신정'},4:['2주',2],5:['3주',3],6:['3주',3],7:['3주',3],8:['12월 4주',4],
+ 11:['3주',3],12:['4주',4],13:['4주',4],14:['4주',4],15:['1주',1],
+ 18:['4주',4],19:['2월 1주',1],20:['2월 1주',1],21:['2월 1주',1],22:['2주',2],
+ 25:['2월 1주',1],26:['2월 2주',2],27:['2월 2주',2],28:['2월 2주',2],29:['3주',3],30:{mk:1}}};
+const feb={y:2027,m:2,cells:{
+ 1:['2주',2],2:['3주',3],3:['3주',3],4:['3주',3],5:['1월 4주',4],6:{hol:'설 연휴'},7:{hol:'설날'},
+ 8:{hol:'설 연휴'},9:{hol:'대체공휴일'},10:['4주',4],11:['4주',4],12:['1주',1],
+ 15:['3주',3],16:['4주',4],17:['3월 1주',1],18:['3월 1주',1],19:['2주',2],
+ 22:['4주',4],23:['3월 1주',1],24:['3월 2주',2],25:['3월 2주',2],26:['3주',3],27:{mk:1}}};
+function cal(M){
+  const first=new Date(M.y,M.m-1,1).getDay(), days=new Date(M.y,M.m,0).getDate();
+  let h='<table class="cal"><tr>'+['일','월','화','수','목','금','토'].map((d,i)=>`<th class="${i==0?'sun':i==6?'sat':''}">${d}</th>`).join('')+'</tr><tr>';
+  let col=0; for(let i=0;i<first;i++){h+='<td></td>';col++;}
+  for(let d=1;d<=days;d++){
+    const c=M.cells[d]; let cls=col==0?'sun':col==6?'sat':''; let inner='';
+    if(c){ if(Array.isArray(c)) inner=`<span class="lab ${W[c[1]]}">${c[0]}</span>`;
+      else if(c.hol){cls+=' hol'; inner=`<span class="lhol">${c.hol}</span>`;}
+      else if(c.mk) inner=`<span class="lab lmk">보강수업</span>`; }
+    h+=`<td class="${cls}"><span class="dn">${d}</span>${inner}</td>`;
+    col++; if(col==7&&d<days){h+='</tr><tr>';col=0;}
+  }
+  while(col<7&&col>0){h+='<td></td>';col++;}
+  return h+'</tr></table>';
+}
+const NOTE_MK=['결석 시 같은 주차 진도 수업이 있으면 그 시간에 참여할 수 있어요.','그 외에는 토요 보강데이(30분)로 진행되며, 선생님과 상담 후 예약해 주세요.','당일 결석은 보강이 어렵고, 보강은 월 1회로 제한됩니다.'];
+const NOTE_PAY=['랠리즈 앱으로 월말에 일괄 발송됩니다.','수원페이·카카오페이로 등록할 수 있어요.','매월 수업 첫 주까지 교육비를 마감합니다.'];
+const SLOGAN='수학에 생각과 재미를 더하는 플레이팩토 망포꿈수학';
+document.getElementById('sqA').innerHTML=`
+ <div class="head"><span class="logo">플레이팩토 로고</span><b style="font-size:20px">망포꿈수학</b></div>
+ <div class="title"><em>1월·2월</em> 수업 안내</div>
+ <div class="months"><div class="mon"><div class="mname">1월<small>January</small></div>${cal(jan)}</div>
+ <div class="mon"><div class="mname">2월<small>February</small></div>${cal(feb)}</div></div>
+ <div class="notes"><div class="note"><h3>🔁 보강 안내</h3><ul>${NOTE_MK.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+ <div class="note pay"><h3>💳 결제 안내</h3><ul>${NOTE_PAY.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>
+ <div class="foot">${SLOGAN}</div>`;
+document.getElementById('sqB').innerHTML=`
+ <div class="band"><div class="title">1월·2월 수업 안내</div><span class="logo">플레이팩토 로고</span></div>
+ <div class="body"><div class="months"><div class="mon"><div class="mhead">2027. 1월</div>${cal(jan)}</div>
+ <div class="mon"><div class="mhead">2027. 2월</div>${cal(feb)}</div></div>
+ <div class="legend"><span class="l1">1주</span><span class="l2">2주</span><span class="l3">3주</span><span class="l4">4주</span><span class="lmk" style="color:#fff">보강수업</span></div>
+ <div class="notes"><div class="note"><div class="ic">↻</div><div><b>보강</b><p>${NOTE_MK.join(' ')}</p></div></div>
+ <div class="note pay"><div class="ic">₩</div><div><b>결제</b><p>${NOTE_PAY.join(' ')}</p></div></div></div>
+ <div class="foot">${SLOGAN}</div></div>`;
+document.getElementById('sqC').innerHTML=`
+ <div class="head"><div class="title"><span>망포꿈수학 · 2027</span>1월, 2월 수업 안내</div><span class="logo">플레이팩토 로고</span></div>
+ <div class="months"><div><div class="mname">1월</div>${cal(jan)}</div><div><div class="mname">2월</div>${cal(feb)}</div></div>
+ <div class="notes"><div class="note"><h3><i>보강</i>이렇게 진행돼요</h3><ul>${NOTE_MK.map(x=>`<li>${x}</li>`).join('')}</ul></div>
+ <div class="note"><h3><i>결제</i>이렇게 해주세요</h3><ul>${NOTE_PAY.map(x=>`<li>${x}</li>`).join('')}</ul></div></div>
+ <div class="foot">${SLOGAN}</div>`;
+function fit(){document.querySelectorAll('.frame').forEach(f=>{f.firstElementChild.style.transform=`scale(${f.clientWidth/1080})`;});}
+addEventListener('resize',fit); fit(); document.fonts&&document.fonts.ready.then(fit);
+</script>
+</body>
+</html>
