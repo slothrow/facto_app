@@ -460,6 +460,13 @@ export interface DevRequestRow {
   createdAt: string;
 }
 
+/** 결석 보강: 이 날짜에 이 반으로 보강 오는 아이(그 반 명단·브리핑 목록에 보강 학생으로 들어간다) */
+export interface ClassGuestRow {
+  date: string;
+  classId: string;
+  studentId: string;
+}
+
 /** 하린 시간표 블록 안 할 일(도서관 등). 숙제 목록의 숙제와 연결할 수 있다(SPEC_harin 18장) */
 export interface KidBlockItemRow {
   id: string;
@@ -491,6 +498,7 @@ export interface RosterData {
   simClasses: SimClassRow[];
   simMembers: SimMemberRow[];
   attendanceChecks: AttendanceCheckRow[];
+  classGuests: ClassGuestRow[];
   tasks: TaskRow[];
   taskStates: TaskStateRow[];
   taskTemplates: TaskTemplateRow[];
@@ -527,6 +535,7 @@ export const ROSTER_KEYS: RosterKey[] = [
   'simClasses',
   'simMembers',
   'attendanceChecks',
+  'classGuests',
   'tasks',
   'taskStates',
   'taskTemplates',
@@ -563,6 +572,7 @@ export const emptyRoster = (): RosterData => ({
   simClasses: [],
   simMembers: [],
   attendanceChecks: [],
+  classGuests: [],
   tasks: [],
   taskStates: [],
   taskTemplates: [],
@@ -593,6 +603,10 @@ export function rowKey<K extends RosterKey>(key: K, row: RowOf<K>): string {
     case 'briefingTexts':
     case 'personalBriefingTexts':
       return (row as BriefingTextRow).code;
+    case 'classGuests': {
+      const r = row as ClassGuestRow;
+      return `${r.date}|${r.classId}|${r.studentId}`;
+    }
     case 'attendanceChecks': {
       const r = row as AttendanceCheckRow;
       return `${r.date}|${r.classId}`;

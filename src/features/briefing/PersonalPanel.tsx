@@ -19,6 +19,7 @@ import { cardStatus, loadLocalCards, personalText, saveLocalCards, type LocalCar
 import { Badges, SentMark } from './RecipientBits.tsx';
 import { TextSheet } from './TextsPage.tsx';
 import { TwoStepToggle, useSendFlow, type SendFlow } from './useSendFlow.tsx';
+import { useAbsenceMark, type LongPressProps } from './useAbsenceMark.tsx';
 
 export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }: PanelProps) {
   const { mutate } = useRoster();
@@ -35,6 +36,7 @@ export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, on
   const [canceling, setCanceling] = useState<BriefingRow | null>(null);
   const [nameOf, setNameOf] = useState<StudentRow | null>(null);
   const [textOf, setTextOf] = useState<StudentRow | null>(null);
+  const absence = useAbsenceMark(date, cls.id);
 
   const updateCard = (studentId: string, next: LocalCard) => {
     const all = { ...cards, [studentId]: next };
@@ -81,7 +83,9 @@ export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, on
           {list.map((r) =>
             r.absent ? (
               <li key={r.student.id} className="flex min-h-12 items-center gap-2 py-1.5 text-stone-400">
-                <span className="flex-1 text-lg font-semibold">{r.student.name}</span>
+                <span className="flex-1 select-none text-lg font-semibold [-webkit-touch-callout:none]" {...absence.bind(r.student.id)}>
+                  {r.student.name}
+                </span>
                 <span className="text-base">결석</span>
               </li>
             ) : (
@@ -89,6 +93,7 @@ export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, on
                 key={r.student.id}
                 r={r}
                 date={date}
+                press={absence.bind(r.student.id)}
                 template={hasTemplate ? template : null}
                 local={cards[r.student.id]}
                 flow={flow}
@@ -106,7 +111,9 @@ export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, on
           <PlusIcon className="h-5 w-5" /> 아이 추가 (보강 등)
         </Button>
         <TwoStepToggle flow={flow} />
+        <p className="mt-2 text-center text-xs text-stone-500">결석은 이름을 길게 눌러 표시해요.</p>
       </Card>
+      {absence.dialog}
 
       {editingTemplate && b.code && <TextSheet code={b.code} store="personalBriefingTexts" onClose={() => setEditingTemplate(false)} />}
       {adding && (
@@ -157,6 +164,7 @@ export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, on
 function PersonalCard({
   r,
   date,
+  press,
   template,
   local,
   flow,
@@ -169,6 +177,7 @@ function PersonalCard({
 }: {
   r: Recipient;
   date: string;
+  press: LongPressProps;
   template: string | null;
   local: LocalCard | undefined;
   flow: SendFlow;
@@ -188,7 +197,9 @@ function PersonalCard({
   return (
     <li className="space-y-2 py-3">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-        <span className="text-lg font-semibold">{s.name}</span>
+        <span className="select-none text-lg font-semibold [-webkit-touch-callout:none]" {...press}>
+          {s.name}
+        </span>
         <span className="text-sm text-stone-500">{studentGradeLabel(s, date)}</span>
         <Badges r={r} />
         {!r.sent && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">전체 아직</span>}

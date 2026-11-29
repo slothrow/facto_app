@@ -57,6 +57,7 @@ export const ROSTER_TABLE: Record<RosterKey, string> = {
   simClasses: 'sim_classes',
   simMembers: 'sim_members',
   attendanceChecks: 'attendance_checks',
+  classGuests: 'class_guests',
   tasks: 'tasks',
   taskStates: 'task_states',
   taskTemplates: 'task_templates',
@@ -91,6 +92,7 @@ const KEY_COLUMNS: Record<RosterKey, string[]> = {
   simClasses: ['id'],
   simMembers: ['id'],
   attendanceChecks: ['date', 'class_id'],
+  classGuests: ['date', 'class_id', 'student_id'],
   tasks: ['id'],
   taskStates: ['task_key'],
   taskTemplates: ['id'],
@@ -203,6 +205,9 @@ export class SupabaseRosterRepository implements RosterRepository {
     // 하린이 시간표(공부방 데이터와 연결 없음)는 따로 바꾼다. 표가 없는 예전 백업이면 DB 함수가 그대로 둔다
     const kid = await this.db.rpc('replace_kid_timetable', { p_data: payload });
     if (kid.error) throw new Error(kid.error.message);
+    // 결석 보강 학생(반·학생이 바뀌며 지워졌을 수 있어 다시 넣는다. 예전 백업이면 DB 함수가 그대로 둔다)
+    const guests = await this.db.rpc('replace_class_guests', { p_data: payload });
+    if (guests.error) throw new Error(guests.error.message);
     // 앱 개선 요청 메모도 따로(예전 백업이면 DB 함수가 그대로 둔다)
     const dev = await this.db.rpc('replace_dev_requests', { p_data: payload });
     if (dev.error) throw new Error(dev.error.message);

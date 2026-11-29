@@ -66,7 +66,7 @@ export const kindOf = (b: Pick<BriefingRow, 'kind'>): BriefingKind => b.kind ?? 
  * 추가한 아이 = 이번 화면에서 고른 아이(guestIds) + 그날 이 반으로 이미 브리핑을 받은 다른 반 아이.
  */
 export function recipients(
-  roster: Pick<RosterData, 'students' | 'enrollments' | 'absences' | 'briefings' | 'siblings'>,
+  roster: Pick<RosterData, 'students' | 'enrollments' | 'absences' | 'briefings' | 'siblings'> & Partial<Pick<RosterData, 'classGuests'>>,
   classId: string,
   date: string,
   guestIds: string[],
@@ -80,7 +80,9 @@ export function recipients(
   const sentBy = new Map(today.filter((b) => kindOf(b) === 'class').map((b) => [b.studentId, b]));
   const personalBy = new Map(today.filter((b) => kindOf(b) === 'personal').map((b) => [b.studentId, b]));
   const byId = new Map(roster.students.map((s) => [s.id, s]));
-  const guests = [...new Set([...guestIds, ...today.map((b) => b.studentId)])]
+  // 결석 보강으로 저장된 아이(classGuests)도 그날 이 반 목록에 넣는다
+  const savedGuests = (roster.classGuests ?? []).filter((g) => g.date === date && g.classId === classId).map((g) => g.studentId);
+  const guests = [...new Set([...guestIds, ...savedGuests, ...today.map((b) => b.studentId)])]
     .filter((id) => !memberIds.has(id))
     .map((id) => byId.get(id))
     .filter((s): s is StudentRow => Boolean(s));
@@ -97,7 +99,7 @@ export function recipients(
 
   const make = (s: StudentRow, guest: boolean): Recipient => ({
     student: s,
-    absent: !guest && absent.has(s.id),
+    absent: absent.has(s.id),
     guest,
     sibling: hasSiblingToday(s.id),
     sent: sentBy.get(s.id) ?? null,

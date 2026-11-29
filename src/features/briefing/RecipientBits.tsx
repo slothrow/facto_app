@@ -8,7 +8,7 @@ export function Badges({ r }: { r: Recipient }) {
   return (
     <>
       {r.sibling && <span className="ml-1 rounded-full bg-violet-100 px-2 py-0.5 text-xs font-semibold text-violet-800">형제</span>}
-      {r.guest && <span className="ml-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">추가</span>}
+      {r.guest && <span className="ml-1 rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-800">보강</span>}
     </>
   );
 }

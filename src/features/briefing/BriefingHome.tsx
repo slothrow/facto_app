@@ -21,6 +21,7 @@ import { GuestSheet } from './GuestSheet.tsx';
 import { PersonalPanel } from './PersonalPanel.tsx';
 import { PlanSheet, TextSheet, dateLabel } from './TextsPage.tsx';
 import { TwoStepToggle, useSendFlow } from './useSendFlow.tsx';
+import { useAbsenceMark, type LongPressProps } from './useAbsenceMark.tsx';
 
 const isDate = (s?: string): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
 const nowMinutes = () => {
@@ -177,6 +178,7 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [canceling, setCanceling] = useState<BriefingRow | null>(null);
+  const absence = useAbsenceMark(date, cls.id);
 
   const recorder = (studentId: string) => async () => {
     if (!b.code || !b.text) return;
@@ -210,6 +212,7 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
               key={r.student.id}
               r={r}
               date={date}
+              press={absence.bind(r.student.id)}
               canSend={Boolean(b.text && b.code)}
               twoStep={flow.twoStep}
               onSend={() => b.text && void flow.sendOneTap(r.student, b.text, recorder(r.student.id))}
@@ -223,7 +226,9 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
           <PlusIcon className="h-5 w-5" /> 아이 추가 (보강 등)
         </Button>
         <TwoStepToggle flow={flow} />
+        <p className="mt-2 text-center text-xs text-stone-500">결석은 이름을 길게 눌러 표시해요.</p>
       </Card>
+      {absence.dialog}
 
       {editing &&
         (b.result.kind === 'basic' ? (
@@ -265,6 +270,7 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
 function RecipientRow({
   r,
   date,
+  press,
   canSend,
   twoStep,
   onSend,
@@ -274,6 +280,7 @@ function RecipientRow({
 }: {
   r: Recipient;
   date: string;
+  press: LongPressProps;
   canSend: boolean;
   twoStep: boolean;
   onSend: () => void;
@@ -284,7 +291,7 @@ function RecipientRow({
   const s = r.student;
   return (
     <li className={`flex min-h-14 items-center gap-2 py-1.5 ${r.absent ? 'text-stone-400' : ''}`}>
-      <span className="min-w-0 flex-1">
+      <span className="min-w-0 flex-1 select-none [-webkit-touch-callout:none]" {...press}>
         <span className="text-lg font-semibold">{s.name}</span> <span className="text-sm text-stone-500">{studentGradeLabel(s, date)}</span>
         <Badges r={r} />
       </span>

@@ -10,8 +10,9 @@ import { formatTimeKo } from '../../engine/classTime.ts';
 import { addDays, weekdayOf } from '../../engine/dates.ts';
 import { CAPACITY, WEEKDAY_NAMES, classDisplayName, studentGradeLabel } from '../roster/rosterModel.ts';
 import { TrialForm } from '../roster/waitlist/TrialForm.tsx';
-import { attendanceList, checkAttendance, classesOnDate, toggleAbsence } from './attendanceModel.ts';
-import { isAttendanceChecked } from '../home/taskModel.ts';
+import { MakeupSuggestSheet } from '../makeup/MakeupSuggestSheet.tsx';
+import type { AbsenceRef } from '../makeup/makeupSuggest.ts';
+import { attendanceList, classesOnDate, toggleAbsence } from './attendanceModel.ts';
 
 const isDate = (s?: string): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
 const dateTitle = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일 (${WEEKDAY_NAMES[weekdayOf(d)]})`;
@@ -78,7 +79,6 @@ function DayClassList({ date }: { date: string }) {
                   </div>
                   <div className="text-right text-base">
                     <div className="font-semibold">
-                      {isAttendanceChecked(roster, date, c.id) && <span className="mr-1 text-emerald-700">✓</span>}
                       {list.length}명
                     </div>
                     {absent > 0 && <div className="text-red-700">결석 {absent}</div>}
@@ -99,6 +99,8 @@ function DayClassList({ date }: { date: string }) {
 function ClassAttendance({ date, classId }: { date: string; classId: string }) {
   const { roster, mutate } = useRoster();
   const [addingTrial, setAddingTrial] = useState(false);
+  /** 결석을 방금 표시한 아이: "보강 잡을까요?" */
+  const [suggest, setSuggest] = useState<AbsenceRef | null>(null);
   const cls = roster.classes.find((c) => c.id === classId);
   if (!cls) return <p className="text-base">반을 찾을 수 없어요.</p>;
   const list = attendanceList(roster, classId, date);
@@ -114,7 +116,7 @@ function ClassAttendance({ date, classId }: { date: string; classId: string }) {
         <p className="text-base text-stone-600">
           {dateTitle(date)} · {list.length}/{CAPACITY}명 · {absent > 0 ? <b className="text-red-700">결석 {absent}명</b> : '전원 출석'}
         </p>
-        <p className="mt-1 text-sm text-stone-500">결석한 아이만 눌러 주세요. 다시 누르면 출석으로 돌아가요.</p>
+        <p className="mt-1 text-sm text-stone-500">체크하지 않으면 출석이에요. 결석한 아이만 눌러 주세요(다시 누르면 출석으로 돌아가요).</p>
       </div>
 
       {list.length === 0 ? (
@@ -124,18 +126,22 @@ function ClassAttendance({ date, classId }: { date: string; classId: string }) {
       ) : (
         <ul className="space-y-2 md:grid md:grid-cols-2 md:gap-3 md:space-y-0">
           {list.map((e) =>
-            e.kind === 'student' ? (
+            e.kind === 'student' || e.kind === 'guest' ? (
               <li key={e.id}>
                 <button
                   type="button"
                   aria-pressed={e.absent}
-                  onClick={() => mutate(toggleAbsence(roster, date, classId, e.id), e.absent ? '출석으로 바꿨어요' : '결석으로 표시했어요')}
+                  onClick={async () => {
+                    const ok = await mutate(toggleAbsence(roster, date, classId, e.id), e.absent ? '출석으로 바꿨어요' : '결석으로 표시했어요');
+                    if (ok && !e.absent) setSuggest({ date, classId, studentId: e.id });
+                  }}
                   className={`flex min-h-16 w-full items-center gap-3 rounded-2xl border-2 px-4 text-left ${
                     e.absent ? 'border-red-500 bg-red-50' : 'border-stone-200 bg-white'
                   }`}
                 >
                   <span className="flex-1 text-lg font-semibold">
                     {e.name} <span className="text-base font-normal text-stone-500">{e.student && studentGradeLabel(e.student, date)}</span>
+                    {e.kind === 'guest' && <span className="ml-1 rounded-full bg-sky-100 px-2 py-0.5 text-sm font-semibold text-sky-800">보강</span>}
                   </span>
                   {e.absent ? (
                     <span className="rounded-full bg-red-600 px-3 py-1 text-base font-bold text-white">결석</span>
@@ -155,18 +161,10 @@ function ClassAttendance({ date, classId }: { date: string; classId: string }) {
           )}
         </ul>
       )}
-      {isAttendanceChecked(roster, date, classId) ? (
-        <p className="flex min-h-12 items-center justify-center gap-1 rounded-2xl bg-emerald-50 text-base font-semibold text-emerald-800">
-          <CheckIcon className="h-5 w-5" /> 출석 확인 완료
-        </p>
-      ) : (
-        <Button variant="primary" className="w-full text-lg md:w-auto md:px-8" onClick={() => mutate(checkAttendance(date, classId), '출석 확인을 마쳤어요')}>
-          확인 완료 (전원 출석이면 눌러 주세요)
-        </Button>
-      )}
       <Button className="w-full md:w-auto md:px-6" onClick={() => setAddingTrial(true)}>
         이 반에 체험수업 기록
       </Button>
+      {suggest && <MakeupSuggestSheet absence={suggest} onClose={() => setSuggest(null)} />}
       {addingTrial && <TrialForm presetDate={date} presetClassId={classId} onClose={() => setAddingTrial(false)} />}
     </div>
   );

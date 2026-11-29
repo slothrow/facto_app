@@ -94,4 +94,23 @@ export function planBooking(
   return { upsert: { makeupBookings: [row] } };
 }
 
+export type AddBookingPlan = { ok: true; change: RosterChange } | { ok: false; reason: string };
+
+/** 한 타임에 이 인원 이상이면 경고만 한다(막지는 않음) */
+export const SLOT_WARN_COUNT = 6;
+
+/** 그 타임에 예약된 인원 */
+export const slotCount = (roster: Pick<RosterData, 'makeupBookings'>, date: string, startTime: string) =>
+  roster.makeupBookings.filter((b) => b.date === date && b.startTime === startTime).length;
+
+/**
+ * 토요 보강 타임에 학생 한 명 추가(SPEC_students 14.3). 한 타임에 인원 제한은 없다.
+ * 같은 학생이 같은 날 이미 예약돼 있으면(같은 타임이든 다른 타임이든) 중복이라 막는다.
+ */
+export function planAddBooking(roster: Pick<RosterData, 'makeupBookings'>, studentId: string, date: string, startTime: string): AddBookingPlan {
+  const dup = roster.makeupBookings.find((b) => b.studentId === studentId && b.date === date);
+  if (dup) return { ok: false, reason: dup.startTime === startTime ? '이미 이 타임에 들어 있어요' : `이 날 ${dup.startTime.replace(/^0/, '')}에 이미 예약돼 있어요` };
+  return { ok: true, change: { upsert: { makeupBookings: [{ id: newId(), studentId, date, startTime, memo: null }] } } };
+}
+
 export const planCancelBooking = (b: MakeupBookingRow): RosterChange => ({ remove: { makeupBookings: [b] } });

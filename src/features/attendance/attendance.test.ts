@@ -75,6 +75,28 @@ describe('반 명단 + 결석', () => {
     expect(r.absences).toEqual([]);
   });
 
+  it('결석만 저장한다: 출석 확인 기록(attendance_checks)은 남기지 않는다', () => {
+    let r = setup();
+    r = applyChange(r, toggleAbsence(r, '2026-11-10', 'a', 's1'));
+    expect(r.attendanceChecks).toEqual([]);
+    expect(r.absences).toHaveLength(1);
+  });
+
+  it('결석 보강으로 온 아이는 그날 그 반 명단에 "보강"으로 들어가고, 다른 날에는 없다', () => {
+    let r = setup();
+    r = { ...r, students: [...r.students, { ...blankStudent('다', '2026-09-01'), id: 's3' }], classGuests: [{ date: '2026-11-10', classId: 'a', studentId: 's3' }] };
+    const list = attendanceList(r, 'a', '2026-11-10');
+    expect(list.map((e) => [e.kind, e.name])).toEqual([
+      ['student', '가'],
+      ['student', '나'],
+      ['guest', '다'],
+    ]);
+    expect(attendanceList(r, 'a', '2026-11-17')).toHaveLength(2);
+    // 보강 온 아이도 그날 결석 표시를 할 수 있다
+    r = applyChange(r, toggleAbsence(r, '2026-11-10', 'a', 's3'));
+    expect(attendanceList(r, 'a', '2026-11-10').find((e) => e.id === 's3')!.absent).toBe(true);
+  });
+
   it('반 이동한 학생: 이동 전 날짜에는 이전 반 명단, 이동 후에는 새 반 명단', () => {
     let r = setup();
     r = applyChange(r, planEnroll(r, 's1', r.classes[1], '2026-12-03', '2026-11-05'));

@@ -36,7 +36,8 @@ export function classesOnDate(data: AppData, roster: Pick<RosterData, 'classes'>
 }
 
 export interface AttendanceEntry {
-  kind: 'student' | 'trial';
+  /** guest = 결석 보강으로 이 반에 온 아이 */
+  kind: 'student' | 'guest' | 'trial';
   id: string;
   name: string;
   student?: StudentRow;
@@ -55,6 +56,14 @@ export function attendanceList(roster: RosterData, classId: string, date: string
     student: s,
     absent: absent.has(s.id),
   }));
+  const memberIds = new Set(members.map((m) => m.id));
+  const byStudent = new Map(roster.students.map((s) => [s.id, s]));
+  const guests: AttendanceEntry[] = roster.classGuests
+    .filter((g) => g.date === date && g.classId === classId && !memberIds.has(g.studentId))
+    .map((g) => byStudent.get(g.studentId))
+    .filter((s): s is StudentRow => Boolean(s))
+    .sort((a, b) => a.name.localeCompare(b.name, 'ko'))
+    .map((s) => ({ kind: 'guest', id: s.id, name: s.name, student: s, absent: absent.has(s.id) }));
   const trials: AttendanceEntry[] = roster.trialLessons
     .filter((t) => t.date === date && t.classId === classId)
     .map((t) => ({
@@ -64,22 +73,21 @@ export function attendanceList(roster: RosterData, classId: string, date: string
       trial: t,
       absent: false,
     }));
-  return [...members, ...trials];
+  return [...members, ...guests, ...trials];
 }
 
-/** 결석 표시/해제 → 저장할 변경. 결석을 표시하면 출석 확인도 자동으로 완료(SPEC_home 3.2) */
-export function toggleAbsence(roster: RosterData, date: string, classId: string, studentId: string, now = new Date().toISOString()): RosterChange {
+/**
+ * 결석 표시/해제 → 저장할 변경. 체크하지 않으면 출석이라 결석만 저장한다.
+ * (9단계부터 출석 확인 기록 attendance_checks는 쓰지 않는다. 표와 예전 기록은 남겨 둔다)
+ */
+export function toggleAbsence(roster: Pick<RosterData, 'absences'>, date: string, classId: string, studentId: string): RosterChange {
   const row: AbsenceRow = { date, classId, studentId };
   const exists = roster.absences.some((a) => a.date === date && a.classId === classId && a.studentId === studentId);
-  if (exists) return { remove: { absences: [row] } };
-  const checked = roster.attendanceChecks.some((c) => c.date === date && c.classId === classId);
-  return { upsert: { absences: [row], ...(checked ? {} : { attendanceChecks: [{ date, classId, checkedAt: now }] }) } };
+  return exists ? { remove: { absences: [row] } } : { upsert: { absences: [row] } };
 }
 
-/** [확인 완료] 저장 */
-export const checkAttendance = (date: string, classId: string, now = new Date().toISOString()): RosterChange => ({
-  upsert: { attendanceChecks: [{ date, classId, checkedAt: now }] },
-});
+export const isAbsent = (roster: Pick<RosterData, 'absences'>, date: string, classId: string, studentId: string) =>
+  roster.absences.some((a) => a.date === date && a.classId === classId && a.studentId === studentId);
 
 /** 학생 월별 결석 */
 export function absencesByMonth(absences: AbsenceRow[], studentId: string): { month: string; dates: string[] }[] {

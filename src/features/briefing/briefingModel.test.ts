@@ -133,3 +133,23 @@ describe('보낸 기록', () => {
     expect(kakaoSearchOf({ ...s('a', '홍길동'), kakaoSearch: '길동맘' })).toBe('길동맘');
   });
 });
+
+describe('결석 보강으로 저장된 아이(classGuests)', () => {
+  it('그날 그 반 목록에만 보강 학생으로 들어가고, 그 아이도 결석 표시가 된다', () => {
+    const r = { ...base(), classGuests: [{ date: DATE, classId: 'c2', studentId: 'a' }] };
+    const list = recipients(r, 'c2', DATE, [], ['c1', 'c2']);
+    expect(list.map((x) => [x.student.id, x.guest])).toEqual([
+      ['d', false],
+      ['a', true],
+    ]);
+    // 다른 날·다른 반에는 없다
+    expect(recipients(r, 'c2', '2027-01-12', [], ['c2']).map((x) => x.student.id)).toEqual(['d']);
+    expect(recipients(r, 'c1', DATE, [], ['c1']).map((x) => x.guest)).not.toContain(true);
+    // 보강 온 아이를 그 반에서 결석으로 표시하면 맨 아래로 간다
+    const off = { ...r, absences: [...r.absences, { date: DATE, classId: 'c2', studentId: 'a' }] };
+    expect(recipients(off, 'c2', DATE, [], ['c2']).map((x) => [x.student.id, x.absent])).toEqual([
+      ['d', false],
+      ['a', true],
+    ]);
+  });
+});
