@@ -1,7 +1,27 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_NOTICE, LEGACY_DEFAULT_NOTICE, cleanItems, noticeEqual, noticeOf, parseNoticeText, serializeNotice } from './notice.ts';
+import { DEFAULT_NOTICE, LEGACY_DEFAULT_NOTICE, PREVIOUS_DEFAULT_NOTICE, cleanItems, noticeEqual, noticeOf, parseNoticeText, serializeNotice } from './notice.ts';
 
 describe('안내 문구 두 목록', () => {
+  it('기본 문구는 시안의 짧은 문구다', () => {
+    expect(DEFAULT_NOTICE).toEqual({
+      makeup: ['같은 진도 수업이 있으면 그 시간에 참여', '없으면 토요 보강데이(30분) 예약', '당일 결석 보강 불가 · 월 1회'],
+      payment: ['랠리즈 앱으로 월말 일괄 발송', '수원페이·카카오페이 등록 가능', '매월 첫 주까지 납부 부탁드려요'],
+    });
+  });
+
+  it('시안 확정 전 긴 기본 문구(코드·저장값)도 고치지 않았다면 새 짧은 문구로 옮겨진다', () => {
+    expect(parseNoticeText(serializeNotice(PREVIOUS_DEFAULT_NOTICE))).toEqual(DEFAULT_NOTICE);
+    expect(noticeOf({ notice: PREVIOUS_DEFAULT_NOTICE })).toEqual(DEFAULT_NOTICE);
+    expect(noticeOf({ noticeTemplate: serializeNotice(PREVIOUS_DEFAULT_NOTICE) })).toEqual(DEFAULT_NOTICE);
+  });
+
+  it('원장님이 직접 고친 문구는 건드리지 않는다(긴 기본 문구를 조금이라도 고친 경우 포함)', () => {
+    const edited = { makeup: [...PREVIOUS_DEFAULT_NOTICE.makeup.slice(0, 2), '당일 결석은 보강이 안 됩니다.'], payment: PREVIOUS_DEFAULT_NOTICE.payment };
+    expect(noticeOf({ notice: edited })).toEqual(edited);
+    expect(noticeOf({ notice: { makeup: ['내 문구'], payment: [] } })).toEqual({ makeup: ['내 문구'], payment: [] });
+    expect(parseNoticeText('* 보강 - 내가 쓴 글\n* 결제 - 월말')).toEqual({ makeup: ['내가 쓴 글'], payment: ['월말'] });
+  });
+
   it('예전 기본 글은 새 기본 항목(보강 3, 결제 3)으로 옮겨진다', () => {
     const n = parseNoticeText(LEGACY_DEFAULT_NOTICE);
     expect(n).toEqual(DEFAULT_NOTICE);

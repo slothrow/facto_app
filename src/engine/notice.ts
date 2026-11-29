@@ -8,8 +8,14 @@ export interface NoticeItems {
   payment: string[];
 }
 
-/** 기본 문구(시안 그대로). 예전 기본 글을 항목으로 나누어 옮긴 것 */
+/** 기본 문구: 확정 시안(docs/design/notice_mockups_v5.html)의 짧은 문구 */
 export const DEFAULT_NOTICE: NoticeItems = {
+  makeup: ['같은 진도 수업이 있으면 그 시간에 참여', '없으면 토요 보강데이(30분) 예약', '당일 결석 보강 불가 · 월 1회'],
+  payment: ['랠리즈 앱으로 월말 일괄 발송', '수원페이·카카오페이 등록 가능', '매월 첫 주까지 납부 부탁드려요'],
+};
+
+/** 9단계 처음 코드에 들어 있던 긴 기본 문구(시안 확정 전 버전). 이 문구 그대로면 새 짧은 문구로 옮긴다 */
+export const PREVIOUS_DEFAULT_NOTICE: NoticeItems = {
   makeup: [
     '결석 시 같은 주차 진도 수업이 있으면 그 시간에 참여할 수 있어요.',
     '그 외에는 토요 보강데이(30분)로 진행되며, 선생님과 상담 후 예약해 주세요.',
@@ -17,6 +23,8 @@ export const DEFAULT_NOTICE: NoticeItems = {
   ],
   payment: ['랠리즈 앱으로 월말에 일괄 발송됩니다.', '수원페이·카카오페이로 등록할 수 있어요.', '매월 수업 첫 주까지 교육비를 마감합니다.'],
 };
+
+const freshDefault = (): NoticeItems => ({ makeup: [...DEFAULT_NOTICE.makeup], payment: [...DEFAULT_NOTICE.payment] });
 
 /** 예전 기본 글(8단계까지). 이 글 그대로면 새 기본 항목으로 바꾼다 */
 export const LEGACY_DEFAULT_NOTICE = `* 보강 - 결석 시 주차 진도가 같은 수업이 있을 경우 해당 타임에 참여 가능합니다.
@@ -50,7 +58,7 @@ const isPaymentHead = (line: string) => /^\*?\s*(\[)?결제(\])?\s*(-|:)?/.test(
  * 예전 기본 글 그대로면 새 기본 항목. 예전 글은 줄마다 한 항목으로 옮기고, 괄호만 있는 줄은 괄호를 벗긴다.
  */
 export function parseNoticeText(text: string): NoticeItems {
-  if (squash(text) === squash(LEGACY_DEFAULT_NOTICE)) return { makeup: [...DEFAULT_NOTICE.makeup], payment: [...DEFAULT_NOTICE.payment] };
+  if (squash(text) === squash(LEGACY_DEFAULT_NOTICE)) return freshDefault();
   const out: NoticeItems = { makeup: [], payment: [] };
   let section: keyof NoticeItems | null = null;
   const push = (line: string) => {
@@ -73,11 +81,19 @@ export function parseNoticeText(text: string): NoticeItems {
       push(line);
     }
   }
+  // 예전 긴 기본 문구를 고치지 않고 그대로 두었다면 새 짧은 기본 문구로
+  if (noticeEqual(out, PREVIOUS_DEFAULT_NOTICE)) return freshDefault();
   return out;
 }
 
-/** 설정에서 지금 쓸 안내 문구: 새 목록이 있으면 그것, 없으면 예전 글을 옮겨서 */
+/**
+ * 설정에서 지금 쓸 안내 문구: 새 목록이 있으면 그것, 없으면 예전 글을 옮겨서.
+ * 예전 기본 문구(8단계 이전 글, 시안 확정 전 긴 문구) 그대로면 새 짧은 기본 문구로 바꿔 쓴다. 직접 고친 문구는 그대로 둔다.
+ */
 export function noticeOf(settings: { notice?: NoticeItems; noticeTemplate?: string }): NoticeItems {
-  if (settings.notice) return cleanItems(settings.notice);
-  return settings.noticeTemplate ? parseNoticeText(settings.noticeTemplate) : { makeup: [...DEFAULT_NOTICE.makeup], payment: [...DEFAULT_NOTICE.payment] };
+  if (settings.notice) {
+    const c = cleanItems(settings.notice);
+    return noticeEqual(c, PREVIOUS_DEFAULT_NOTICE) ? freshDefault() : c;
+  }
+  return settings.noticeTemplate ? parseNoticeText(settings.noticeTemplate) : freshDefault();
 }

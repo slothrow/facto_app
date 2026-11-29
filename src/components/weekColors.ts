@@ -1,11 +1,13 @@
-// 주차 색(SPEC 9장, 기존 배포 달력의 배치 유지)
+// 주차 색: 안내 달력(features/export/Poster.tsx)과 앱 수업 달력(MonthCalendar)이 같이 쓴다.
+// 확정 시안 docs/design/notice_mockups_v5.html 의 --w1~--w4, --mk 값. 하린이 시간표는 쓰지 않는다.
 import type { WeekNo } from '../engine/types.ts';
 
 export const WEEK_COLORS: Record<WeekNo, string> = {
-  1: '#FFF0C2',
-  2: '#AED581',
-  3: '#80CBC4',
-  4: '#9FA8DA',
+  1: '#FFE48A',
+  2: '#C3E6C9',
+  3: '#BBDDF3',
+  4: '#DCD0F4',
 };
 
-export const MAKEUP_COLOR = '#9C27B0';
+/** 보강(토요 보강데이) 띠. 글자는 흰색 */
+export const MAKEUP_COLOR = '#D6433A';

@@ -126,38 +126,42 @@ function CalendarCell({
         ))}
       </div>
 
+      {/* 주 표시: 안내 달력과 같은 모양 — 둥근 배지, 한 줄, 다른 수업월("2월 1주")은 글자만 작게 */}
       {cell.status === 'session' && cell.session && (
-        <span
-          className="block truncate px-0.5 py-1 text-center text-[12px] font-semibold leading-tight text-stone-800 md:py-1.5 md:text-sm"
-          style={{ background: WEEK_COLORS[cell.session.weekNo] }}
-        >
-          {formatCellLabel(cell.session, calendarMonth)}
-        </span>
+        <WeekBadge bg={WEEK_COLORS[cell.session.weekNo]} fg="#222222" text={formatCellLabel(cell.session, calendarMonth)} />
       )}
-      {cell.status === 'makeup' && (
-        <span
-          className="block truncate px-0.5 py-1 text-center text-[11px] font-semibold leading-tight text-white md:py-1.5 md:text-sm"
-          style={{ background: MAKEUP_COLOR }}
-        >
-          보강수업
-        </span>
-      )}
+      {cell.status === 'makeup' && <WeekBadge bg={MAKEUP_COLOR} fg="#ffffff" text="보강" />}
     </button>
+  );
+}
+
+/** 달력 칸 아래 주 표시 배지(안내 달력의 .lab). 4글자 이상은 작은 글자로 한 줄 */
+export function WeekBadge({ bg, fg, text }: { bg: string; fg: string; text: string }) {
+  const long = text.length > 3;
+  return (
+    <span
+      className={`mx-0.5 mb-0.5 block overflow-hidden rounded-[6px] py-[3px] text-center font-bold leading-tight whitespace-nowrap md:mx-1 md:mb-1 md:rounded-[7px] md:py-1 ${
+        long ? 'text-[9px] tracking-[-0.06em] md:text-[13px]' : 'text-[11px] tracking-[-0.03em] md:text-base'
+      }`}
+      style={{ background: bg, color: fg }}
+    >
+      {text}
+    </span>
   );
 }
 
 export function WeekLegend() {
   const items: [string, string, string][] = [
-    ['1주', WEEK_COLORS[1], '#292524'],
-    ['2주', WEEK_COLORS[2], '#292524'],
-    ['3주', WEEK_COLORS[3], '#292524'],
-    ['4주', WEEK_COLORS[4], '#292524'],
-    ['보강수업', MAKEUP_COLOR, '#fff'],
+    ['1주', WEEK_COLORS[1], '#222222'],
+    ['2주', WEEK_COLORS[2], '#222222'],
+    ['3주', WEEK_COLORS[3], '#222222'],
+    ['4주', WEEK_COLORS[4], '#222222'],
+    ['보강', MAKEUP_COLOR, '#ffffff'],
   ];
   return (
     <div className="flex flex-wrap gap-1.5 text-xs md:text-sm">
       {items.map(([label, bg, fg]) => (
-        <span key={label} className="rounded-md px-2 py-1 font-medium" style={{ background: bg, color: fg }}>
+        <span key={label} className="rounded-[7px] px-2.5 py-1 font-bold" style={{ background: bg, color: fg }}>
           {label}
         </span>
       ))}

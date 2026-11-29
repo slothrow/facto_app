@@ -9,7 +9,7 @@ export const DEFAULT_NOTICE_TEMPLATE = serializeNotice(DEFAULT_NOTICE);
 
 export const DEFAULT_SETTINGS: AppSettings = {
   academyName: '플레이팩토 망포꿈수학',
-  slogan: '수학에 생각과 재미를 더하는 플레이팩토망포꿈수학',
+  slogan: '수학에 생각과 재미를 더하는 플레이팩토 망포꿈수학',
   noticeTemplate: DEFAULT_NOTICE_TEMPLATE,
   notice: { makeup: [...DEFAULT_NOTICE.makeup], payment: [...DEFAULT_NOTICE.payment] },
   operatingWeekdays: [1, 2, 3, 4, 5],
