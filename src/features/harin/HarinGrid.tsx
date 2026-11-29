@@ -4,13 +4,23 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type { CSSProperties, ReactNode } from 'react';
 import { fromMinutes, shortTime, toMinutes } from '../../engine/classTime.ts';
-import { isShortBlock, type BlockLook, type TravelBlock } from '../../engine/harin/index.ts';
-import type { KidBlockRow } from '../../storage/rosterTypes.ts';
+import { isShortBlock, itemsOverBlock, itemsSummary, type BlockLook, type TravelBlock } from '../../engine/harin/index.ts';
+import type { KidBlockItemRow, KidBlockRow } from '../../storage/rosterTypes.ts';
 import { WEEKDAY_LABEL } from './harinModel.ts';
 
 export interface GridBlock {
   block: KidBlockRow;
   look: BlockLook;
+  /** 블록 안 할 일(SPEC_harin 18장) */
+  items?: KidBlockItemRow[];
+  /** 체크한 할 일 id(숙제와 연결된 것의 체크 기록 → 취소선) */
+  doneItemIds?: Set<string>;
+}
+
+/** 블록 안에 할 일을 줄마다 보여 줄 수 있는 줄 수(제목·시간·장소 줄을 뺀 나머지). 모자라면 요약 한 줄 */
+export function itemLinesFit(blockPx: number, hasPlace: boolean): number {
+  const header = 16 + 14 + (hasPlace ? 14 : 0) + 8;
+  return Math.floor((blockPx - header) / 14);
 }
 
 export interface GridPreview {
@@ -41,7 +51,7 @@ export function HarinGrid({
   onCell,
   onBlock,
   onTravel,
-  unitClass = '[--u:2px]',
+  pxPerMin = 2,
   compact = false,
   dayHeader,
 }: {
@@ -57,8 +67,8 @@ export function HarinGrid({
   onCell?: (weekday: number, start: string) => void;
   onBlock?: (id: string) => void;
   onTravel?: (t: TravelBlock) => void;
-  /** 1분당 높이(css 변수 --u) */
-  unitClass?: string;
+  /** 1분당 높이(px). css 변수 --u로 쓰고, 블록 안에 할 일이 몇 줄 들어가는지 판단에도 쓴다 */
+  pxPerMin?: number;
   /** 폰 세로 주간: 좁은 칸용. 블록은 `이모지 이름` 한 줄만, 시각 눈금도 좁게 */
   compact?: boolean;
   /** 요일 머리글 아래에 붙일 것(숙제 개수 배지 등) */
@@ -71,7 +81,7 @@ export function HarinGrid({
   const labelW = compact ? 'w-7' : 'w-9';
 
   return (
-    <div className={unitClass}>
+    <div style={{ '--u': `${pxPerMin}px` } as CSSProperties}>
       {days.length > 1 && (
         <div className={`flex ${compact ? 'gap-1' : 'gap-1.5'}`}>
           <div className={`${labelW} shrink-0`} />
@@ -105,6 +115,7 @@ export function HarinGrid({
                 start={fromMinutes(m)}
                 top={m - range.start}
                 line={m % 60 === 0 ? 'hour' : m % 30 === 0 ? 'half' : null}
+                compact={compact}
                 selecting={editable && selectedId !== null}
                 onTap={onCell}
               />
@@ -136,6 +147,7 @@ export function HarinGrid({
                   dragging={draggingId === g.block.id}
                   onTap={onBlock}
                   compact={compact}
+                  pxPerMin={pxPerMin}
                 />
               ))}
           </div>
@@ -154,6 +166,7 @@ function BlockView({
   dragging,
   onTap,
   compact,
+  pxPerMin,
 }: {
   g: GridBlock;
   range: { start: number; end: number };
@@ -163,8 +176,12 @@ function BlockView({
   dragging: boolean;
   onTap?: (id: string) => void;
   compact: boolean;
+  pxPerMin: number;
 }) {
   const { block: b, look } = g;
+  const items = g.items ?? [];
+  const blockPx = (toMinutes(b.endTime) - toMinutes(b.startTime)) * pxPerMin;
+  const over = items.length > 0 && itemsOverBlock(items, b);
   const s = toMinutes(b.startTime);
   const minutes = toMinutes(b.endTime) - s;
   const drag = useDraggable({ id: `block:${b.id}`, disabled: !editable });
@@ -191,11 +208,15 @@ function BlockView({
         } ${selected ? 'ring-4 ring-rose-400' : ''} ${dim ? 'opacity-75' : ''} ${dragging ? 'opacity-90 shadow-2xl' : ''}`}
         style={{ backgroundColor: look.color }}
       >
+        {over && <span title="할 일 시간이 일정보다 길어요" aria-label="할 일 시간이 일정보다 길어요" className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-500" />}
         {compact ? (
-          <span className="truncate text-[11px] leading-tight">
-            {look.emoji}
-            {look.name}
-          </span>
+          <>
+            <span className="line-clamp-2 break-all text-[11px] leading-[13px]">
+              {look.emoji}
+              {look.name}
+            </span>
+            {items.length > 0 && blockPx >= 44 && <span className="mt-0.5 truncate text-[10px] leading-tight text-stone-600">{itemsSummary(items).replace('할 일 ', '할일').replace('개 · ', '·')}</span>}
+          </>
         ) : short ? (
           <span className="truncate text-[13px] leading-tight md:text-sm">
             {look.emoji} {look.name} <span className="text-stone-600">{shortTime(b.startTime)}</span>
@@ -209,11 +230,28 @@ function BlockView({
               {shortTime(b.startTime)}~{shortTime(b.endTime)}
             </span>
             {look.place && <span className="truncate text-xs leading-tight text-stone-500">📍{look.place}</span>}
+            <BlockItems items={items} done={g.doneItemIds} fit={itemLinesFit(blockPx, Boolean(look.place))} />
           </>
         )}
       </button>
       {editable && selected && <ResizeHandle id={b.id} />}
     </div>
+  );
+}
+
+/** 블록 안 할 일: 줄마다 `제목 20분`(작게). 자리가 모자라면 "할 일 3개 · 70분" 요약 */
+function BlockItems({ items, done, fit }: { items: KidBlockItemRow[]; done?: Set<string>; fit: number }) {
+  if (items.length === 0 || fit < 1) return null;
+  if (items.length > fit) return <span className="truncate text-[11px] leading-[14px] font-semibold text-stone-600">{itemsSummary(items)}</span>;
+  return (
+    <ul className="min-w-0">
+      {items.map((i) => (
+        <li key={i.id} className={`flex min-w-0 items-baseline gap-1 text-[12px] leading-[14px] ${done?.has(i.id) ? 'text-stone-400 line-through' : 'text-stone-700'}`}>
+          <span className="min-w-0 truncate">· {i.title}</span>
+          {i.minutes ? <span className="shrink-0 text-[9px] text-stone-500">{i.minutes}분</span> : null}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -272,6 +310,7 @@ function Cell({
   start,
   top,
   line,
+  compact,
   selecting,
   onTap,
 }: {
@@ -279,6 +318,7 @@ function Cell({
   start: string;
   top: number;
   line: 'hour' | 'half' | null;
+  compact: boolean;
   selecting: boolean;
   onTap?: (weekday: number, start: string) => void;
 }) {
@@ -290,7 +330,7 @@ function Cell({
       tabIndex={onTap ? 0 : -1}
       aria-label={`${WEEKDAY_LABEL[weekday]} ${shortTime(start)}`}
       onClick={() => onTap?.(weekday, start)}
-      className={`absolute inset-x-0 ${line === 'hour' ? 'border-t border-rose-100' : line === 'half' ? 'border-t border-dashed border-rose-50' : ''} ${
+      className={`absolute inset-x-0 ${line === 'hour' ? 'border-t border-rose-100' : line === 'half' ? (compact ? 'border-t border-dotted border-rose-100/80' : 'border-t border-dashed border-rose-50') : ''} ${
         selecting ? 'active:bg-rose-100' : 'active:bg-rose-50'
       } ${isOver ? 'bg-rose-50' : ''}`}
       style={{ top: px(top), height: px(10) }}

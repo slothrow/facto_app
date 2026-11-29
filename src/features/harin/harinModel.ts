@@ -4,6 +4,7 @@ import { INPUT_END, KID_WEEKDAYS, canPlaceKid, durationOf } from '../../engine/h
 import {
   newId,
   type KidBlockRow,
+  type KidBlockItemRow,
   type KidCategoryRow,
   type KidTimetableRow,
   type RosterChange,
@@ -30,7 +31,29 @@ export function blocksChange(before: KidBlockRow[], after: KidBlockRow[]): Roste
   return { upsert: { kidBlocks: upsert }, remove: { kidBlocks: remove } };
 }
 
-export const isEmptyChange = (c: RosterChange) => !c.upsert?.kidBlocks?.length && !c.remove?.kidBlocks?.length;
+/** 블록 할 일 목록 두 개의 차이 → 저장할 변경 */
+export function itemsChange(before: KidBlockItemRow[], after: KidBlockItemRow[]): RosterChange {
+  const prev = new Map(before.map((i) => [i.id, i]));
+  const nextIds = new Set(after.map((i) => i.id));
+  const upsert = after.filter((i) => {
+    const p = prev.get(i.id);
+    return !p || JSON.stringify(p) !== JSON.stringify(i);
+  });
+  const remove = before.filter((i) => !nextIds.has(i.id));
+  return { upsert: { kidBlockItems: upsert }, remove: { kidBlockItems: remove } };
+}
+
+/** 두 변경을 하나로(같은 표는 이어 붙인다) */
+export function mergeChanges(a: RosterChange, b: RosterChange): RosterChange {
+  const join = (x?: Partial<RosterData>, y?: Partial<RosterData>) => {
+    const out: Record<string, unknown[]> = {};
+    for (const src of [x, y]) for (const [k, v] of Object.entries(src ?? {})) out[k] = [...(out[k] ?? []), ...((v as unknown[]) ?? [])];
+    return out as Partial<RosterData>;
+  };
+  return { upsert: join(a.upsert, b.upsert), remove: join(a.remove, b.remove) };
+}
+
+export const isEmptyChange = (c: RosterChange) => [c.upsert, c.remove].every((side) => Object.values(side ?? {}).every((v) => !(v as unknown[])?.length));
 
 /** 새 블록 기본 끝 시간: 종류 기본 길이, 23:00을 넘으면 23:00까지 */
 export function defaultEnd(start: string, minutes: number): string {

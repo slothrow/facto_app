@@ -25,7 +25,11 @@ import {
   INPUT_START,
   KID_WEEKDAYS,
   agendaWeekday,
+  copyItemsToDays,
   currentWeekDates,
+  itemDone,
+  itemsOfBlock,
+  matchingBlocks,
   nextWorkdayOnOrAfter,
   blockLook,
   buildTravelBlocks,
@@ -37,7 +41,7 @@ import {
   type TravelBlock,
 } from '../../engine/harin/index.ts';
 import { dropStart, grabOffset, snapMinutes } from '../../engine/timeRange.ts';
-import type { KidBlockRow } from '../../storage/rosterTypes.ts';
+import { newId, type KidBlockItemRow, type KidBlockRow } from '../../storage/rosterTypes.ts';
 import { useMedia } from '../simulator/useSimEditor.ts';
 import { BlockSheet, CopySheet, TravelSheet, type BlockSheetMode } from './BlockSheets.tsx';
 import { HarinGrid, type GridBlock, type GridPreview } from './HarinGrid.tsx';
@@ -45,7 +49,7 @@ import { ManageSheet, type ManageTab } from './ManageSheet.tsx';
 import { ImageSheet } from './ImageSheet.tsx';
 import type { LegendItem } from './HarinPoster.tsx';
 import { HomeworkBadge, HomeworkChecklist, HomeworkDaySheet, HomeworkPanel, TodayHomeworkCard, useKidHomework } from './HomeworkParts.tsx';
-import { BlockDetailSheet, DayChips, DayList, EditHintSheet, ViewToggle, loadView, saveView, useSwipe, type HarinView } from './ViewParts.tsx';
+import { BlockDetailSheet, BlockItemsView, DENSITY_PX_PER_MIN, DayChips, DayList, DensityToggle, EditHintSheet, ViewToggle, loadDensity, loadView, saveDensity, saveView, useSwipe, type Density, type HarinView } from './ViewParts.tsx';
 import { WEEKDAY_LABEL, copyToDays, moveBlock, newTimetable, replaceBlock, setTravel } from './harinModel.ts';
 import { useHarinEditor } from './useHarinEditor.ts';
 
@@ -67,12 +71,20 @@ export function HarinPage() {
   const current = timetables.find((t) => t.id === pickedId) ?? main;
   const todayWd = agendaWeekday(todayStr());
   const [day, setDay] = useState<number>(todayWd);
-  const { blocks, apply, undo, redo, canUndo, canRedo } = useHarinEditor(current?.id ?? null);
+  const { blocks, items, apply, undo, redo, canUndo, canRedo } = useHarinEditor(current?.id ?? null);
+  const [density, setDensityState] = useState<Density>(loadDensity);
+  const setDensity = (d: Density) => {
+    setDensityState(d);
+    saveDensity(d);
+  };
+  const mdUp = useMedia('(min-width: 768px)');
+  const lgUp = useMedia('(min-width: 1024px)');
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [sheet, setSheet] = useState<BlockSheetMode | null>(null);
   const [travelSheet, setTravelSheet] = useState<TravelBlock | null>(null);
   const [copyOf, setCopyOf] = useState<KidBlockRow | null>(null);
+  const [itemsCopyOf, setItemsCopyOf] = useState<KidBlockRow | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<KidBlockRow | null>(null);
   const [manage, setManage] = useState<ManageTab | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
@@ -96,7 +108,13 @@ export function HarinPage() {
   const cats = roster.kidCategories;
   const travel = useMemo(() => buildTravelBlocks(blocks, acts), [blocks, acts]);
   const travelCat = cats.find((c) => c.isTravel);
-  const grid: GridBlock[] = blocks.map((b) => ({ block: b, look: blockLook(b, acts, cats) }));
+  /** 연결된 숙제를 체크한 할 일 id(블록 안에서도 취소선) */
+  const doneItemIds = (b: KidBlockRow, list: KidBlockItemRow[]) =>
+    new Set(list.filter((i) => itemDone(i, dateOf(b.weekday), roster.kidHomeworkChecks)).map((i) => i.id));
+  const grid: GridBlock[] = blocks.map((b) => {
+    const its = itemsOfBlock(items, b.id);
+    return { block: b, look: blockLook(b, acts, cats), items: its, doneItemIds: doneItemIds(b, its) };
+  });
   const range = visibleRange(data.settings.harin, [...blocks, ...travel]);
   /** 폰 세로 주간: 칸이 좁아 보기 전용(블록 탭 = 상세, 빈 칸 = 편집 안내) */
   const readOnly = view === 'week' && phonePortrait;
@@ -182,9 +200,11 @@ export function HarinPage() {
     setSelectedId(id);
   };
 
-  const saveBlock = (b: KidBlockRow) => {
+  const saveBlock = (b: KidBlockRow, blockItems: KidBlockItemRow[]) => {
     const exists = blocks.some((x) => x.id === b.id);
-    apply(exists ? replaceBlock(blocks, b) : [...blocks, b], exists ? '고쳤어요' : '넣었어요');
+    // 이 블록의 할 일은 편집 창의 목록으로 바꾼다(순서대로 sort를 다시 매김)
+    const nextItems = [...items.filter((i) => i.blockId !== b.id), ...blockItems.map((i, k) => ({ ...i, blockId: b.id, sort: k + 1 }))];
+    apply(exists ? replaceBlock(blocks, b) : [...blocks, b], exists ? '고쳤어요' : '넣었어요', nextItems);
     setSheet(null);
     setSelectedId(null);
     if (b.weekday !== day && phonePortrait) setDay(b.weekday);
@@ -197,9 +217,28 @@ export function HarinPage() {
     setSelectedId(null);
   };
 
+  /** 블록 안 할 일만 다른 요일의 같은 블록들에 복사(SPEC_harin 18장) */
+  const doCopyItems = (src: KidBlockRow, weekdays: number[]) => {
+    const r = copyItemsToDays(blocks, items, src, weekdays);
+    if (r.applied.length) {
+      const removeIds = new Set((r.change.remove?.kidBlockItems ?? []).map((i) => i.id));
+      apply(blocks, '', [...items.filter((i) => !removeIds.has(i.id)), ...(r.change.upsert?.kidBlockItems ?? [])]);
+    }
+    const names = (list: number[]) => list.map((d) => WEEKDAY_LABEL[d]).join('·');
+    showToast(
+      r.applied.length === 0
+        ? `복사하지 못했어요(${names(r.skipped)}에 같은 일정이 없어요)`
+        : `${names(r.applied)}의 같은 일정에 할 일을 복사했어요${r.skipped.length ? ` (${names(r.skipped)}은 같은 일정이 없어 건너뜀)` : ''}`,
+    );
+    setItemsCopyOf(null);
+  };
+
   const doCopy = (src: KidBlockRow, weekdays: number[]) => {
     const r = copyToDays(blocks, src, weekdays);
-    if (r.added.length) apply(r.next);
+    // 복사한 블록에는 할 일 목록도 같이 복사한다
+    const created = r.next.filter((nb) => !blocks.some((x) => x.id === nb.id));
+    const copiedItems = created.flatMap((nb) => itemsOfBlock(items, src.id).map((i) => ({ ...i, id: newId(), blockId: nb.id })));
+    if (r.added.length) apply(r.next, '', [...items, ...copiedItems]);
     const addedText = r.added.map((d) => WEEKDAY_LABEL[d]).join('·');
     const skippedText = r.skipped.map((d) => WEEKDAY_LABEL[d]).join('·');
     showToast(
@@ -368,6 +407,14 @@ export function HarinPage() {
                 🖼️ 이미지·카톡
               </button>
             </div>
+            {view === 'week' && phonePortrait && (
+              <div className="mb-3 flex items-center gap-2">
+                <span className="shrink-0 pl-2 font-sans text-sm text-stone-500">세로</span>
+                <div className="flex-1">
+                  <DensityToggle density={density} onChange={setDensity} />
+                </div>
+              </div>
+            )}
             {current.memo && <p className="mb-2 px-2 font-sans text-sm text-stone-500">{current.memo}</p>}
 
             {view === 'day' && <DayChips day={day} todayWd={todayWd} onChange={setDay} />}
@@ -397,7 +444,7 @@ export function HarinPage() {
                 onCell={onCell}
                 onBlock={onBlock}
                 onTravel={setTravelSheet}
-                unitClass={view === 'day' ? '[--u:2.4px] md:[--u:2.2px]' : readOnly ? '[--u:2px]' : '[--u:1.7px] lg:[--u:1.9px]'}
+                pxPerMin={view === 'day' ? (mdUp ? 2.2 : 2.4) : readOnly ? DENSITY_PX_PER_MIN[density] : lgUp ? 1.9 : 1.7}
               />
             </DndContext>
             </div>
@@ -438,6 +485,14 @@ export function HarinPage() {
                 <HomeworkChecklist date={dateOf(selected.weekday)} hw={hw} size="small" />
               </div>
             )}
+            {itemsOfBlock(items, selected.id).length > 0 && (
+              <div className="mb-2 max-h-40 overflow-y-auto font-jua">
+                <BlockItemsView items={itemsOfBlock(items, selected.id)} done={doneItemIds(selected, itemsOfBlock(items, selected.id))} />
+                <button type="button" onClick={() => setItemsCopyOf(selected)} className="mt-1 min-h-11 px-1 font-sans text-base font-semibold text-rose-600 underline">
+                  이 할 일을 다른 요일 같은 일정에 복사
+                </button>
+              </div>
+            )}
             <div className="flex gap-2">
               <ToolButton onClick={() => setSheet({ kind: 'edit', block: selected })}>고치기</ToolButton>
               <ToolButton onClick={() => setCopyOf(selected)}>요일 복사</ToolButton>
@@ -457,6 +512,8 @@ export function HarinPage() {
           blocks={blocks}
           categories={cats}
           activities={acts}
+          homeworks={roster.kidHomeworks}
+          initialItems={sheet.kind === 'edit' ? itemsOfBlock(items, sheet.block.id) : []}
           onSave={saveBlock}
           onDelete={(b) => setConfirmDelete(b)}
           onCopy={(b) => {
@@ -502,12 +559,29 @@ export function HarinPage() {
         <BlockDetailSheet
           block={detail}
           look={blockLook(detail, acts, cats)}
-          extra={isHomeworkBlock(detail) ? <HomeworkPanel date={dateOf(detail.weekday)} hw={hw} title={`${WEEKDAY_LABEL[detail.weekday]}요일 숙제`} /> : undefined}
+          extra={
+            <>
+              <BlockItemsView items={itemsOfBlock(items, detail.id)} done={doneItemIds(detail, itemsOfBlock(items, detail.id))} />
+              {isHomeworkBlock(detail) && <HomeworkPanel date={dateOf(detail.weekday)} hw={hw} title={`${WEEKDAY_LABEL[detail.weekday]}요일 숙제`} />}
+            </>
+          }
           onEditInDay={() => editInDay(detail.weekday)} onClose={() => setDetail(null)} />
       )}
       {hwDate && <HomeworkDaySheet date={hwDate} hw={hw} onClose={() => setHwDate(null)} />}
       {hintDay !== null && <EditHintSheet weekday={hintDay} onEditInDay={() => editInDay(hintDay)} onClose={() => setHintDay(null)} />}
       {copyOf && <CopySheet block={copyOf} label={labelOf(copyOf)} onCopy={(d) => doCopy(copyOf, d)} onClose={() => setCopyOf(null)} />}
+      {itemsCopyOf && (
+        <CopySheet
+          block={itemsCopyOf}
+          label={`${labelOf(itemsCopyOf)} 할 일 ${itemsOfBlock(items, itemsCopyOf.id).length}개`}
+          title="할 일을 다른 요일에 복사"
+          enabledDays={matchingBlocks(blocks, itemsCopyOf).map((b) => b.weekday)}
+          note="시간·종류·이름이 같은 일정에만 복사돼요. 받는 일정의 기존 할 일은 이 목록으로 바뀌어요."
+          action="할 일 복사"
+          onCopy={(d) => doCopyItems(itemsCopyOf, d)}
+          onClose={() => setItemsCopyOf(null)}
+        />
+      )}
       {confirmDelete && (
         <ConfirmDialog
           title="일정을 지울까요?"

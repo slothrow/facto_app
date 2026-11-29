@@ -3,7 +3,8 @@ import { useState } from 'react';
 import { BottomSheet, Button, Field, inputClass } from '../../components/ui.tsx';
 import { shortTime, toMinutes } from '../../engine/classTime.ts';
 import { INPUT_END, INPUT_START, KID_WEEKDAYS, canPlaceKid, travelOf, type TravelBlock } from '../../engine/harin/index.ts';
-import type { KidActivityRow, KidBlockRow, KidCategoryRow } from '../../storage/rosterTypes.ts';
+import type { KidActivityRow, KidBlockItemRow, KidBlockRow, KidCategoryRow, KidHomeworkRow } from '../../storage/rosterTypes.ts';
+import { BlockItemsEditor } from './BlockItemsEditor.tsx';
 import { WEEKDAY_LABEL, defaultEnd, makeBlock, timeOptions } from './harinModel.ts';
 
 const chip = (on: boolean) =>
@@ -17,6 +18,8 @@ export function BlockSheet({
   blocks,
   categories,
   activities,
+  homeworks,
+  initialItems,
   onSave,
   onDelete,
   onCopy,
@@ -28,7 +31,11 @@ export function BlockSheet({
   blocks: KidBlockRow[];
   categories: KidCategoryRow[];
   activities: KidActivityRow[];
-  onSave: (b: KidBlockRow) => void;
+  /** 숙제 목록(블록 할 일을 숙제에서 고를 때) */
+  homeworks: KidHomeworkRow[];
+  /** 고치는 블록의 지금 할 일 */
+  initialItems: KidBlockItemRow[];
+  onSave: (b: KidBlockRow, items: KidBlockItemRow[]) => void;
   onDelete?: (b: KidBlockRow) => void;
   onCopy?: (b: KidBlockRow) => void;
   onManageActivities: () => void;
@@ -44,6 +51,7 @@ export function BlockSheet({
   const [start, setStart] = useState(editing?.startTime ?? (mode.kind === 'new' ? mode.start : '15:00'));
   const [end, setEnd] = useState(editing?.endTime ?? '');
   const cat = usable.find((c) => c.id === categoryId) ?? null;
+  const [items, setItems] = useState<KidBlockItemRow[]>(initialItems);
 
   const pickCategory = (c: KidCategoryRow) => {
     setCategoryId(c.id);
@@ -150,11 +158,15 @@ export function BlockSheet({
           <input className={inputClass} value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} />
         </Field>
 
+        {draft && (
+          <BlockItemsEditor blockId={draft.id} items={items} onChange={setItems} homeworks={homeworks} block={{ startTime: start, endTime: endValue }} />
+        )}
+
         {place && !place.ok && <p className="rounded-xl bg-amber-50 px-3 py-2 text-base text-amber-800">{place.reason}</p>}
         {missingActivity && <p className="text-base text-stone-500">학원을 골라 주세요.</p>}
 
         <div className="flex flex-wrap gap-2">
-          <Button variant="primary" className="flex-1 !bg-rose-500 disabled:!bg-stone-300" disabled={!canSave} onClick={() => draft && onSave(draft)}>
+          <Button variant="primary" className="flex-1 !bg-rose-500 disabled:!bg-stone-300" disabled={!canSave} onClick={() => draft && onSave(draft, items.map((i) => ({ ...i, blockId: draft.id })))}>
             {editing ? '저장' : '넣기'}
           </Button>
           {editing && onCopy && <Button onClick={() => onCopy(editing)}>다른 요일에 복사</Button>}
@@ -223,12 +235,31 @@ export function TravelSheet({
 }
 
 /** 블록을 다른 요일들에 같은 시간으로 복사 */
-export function CopySheet({ block, label, onCopy, onClose }: { block: KidBlockRow; label: string; onCopy: (days: number[]) => void; onClose: () => void }) {
+export function CopySheet({
+  block,
+  label,
+  onCopy,
+  onClose,
+  title = '다른 요일에 복사',
+  enabledDays,
+  note = '그 시간에 이미 일정이 있는 요일은 건너뛰어요.',
+  action = '같은 시간에 복사',
+}: {
+  block: KidBlockRow;
+  label: string;
+  onCopy: (days: number[]) => void;
+  onClose: () => void;
+  title?: string;
+  /** 고를 수 있는 요일(없으면 모두). 할 일 복사는 같은 일정이 있는 요일만 */
+  enabledDays?: number[];
+  note?: string;
+  action?: string;
+}) {
   const [days, setDays] = useState<number[]>([]);
   const toggle = (wd: number) => setDays((d) => (d.includes(wd) ? d.filter((x) => x !== wd) : [...d, wd]));
-  const others = KID_WEEKDAYS.filter((wd) => wd !== block.weekday);
+  const others = KID_WEEKDAYS.filter((wd) => wd !== block.weekday && (!enabledDays || enabledDays.includes(wd)));
   return (
-    <BottomSheet title="다른 요일에 복사" onClose={onClose}>
+    <BottomSheet title={title} onClose={onClose}>
       <div className="space-y-4">
         <p className="text-base text-stone-600">
           {label} · {WEEKDAY_LABEL[block.weekday]} {shortTime(block.startTime)}~{shortTime(block.endTime)}
@@ -243,10 +274,11 @@ export function CopySheet({ block, label, onCopy, onClose }: { block: KidBlockRo
         <button type="button" onClick={() => setDays(days.length === others.length ? [] : [...others])} className="min-h-11 text-base font-semibold text-rose-600 underline">
           {days.length === others.length ? '모두 해제' : '나머지 요일 모두'}
         </button>
+        {others.length === 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-base text-amber-800">복사할 수 있는 요일이 없어요. 다른 요일에 같은 일정(시간·종류·이름이 같은)을 먼저 만들어 주세요.</p>}
         <Button variant="primary" className="w-full !bg-rose-500 disabled:!bg-stone-300" disabled={days.length === 0} onClick={() => onCopy(days)}>
-          같은 시간에 복사
+          {action}
         </Button>
-        <p className="text-sm text-stone-500">그 시간에 이미 일정이 있는 요일은 건너뛰어요.</p>
+        <p className="text-sm text-stone-500">{note}</p>
       </div>
     </BottomSheet>
   );

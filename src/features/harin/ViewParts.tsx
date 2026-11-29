@@ -2,13 +2,59 @@
 import { useState, type ReactNode } from 'react';
 import { BottomSheet, Button } from '../../components/ui.tsx';
 import { shortTime } from '../../engine/classTime.ts';
-import { KID_WEEKDAYS, durationOf, type BlockLook, type dayAgenda } from '../../engine/harin/index.ts';
-import type { KidBlockRow } from '../../storage/rosterTypes.ts';
+import { KID_WEEKDAYS, durationOf, formatMinutes, itemsTotalMinutes, type BlockLook, type dayAgenda } from '../../engine/harin/index.ts';
+import type { KidBlockItemRow, KidBlockRow } from '../../storage/rosterTypes.ts';
 import { TRAVEL_STYLE } from './HarinGrid.tsx';
 import { WEEKDAY_LABEL } from './harinModel.ts';
 
 export type HarinView = 'week' | 'day';
 const VIEW_KEY = 'facto-app:harin-view';
+
+/** 폰 세로 주간의 세로 밀도(SPEC_harin 20장): 보통 = 1시간 48px, 넓게 = 72px */
+export type Density = 'normal' | 'wide';
+const DENSITY_KEY = 'facto-app:harin-density';
+export const DENSITY_PX_PER_MIN: Record<Density, number> = { normal: 0.8, wide: 1.2 };
+
+export function loadDensity(): Density {
+  try {
+    return localStorage.getItem(DENSITY_KEY) === 'wide' ? 'wide' : 'normal';
+  } catch {
+    return 'normal';
+  }
+}
+
+export function saveDensity(d: Density) {
+  try {
+    localStorage.setItem(DENSITY_KEY, d);
+  } catch {
+    /* 저장 못 해도 화면은 그대로 */
+  }
+}
+
+/** [보통] [넓게] 밀도 전환 */
+export function DensityToggle({ density, onChange }: { density: Density; onChange: (d: Density) => void }) {
+  return (
+    <div className="flex gap-1 rounded-full bg-white p-1 shadow-sm" role="tablist" aria-label="세로 밀도">
+      {(
+        [
+          ['normal', '보통'],
+          ['wide', '넓게'],
+        ] as const
+      ).map(([id, label]) => (
+        <button
+          key={id}
+          type="button"
+          role="tab"
+          aria-selected={density === id}
+          onClick={() => onChange(id)}
+          className={`h-9 flex-1 rounded-full text-base ${density === id ? 'bg-rose-400 text-white' : 'text-stone-500'}`}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 /** 마지막에 고른 보기(기본 주간). 저장소를 못 쓰면 주간 */
 export function loadView(): HarinView {
@@ -48,6 +94,27 @@ export function ViewToggle({ view, onChange }: { view: HarinView; onChange: (v: 
           {label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** 블록 안 할 일 목록(읽기 전용). 연결된 숙제를 체크했으면 취소선 */
+export function BlockItemsView({ items, done }: { items: KidBlockItemRow[]; done?: Set<string> }) {
+  if (items.length === 0) return null;
+  const total = itemsTotalMinutes(items);
+  return (
+    <div className="rounded-2xl bg-sky-50 p-3">
+      <p className="mb-1 text-base font-semibold text-sky-800">
+        ✏️ 여기서 할 일 {total > 0 && <span className="text-sm font-normal text-stone-600">· 합계 {formatMinutes(total)}</span>}
+      </p>
+      <ul className="space-y-1">
+        {items.map((i) => (
+          <li key={i.id} className={`flex items-baseline gap-2 text-lg ${done?.has(i.id) ? 'text-stone-400 line-through' : ''}`}>
+            <span className="min-w-0 flex-1 break-words">· {i.title}</span>
+            {i.minutes ? <span className="shrink-0 text-sm text-stone-500">{i.minutes}분</span> : null}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

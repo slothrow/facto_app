@@ -12,7 +12,8 @@ const REPEATS: { id: KidHomeworkRepeat; label: string; hint: string }[] = [
   { id: 'academy', label: '학원 숙제', hint: '학원 수업 날에 맞춰 자동으로' },
   { id: 'once', label: '한 번만', hint: '마감일 하루만 (예: 수행평가)' },
 ];
-const MINUTES = [5, 10, 15, 20, 30, 40, 50, 60, 90, 120];
+/** 예상 시간 빠른 선택 칩(분) */
+const QUICK_MINUTES = [10, 20, 30, 40, 60];
 
 export function HomeworksTab() {
   const { roster, mutate } = useRoster();
@@ -85,16 +86,7 @@ export function HomeworksTab() {
           </div>
         </div>
         <EmojiField value={edit.emoji} onChange={(emoji) => setEdit({ ...edit, emoji })} />
-        <Field label="예상 시간(선택)">
-          <select className={inputClass} value={edit.minutes ?? ''} onChange={(e) => setEdit({ ...edit, minutes: e.target.value ? Number(e.target.value) : null })}>
-            <option value="">정하지 않음</option>
-            {MINUTES.map((m) => (
-              <option key={m} value={m}>
-                {m}분
-              </option>
-            ))}
-          </select>
-        </Field>
+        <MinutesField value={edit.minutes} onChange={(minutes) => setEdit({ ...edit, minutes })} />
 
         <div>
           <span className="mb-1 block text-sm font-medium text-stone-600">언제 하는 숙제인가요?</span>
@@ -259,6 +251,41 @@ function AcademyPreview({
           ? '대표 시간표에 이 학원 수업이 없어서 아직 어느 날에도 안 떠요.'
           : `수업: ${days.map((d) => WEEKDAY_LABEL[d]).join('·')} → 숙제는 ${[...new Set(show)].map((d) => WEEKDAY_LABEL[d]).join('·')}요일에 떠요.`}
     </p>
+  );
+}
+
+/** 예상 시간(분): 빠른 선택 칩 10·20·30·40·60 + 직접 입력(5~300분) */
+export function MinutesField({ value, onChange, label = '예상 시간(분)' }: { value: number | null; onChange: (m: number | null) => void; label?: string }) {
+  return (
+    <div>
+      <span className="mb-1 block text-sm font-medium text-stone-600">{label}</span>
+      <div className="flex flex-wrap items-center gap-1.5">
+        {QUICK_MINUTES.map((m) => (
+          <Chip key={m} on={value === m} onClick={() => onChange(value === m ? null : m)}>
+            {m}
+          </Chip>
+        ))}
+        <label className="flex items-center gap-1">
+          <input
+            type="number"
+            inputMode="numeric"
+            min={5}
+            max={300}
+            step={5}
+            aria-label="예상 시간 직접 입력(분)"
+            value={value ?? ''}
+            placeholder="직접"
+            onChange={(e) => {
+              const n = Number(e.target.value);
+              onChange(e.target.value === '' ? null : Math.max(0, Math.min(300, Math.round(n))));
+            }}
+            className={`${inputClass} !w-20 text-center`}
+          />
+          <span className="text-base text-stone-600">분</span>
+        </label>
+      </div>
+      <p className="mt-1 text-sm text-stone-500">비워 두면 시간 없이 등록돼요. 오늘 숙제 합계에 더해져요.</p>
+    </div>
   );
 }
 

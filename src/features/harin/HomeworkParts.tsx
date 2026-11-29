@@ -10,6 +10,8 @@ import {
   mainTimetable,
   missedHomeworks,
   nextWorkdayOnOrAfter,
+  formatMinutes,
+  itemsTotalMinutes,
 } from '../../engine/harin/index.ts';
 import type { KidHomeworkCheckRow, KidHomeworkRow } from '../../storage/rosterTypes.ts';
 import { WEEKDAY_LABEL } from './harinModel.ts';
@@ -74,6 +76,12 @@ function HomeworkRow({ date, item, hw, small }: { date: string; item: KidHomewor
   );
 }
 
+/** 합계 줄: "오늘 숙제 약 1시간 30분"(시간을 적은 숙제만 더한다). 하나도 없으면 null */
+export function totalLine(items: Pick<KidHomeworkRow, 'minutes'>[], prefix = '오늘 숙제'): string | null {
+  const total = itemsTotalMinutes(items);
+  return total > 0 ? `${prefix} 약 ${formatMinutes(total)}` : null;
+}
+
 /** 하린 화면 맨 위 "오늘의 숙제" 카드. 주말이면 다음 월요일 숙제를 보여 준다 */
 export function TodayHomeworkCard({ today, hw, onRegister }: { today: string; hw: KidHomework; onRegister: () => void }) {
   const date = nextWorkdayOnOrAfter(today);
@@ -117,6 +125,7 @@ export function TodayHomeworkCard({ today, hw, onRegister }: { today: string; hw
           </span>
         )}
       </h2>
+      {totalLine(items) && <p className="mb-1 font-sans text-base font-semibold text-sky-700">{totalLine(items)}</p>}
       <HomeworkChecklist date={date} hw={hw} />
       {items.length > 0 && done === items.length && <p className="mt-2 rounded-2xl bg-emerald-100 py-2 text-center text-xl text-emerald-700">오늘 숙제 끝! 🎉</p>}
     </section>
