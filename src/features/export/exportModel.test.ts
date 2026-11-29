@@ -72,3 +72,11 @@ describe('달력 만들기 계산', () => {
     expect(d.exportHistory[0].title).toBe('t24');
   });
 });
+
+import { shortEvent } from './Poster.tsx';
+describe('행사 이름 줄여 쓰기', () => {
+  it('연도·지역을 빼고 나머지는 그대로(잘라 내지 않음)', () => {
+    expect(shortEvent('2026 수원 플레이팩토 보드게임 페스티벌')).toBe('플레이팩토 보드게임 페스티벌');
+    expect(shortEvent('겨울 캠프')).toBe('겨울 캠프');
+  });
+});

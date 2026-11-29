@@ -107,7 +107,7 @@ function CalendarCell({
         {cell.events.map((e) => (
           <span key={e} className="flex min-w-0 items-start gap-0.5 text-[10px] leading-tight text-amber-800 md:text-xs">
             <span className="mt-[3px] h-1.5 w-1.5 shrink-0 rounded-full bg-amber-500" />
-            <span className="line-clamp-2">{e}</span>
+            <span className="min-w-0 break-keep [overflow-wrap:anywhere]">{e}</span>
           </span>
         ))}
         {notes?.map((n, i) => (

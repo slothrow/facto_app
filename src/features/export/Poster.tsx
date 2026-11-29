@@ -241,7 +241,7 @@ function PosterCell({ cell, ym, events, T }: { cell: DayCell; ym: string; events
     <div data-fit style={{ borderTop: `1px solid ${C.line}`, padding: `${T.padTop}px 4px 0`, textAlign: 'center', minWidth: 0, minHeight: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
       <span style={{ display: 'block', fontSize: 25, fontWeight: 700, lineHeight: T.dateLh, color: dateColor }}>{Number(cell.date.slice(8))}</span>
       {cell.holidayName ? <FitText color={C.sun} margin={T.holMargin}>{shortHoliday(cell.holidayName)}</FitText> : cell.closureLabel ? <FitText color={C.sub} margin={T.holMargin}>{cell.closureLabel}</FitText> : null}
-      {events.length > 0 && <FitText color={C.event} margin={3}>{`● ${events.join(', ')}`}</FitText>}
+      {events.map((e) => <EventText key={e}>{shortEvent(e)}</EventText>)}
       {band}
     </div>
   );
@@ -274,6 +274,21 @@ function Band({ bg, fg, text, long, T }: { bg: string; fg: string; text: string;
 /** 칸에 한 줄로 들어가게 줄여 쓰는 공휴일 이름(시안: "대체휴일", "설 연휴") */
 export function shortHoliday(name: string): string {
   return name.replace(/\s*\(.*?\)/g, '').replace('대체공휴일', '대체휴일').replace('설날 연휴', '설 연휴');
+}
+
+/** 행사 이름에서 연도·지역("2026 수원")을 빼 칸에 들어가게 줄여 쓴다. 예: "플레이팩토 보드게임 페스티벌" */
+export function shortEvent(name: string): string {
+  const t = name.replace(/^\s*\d{4}\s*/, '').replace(/^수원\s*/, '').trim();
+  return t || name;
+}
+
+/** 행사 이름: 잘리지 않게 여러 줄로 나눠 쓴다(띄어쓰기에서 줄바꿈, 한 줄 약 5글자, 13px) */
+function EventText({ children }: { children: string }) {
+  return (
+    <span style={{ display: 'block', marginTop: 3, color: C.event, fontSize: 13, fontWeight: 700, lineHeight: 1.2, letterSpacing: -0.8, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
+      {children}
+    </span>
+  );
 }
 
 /** 공휴일·휴원·행사 이름(시안 .lhol): 15px 한 줄. 칸보다 길면 글자 간격만 줄인다(글자 크기는 그대로) */
