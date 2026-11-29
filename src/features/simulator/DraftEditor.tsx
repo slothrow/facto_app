@@ -43,7 +43,7 @@ import {
   type SimDraft,
 } from '../../engine/simulator/index.ts';
 import type { Weekday } from '../../engine/types.ts';
-import { CLASS_MINUTES, fromMinutes, toMinutes } from '../../engine/classTime.ts';
+import { CLASS_MINUTES, fromMinutes, maxClassMinutes, toMinutes } from '../../engine/classTime.ts';
 import { dropStart, grabOffset } from '../../engine/timeRange.ts';
 import type { Placement } from '../../engine/simulator/index.ts';
 import type { SimClassRow } from '../../storage/rosterTypes.ts';
@@ -67,7 +67,12 @@ export function DraftEditor({ draftId }: { draftId: string }) {
   const [confirmReset, setConfirmReset] = useState(false);
   const [drag, setDrag] = useState<{ id: string; offset: number; touch: boolean } | null>(null);
   const [detailId, setDetailId] = useState<string | null>(null);
-  const [preview, setPreview] = useState<{ weekday: number; startTime: string; kind: Placement['kind'] } | null>(null);
+  const [preview, setPreview] = useState<{ weekday: number; startTime: string; kind: Placement['kind']; minutes?: number } | null>(null);
+  /** 시안 반의 수업 길이(분). 없는 반이면 50분 */
+  const minutesOfClass = (id: string) => {
+    const c = d?.classes.find((x) => x.id === id);
+    return c ? maxClassMinutes(c) : CLASS_MINUTES;
+  };
   const justDragged = useRef(0);
   const selectedAt = useRef(0);
   const sensors = useSensors(
@@ -196,7 +201,7 @@ export function DraftEditor({ draftId }: { draftId: string }) {
     }
     const [wd, t] = overId.slice(5).split('|');
     // 잡은 위치만큼 빼서 블록 윗변 = 시작 시간. 10분 칸에 붙는다
-    const m = dropStart(toMinutes(t), offset, CLASS_MINUTES, range.start, range.end);
+    const m = dropStart(toMinutes(t), offset, minutesOfClass(dragId), range.start, range.end);
     return { kind: 'cell', weekday: Number(wd) as Weekday, start: fromMinutes(m) };
   };
   const onDragStart = (e: DragStartEvent) => {
@@ -209,7 +214,7 @@ export function DraftEditor({ draftId }: { draftId: string }) {
     const removedNow = d.classes.find((c) => c.id === id)?.removed;
     if (el && !removedNow) {
       const r = el.getBoundingClientRect();
-      offset = grabOffset(y, r.top, r.height, CLASS_MINUTES);
+      offset = grabOffset(y, r.top, r.height, minutesOfClass(id));
     }
     if ('touches' in ev && navigator.vibrate) navigator.vibrate(30);
     setDrag({ id, offset, touch: 'touches' in ev });
@@ -218,7 +223,7 @@ export function DraftEditor({ draftId }: { draftId: string }) {
   const onDragOver = (e: DragOverEvent) => {
     if (!drag) return;
     const t = targetOf(e.over ? String(e.over.id) : undefined, drag.id, drag.offset);
-    setPreview(t?.kind === 'cell' ? { weekday: t.weekday, startTime: t.start, kind: canPlace(d, drag.id, t.weekday, t.start, hours).kind } : null);
+    setPreview(t?.kind === 'cell' ? { weekday: t.weekday, startTime: t.start, kind: canPlace(d, drag.id, t.weekday, t.start, hours).kind, minutes: minutesOfClass(drag.id) } : null);
   };
   const endDrag = () => {
     setDrag(null);

@@ -1,5 +1,6 @@
 // 반 상세: 반 정보, 현재 명단(학생 추가·이동·빼기), 수정, 폐반.
 import { useState } from 'react';
+import { useClassLengthOn } from '../../../app/courseMonth.ts';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { ChevronLeft } from '../../../components/icons.tsx';
@@ -15,6 +16,7 @@ export function ClassDetail({ classId }: { classId: string }) {
   const { roster, mutate } = useRoster();
   const today = todayStr();
   const cls = roster.classes.find((c) => c.id === classId);
+  const lengthOf = useClassLengthOn(today);
   const [editing, setEditing] = useState(false);
   const [closing, setClosing] = useState(false);
   const [closeDate, setCloseDate] = useState(today);
@@ -43,8 +45,14 @@ export function ClassDetail({ classId }: { classId: string }) {
           <div className="flex-1">
             <h1 className="text-xl font-bold">{classDisplayName(cls, today)}</h1>
             <p className="mt-1 text-base text-stone-600">
-              {formatTimeKo(cls.startTime)} ~ {formatTimeKo(classEndTime(cls))} · {count}/{CAPACITY}명
+              {formatTimeKo(cls.startTime)} ~ {formatTimeKo(classEndTime(cls, lengthOf))} · {count}/{CAPACITY}명
+              {lengthOf(cls) !== 50 && <span className="ml-1 rounded bg-violet-100 px-1.5 text-sm font-bold text-violet-800">{lengthOf(cls)}분</span>}
             </p>
+            {cls.minutesFrom && cls.minutesTo && (cls.lessonMinutes ?? 50) !== 50 && (
+              <p className="text-sm text-violet-800">
+                기간 한정: {cls.minutesFrom} ~ {cls.minutesTo} 수업월에만 {cls.lessonMinutes}분 (그 밖은 50분)
+              </p>
+            )}
             {!active && <p className="mt-1 text-base font-semibold text-stone-500">{cls.closedOn} 폐반</p>}
             {cls.openedOn && <p className="text-sm text-stone-500">개설일 {cls.openedOn}</p>}
           </div>

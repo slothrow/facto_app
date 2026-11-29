@@ -6,7 +6,7 @@
 // 폰에서도 월~금을 한 화면에 작은 글씨로, PC는 큰 글씨로 그린다.
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import type { MouseEvent, ReactNode } from 'react';
-import { CLASS_MINUTES, fromMinutes, shortTime, toMinutes } from '../../engine/classTime.ts';
+import { CLASS_MINUTES, fromMinutes, maxClassMinutes, shortTime, toMinutes } from '../../engine/classTime.ts';
 import type { Placement } from '../../engine/simulator/index.ts';
 import { grabOffset } from '../../engine/timeRange.ts';
 import type { Weekday } from '../../engine/types.ts';
@@ -68,7 +68,7 @@ export function SimGrid({
   onCell: (weekday: Weekday, start: string) => void;
   onBlock: (id: string, tappedStart: string) => void;
   /** 끄는 중: 놓일 자리 미리보기 */
-  preview?: { weekday: number; startTime: string; kind: Placement['kind'] } | null;
+  preview?: { weekday: number; startTime: string; kind: Placement['kind']; minutes?: number } | null;
   draggingId?: string | null;
   dragDisabled?: boolean;
   /** PC 더블클릭 → 반 상세 */
@@ -129,7 +129,7 @@ export function SimGrid({
             {preview && preview.weekday === wd && (
               <div
                 className={`pointer-events-none absolute inset-x-0.5 z-30 rounded-md border-4 ${preview.kind === 'block' ? 'border-stone-500 bg-stone-400/30' : preview.kind === 'warn' ? 'border-amber-500 bg-amber-200/40' : 'border-emerald-600 bg-emerald-200/40'}`}
-                style={{ top: px(toMinutes(preview.startTime) - range.start), height: px(CLASS_MINUTES) }}
+                style={{ top: px(toMinutes(preview.startTime) - range.start), height: px(preview.minutes ?? CLASS_MINUTES) }}
               />
             )}
 
@@ -200,7 +200,7 @@ function Block({
   const onClick = (e: MouseEvent<HTMLButtonElement>) => {
     // 블록 안에서 누른 위치의 10분 칸(선택한 반을 10분만 옮길 때)
     const rect = e.currentTarget.getBoundingClientRect();
-    const minute = grabOffset(e.clientY, rect.top, rect.height, CLASS_MINUTES);
+    const minute = grabOffset(e.clientY, rect.top, rect.height, maxClassMinutes(b.cls));
     onTap(b.cls.id, fromMinutes(start + minute));
   };
   return (
@@ -217,7 +217,7 @@ function Block({
       } ${selected ? 'z-20 ring-4 ring-emerald-600' : ''} ${dim ? 'opacity-80' : ''} ${dragging ? 'z-50 opacity-90 shadow-2xl' : ''} ${drop.isOver ? 'ring-4 ring-violet-500' : ''}`}
       style={{
         top: `calc(${start - range.start} * var(--u))`,
-        height: `calc(${CLASS_MINUTES} * var(--u))`,
+        height: `calc(${maxClassMinutes(b.cls)} * var(--u))`,
         transform: t ? `translate3d(${t.x}px, ${t.y}px, 0)` : undefined,
       }}
     >
@@ -231,6 +231,9 @@ function Block({
           )}
           <span className="truncate text-xs font-bold text-stone-900 md:text-sm">
             {b.grade}
+            {maxClassMinutes(b.cls) !== CLASS_MINUTES && (
+              <span className="ml-0.5 rounded bg-violet-100 px-0.5 align-middle text-[10px] font-bold text-violet-800 md:text-xs">{maxClassMinutes(b.cls)}분</span>
+            )}
             {b.cls.alias && <span className="font-semibold text-stone-500"> {b.cls.alias}</span>}
             {b.progress && <span className="hidden font-normal text-stone-500 md:inline"> {b.progress}</span>}
           </span>

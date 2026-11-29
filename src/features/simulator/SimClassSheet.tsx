@@ -8,9 +8,10 @@ import { classGradeCodeOn, gradeOptions, schoolYearOf } from '../../engine/grade
 import { canPlace, viewDateOf, type OperatingHours, type SimDraft } from '../../engine/simulator/index.ts';
 import type { Weekday } from '../../engine/types.ts';
 import type { SimClassRow } from '../../storage/rosterTypes.ts';
+import { LessonLengthFields, useLessonLength } from '../roster/classes/LessonLengthFields.tsx';
 import { CLASS_WEEKDAYS, WEEKDAY_NAMES } from '../roster/rosterModel.ts';
 
-export type SimClassFields = Pick<SimClassRow, 'weekday' | 'startTime' | 'gradeCode' | 'gradeBasisYear' | 'alias' | 'memo' | 'startStage' | 'startUnit'>;
+export type SimClassFields = Pick<SimClassRow, 'weekday' | 'startTime' | 'gradeCode' | 'gradeBasisYear' | 'alias' | 'memo' | 'startStage' | 'startUnit' | 'lessonMinutes' | 'minutesFrom' | 'minutesTo'>;
 
 export function SimClassSheet({
   d,
@@ -38,8 +39,9 @@ export function SimClassSheet({
   const [stage, setStage] = useState<StageId | ''>(initial?.startStage ?? '');
   const [unit, setUnit] = useState(initial?.startUnit ?? 1);
   const isSource = Boolean(initial?.sourceClassId);
+  const len = useLessonLength(initial, d.draft.baseDate);
 
-  const place = canPlace(d, initial?.id ?? null, weekday, startTime, hours);
+  const place = canPlace(d, initial?.id ?? null, weekday, startTime, hours, len.minutes);
   const save = () =>
     onSave({
       weekday,
@@ -49,6 +51,7 @@ export function SimClassSheet({
       memo: memo.trim() || null,
       startStage: isSource ? (initial?.startStage ?? null) : stage || null,
       startUnit: isSource ? (initial?.startUnit ?? null) : stage && stage !== 'basic' ? unit : null,
+      ...len.fields(),
     });
 
   return (
@@ -76,6 +79,7 @@ export function SimClassSheet({
             </Field>
           </div>
         )}
+        <LessonLengthFields state={len} />
         <Field label={`학년 (${view === 'next' ? '다음 학년도' : '현재 학년도'} 기준)`}>
           <select className={inputClass} value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
             <option value={-1}>학년 미정</option>
@@ -130,7 +134,7 @@ export function SimClassSheet({
         )}
         <div className="flex justify-end gap-2 pt-1">
           <Button onClick={onClose}>취소</Button>
-          <Button variant="primary" disabled={!initial && place.kind === 'block'} onClick={save}>
+          <Button variant="primary" disabled={(!initial && place.kind === 'block') || len.bad} onClick={save}>
             {initial ? '저장' : '만들기'}
           </Button>
         </div>

@@ -1,6 +1,6 @@
 // 편성 화면에서 쓰는 계산(순수 함수). 시안 ↔ 저장 데이터(RosterData) 연결, 진도·격자 범위.
 import { scheduleFor } from '../../app/scheduleInput.ts';
-import { CLASS_MINUTES, fromMinutes, toMinutes } from '../../engine/classTime.ts';
+import { CLASS_MINUTES, fromMinutes, maxClassMinutes, toMinutes } from '../../engine/classTime.ts';
 import { progressAt, stageForGrade, withCurriculumDefaults, type Progress } from '../../engine/curriculum.ts';
 import { addDays, monthStart } from '../../engine/dates.ts';
 import { classGradeCodeOn } from '../../engine/grade.ts';
@@ -96,9 +96,10 @@ export function simProgress(
 /** 격자 세로 범위(분): 운영 시간대 ±30분, 그 밖의 반이 있으면 넓힌다. 10분 단위 */
 export function gridRange(d: Pick<SimDraft, 'classes'>, hours: OperatingHours): { start: number; end: number } {
   const hs = Object.values(hours);
-  const starts = liveClasses(d).map((c) => toMinutes(c.startTime));
+  const live = liveClasses(d);
+  const starts = live.map((c) => toMinutes(c.startTime));
   const start = Math.min(...hs.map((h) => toMinutes(h.start) - 30), ...starts);
-  const end = Math.max(...hs.map((h) => toMinutes(h.end) + 30), ...starts.map((s) => s + CLASS_MINUTES));
+  const end = Math.max(...hs.map((h) => toMinutes(h.end) + 30), ...live.map((c) => toMinutes(c.startTime) + maxClassMinutes(c)));
   return { start: Math.floor(start / 10) * 10, end: Math.ceil(end / 10) * 10 };
 }
 

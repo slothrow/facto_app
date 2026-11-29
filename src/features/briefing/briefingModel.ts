@@ -1,5 +1,5 @@
 // 수업 후 브리핑 계산(SPEC_briefing 5장, 6.1). 순수 함수.
-import { CLASS_MINUTES, toMinutes } from '../../engine/classTime.ts';
+import { maxClassMinutes, toMinutes } from '../../engine/classTime.ts';
 import type { CodeResult, CurriculumSettings } from '../../engine/curriculum.ts';
 import { codeFor } from '../../engine/curriculum.ts';
 import type { DayCell } from '../../engine/types.ts';
@@ -12,7 +12,7 @@ import { basicCode, planOf } from './basicModel.ts';
 export function defaultClass(classes: ClassRow[], nowMinutes: number | null): ClassRow | null {
   if (classes.length === 0) return null;
   if (nowMinutes === null) return classes[0];
-  const ended = classes.filter((c) => toMinutes(c.startTime) + CLASS_MINUTES <= nowMinutes);
+  const ended = classes.filter((c) => toMinutes(c.startTime) + maxClassMinutes(c) <= nowMinutes);
   return ended[ended.length - 1] ?? classes[0];
 }
 

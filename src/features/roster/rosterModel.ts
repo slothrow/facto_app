@@ -1,5 +1,5 @@
 // 반·학생 화면에서 쓰는 계산(순수 함수). 화면 코드와 분리해서 테스트한다.
-import { CLASS_MINUTES, checkClassTime, fromMinutes, isClassActive, isClassOpenOn, shortTime, toMinutes } from '../../engine/classTime.ts';
+import { CLASS_MINUTES, checkClassTime, fromMinutes, isClassActive, isClassOpenOn, maxClassMinutes, shortTime, toMinutes, type LessonLength } from '../../engine/classTime.ts';
 import { classGradeCodeOn, gradeCodeOn, gradeLabel } from '../../engine/grade.ts';
 import type { ClassRow, EnrollmentRow, RosterData, StudentRow } from '../../storage/rosterTypes.ts';
 
@@ -18,26 +18,36 @@ export function classDisplayName(cls: ClassRow, date: string): string {
   return cls.alias ? `${base} ${cls.alias}` : base;
 }
 
-export const classEndTime = (cls: Pick<ClassRow, 'startTime'>) => fromMinutes(toMinutes(cls.startTime) + CLASS_MINUTES);
+/** 반의 수업 길이를 알려 주는 함수. 안 주면 가장 긴 길이(기간 한정이어도 긴 쪽)로 본다 */
+export type ClassLike = Pick<ClassRow, 'startTime'> & LessonLength & { weekday?: number };
+export type LengthOf = (cls: ClassLike) => number;
+const nominalLength: LengthOf = (c) => maxClassMinutes(c);
+
+/** 수업이 끝나는 시각. lengthOf로 그날의 실제 길이를 넘긴다 */
+export const classEndTime = (cls: ClassLike, lengthOf: LengthOf = nominalLength) =>
+  fromMinutes(toMinutes(cls.startTime) + lengthOf(cls));
 
 /** 공부방 기본 수업 시간(사진의 시간표 기준). 반이 없어도 시간표에 줄을 보여 준다 */
 export const STANDARD_SLOTS = ['13:30', '14:30', '15:30', '16:30', '17:30'];
 
 /** 시간표 세로 범위(분): 기본 1:30~6:20, 그 밖의 반이 있으면 넓힌다 */
-export function timetableRange(classes: Pick<ClassRow, 'startTime'>[]): { start: number; end: number } {
+export function timetableRange(
+  classes: ClassLike[],
+  lengthOf: LengthOf = nominalLength,
+): { start: number; end: number } {
   const starts = classes.map((c) => toMinutes(c.startTime));
   const first = toMinutes(STANDARD_SLOTS[0]);
   const last = toMinutes(STANDARD_SLOTS[STANDARD_SLOTS.length - 1]) + CLASS_MINUTES;
-  return { start: Math.min(first, ...starts), end: Math.max(last, ...starts.map((s) => s + CLASS_MINUTES)) };
+  return { start: Math.min(first, ...starts), end: Math.max(last, ...classes.map((c) => toMinutes(c.startTime) + lengthOf(c))) };
 }
 
 /** 그 요일에서 반과 겹치지 않는 기본 시간(빈칸 표시용) */
-export function freeStandardSlots(dayClasses: Pick<ClassRow, 'startTime'>[]): string[] {
+export function freeStandardSlots(dayClasses: ClassLike[], lengthOf: LengthOf = nominalLength): string[] {
   return STANDARD_SLOTS.filter((t) =>
     dayClasses.every((c) => {
       const a = toMinutes(t);
       const b = toMinutes(c.startTime);
-      return a + CLASS_MINUTES <= b || b + CLASS_MINUTES <= a;
+      return a + CLASS_MINUTES <= b || b + lengthOf(c) <= a;
     }),
   );
 }

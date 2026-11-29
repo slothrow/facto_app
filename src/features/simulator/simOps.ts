@@ -16,7 +16,7 @@ export const removeClass = (d: SimDraft, id: string): SimDraft => mapClass(d, id
 
 export function addClass(
   d: SimDraft,
-  fields: Pick<SimClassRow, 'weekday' | 'startTime' | 'gradeCode' | 'gradeBasisYear' | 'alias' | 'memo' | 'startStage' | 'startUnit'>,
+  fields: Pick<SimClassRow, 'weekday' | 'startTime' | 'gradeCode' | 'gradeBasisYear' | 'alias' | 'memo' | 'startStage' | 'startUnit' | 'lessonMinutes' | 'minutesFrom' | 'minutesTo'>,
 ): { next: SimDraft; id: string } {
   const id = newId();
   const row: SimClassRow = { id, draftId: d.draft.id, sourceClassId: null, removed: false, mergedInto: null, ...fields, startTime: snapTo10(fields.startTime) };

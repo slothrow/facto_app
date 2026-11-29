@@ -117,7 +117,7 @@ describe('시안 행 ↔ DB 열 이름', async () => {
   // supabase/migrations/20261108000000_simulator.sql 열(created_at 등 자동 칸 제외)
   const DB = {
     simDrafts: 'applied_at,applied_summary,base_date,base_snapshot,edited_at,grade_view,id,memo,name,source_draft_id,status',
-    simClasses: 'alias,draft_id,grade_basis_year,grade_code,id,memo,merged_into,removed,source_class_id,start_stage,start_time,start_unit,weekday',
+    simClasses: 'alias,draft_id,grade_basis_year,grade_code,id,lesson_minutes,memo,merged_into,minutes_from,minutes_to,removed,source_class_id,start_stage,start_time,start_unit,weekday',
     simMembers: 'draft_id,id,memo,sim_class_id,student_id,tag,temp_name,waitlist_id',
   };
   it('앱이 저장하는 칸 = DB 칸', () => {

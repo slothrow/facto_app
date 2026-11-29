@@ -93,6 +93,12 @@ export interface ApplyPlan {
   summary: string[];
 }
 
+/** 수업 길이 설정이 같은지 비교하는 키 */
+const lengthKey = (c: { lessonMinutes?: number; minutesFrom?: string | null; minutesTo?: string | null }) =>
+  `${c.lessonMinutes ?? 50}|${c.minutesFrom ?? ''}|${c.minutesTo ?? ''}`;
+const lengthText = (c: { lessonMinutes?: number; minutesFrom?: string | null; minutesTo?: string | null }) =>
+  `${c.lessonMinutes ?? 50}분${c.minutesFrom && c.minutesTo ? `(${c.minutesFrom}~${c.minutesTo})` : ''}`;
+
 export function planApply(input: ApplyInput): ApplyPlan {
   const { draft: d, roster, sched, option, today, now } = input;
   const curriculum = input.curriculum ?? DEFAULT_CURRICULUM;
@@ -185,10 +191,19 @@ export function planApply(input: ApplyInput): ApplyPlan {
       target.set(c.id, { realId: real.id, applyDate: date, title });
       const gradeChanged = classGradeCodeOn(real, labelDate) !== classGradeCodeOn(c, labelDate);
       const aliasChanged = (real.alias ?? '') !== (c.alias ?? '');
-      if (gradeChanged || aliasChanged) {
-        classesUp.set(real.id, { ...real, gradeCode: c.gradeCode, gradeBasisYear: c.gradeBasisYear, alias: c.alias });
+      const lengthChanged = lengthKey(real) !== lengthKey(c);
+      if (gradeChanged || aliasChanged || lengthChanged) {
+        classesUp.set(real.id, {
+          ...real,
+          gradeCode: c.gradeCode,
+          gradeBasisYear: c.gradeBasisYear,
+          alias: c.alias,
+          lessonMinutes: c.lessonMinutes ?? 50,
+          minutesFrom: c.minutesFrom ?? null,
+          minutesTo: c.minutesTo ?? null,
+        });
         counts.edited += 1;
-        lines.push(`반 정보 수정: ${simClassName(c, labelDate)}`);
+        lines.push(`반 정보 수정: ${simClassName(c, labelDate)}${lengthChanged ? ` (수업 길이 ${lengthText(real)} → ${lengthText(c)})` : ''}`);
       }
       previews.push(preview);
       continue;
@@ -206,6 +221,9 @@ export function planApply(input: ApplyInput): ApplyPlan {
       openedOn: date,
       closedOn: null,
       memo: real?.memo ?? null,
+      lessonMinutes: c.lessonMinutes ?? 50,
+      minutesFrom: c.minutesFrom ?? null,
+      minutesTo: c.minutesTo ?? null,
     };
     classesUp.set(id, row);
     const newTitle = `${slotText(c.weekday, c.startTime)} ${simClassName(c, labelDate)}`;

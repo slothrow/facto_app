@@ -135,6 +135,10 @@ function soonSeats(enrollments: EnrollmentRow[], students: StudentRow[], classId
 }
 
 interface ClassLike {
+  /** 수업 길이 설정(겹침 검사는 가장 긴 길이 기준) */
+  lessonMinutes?: number;
+  minutesFrom?: string | null;
+  minutesTo?: string | null;
   id: string;
   realClassId: string | null;
   weekday: Weekday;
@@ -158,6 +162,9 @@ function classesAt(input: VacancyInput): ClassLike[] {
         startTime: c.startTime,
         grade: classGradeCodeOn(c, baseDate),
         alias: c.alias,
+        lessonMinutes: c.lessonMinutes,
+        minutesFrom: c.minutesFrom,
+        minutesTo: c.minutesTo,
         count: headcountOn(source.enrollments, source.students, c.id, baseDate),
         soon: (seatsNow: number) => soonSeats(source.enrollments, source.students, c.id, baseDate, seatsNow),
       }));
@@ -171,6 +178,9 @@ function classesAt(input: VacancyInput): ClassLike[] {
     startTime: c.startTime,
     grade: classGradeCodeOn(c, baseDate),
     alias: c.alias,
+    lessonMinutes: c.lessonMinutes,
+    minutesFrom: c.minutesFrom,
+    minutesTo: c.minutesTo,
     count: headcount(d, c.id),
     soon: () => [],
   }));
@@ -210,7 +220,7 @@ export function computeVacancies(input: VacancyInput): VacancyResult {
 
   // B. 새 반: 운영 시간 안, 기존 반과 겹치지 않고 앞뒤 간격 10분 이상(졸업 대상 반도 자리를 차지한다)
   const after = preferred[grade] ?? null;
-  const others = classes.map((c) => ({ id: c.id, weekday: c.weekday, startTime: c.startTime, openedOn: null, closedOn: null }));
+  const others = classes.map((c) => ({ id: c.id, weekday: c.weekday, startTime: c.startTime, openedOn: null, closedOn: null, lessonMinutes: c.lessonMinutes, minutesFrom: c.minutesFrom, minutesTo: c.minutesTo }));
   const slots: SlotOption[] = [];
   for (const wd of SIM_WEEKDAYS) {
     const h = hours[wd];

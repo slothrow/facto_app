@@ -9,6 +9,7 @@ import { useState, type MouseEvent } from 'react';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { BottomSheet, Button, Field, inputClass } from '../../../components/ui.tsx';
+import { useClassLengthOn } from '../../../app/courseMonth.ts';
 import { CLASS_MINUTES, fromMinutes, shortTime, toMinutes } from '../../../engine/classTime.ts';
 import { weekdayOf } from '../../../engine/dates.ts';
 import type { Weekday } from '../../../engine/types.ts';
@@ -28,6 +29,7 @@ import {
   classHeadcount,
   classMembersOn,
   freeStandardSlots,
+  type LengthOf,
   studentGradeLabel,
   timetableRange,
 } from '../rosterModel.ts';
@@ -41,7 +43,8 @@ export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 
   const { roster } = useRoster();
   const today = asOf ?? todayStr();
   const todayWd = asOf ? -1 : weekdayOf(today);
-  const range = timetableRange(classes);
+  const lengthOf = useClassLengthOn(today);
+  const range = timetableRange(classes, lengthOf);
   const [picked, setPicked] = useState<StudentRow | null>(null);
   const [newAt, setNewAt] = useState<{ weekday: Weekday; startTime: string } | null>(null);
   // 왼쪽 눈금은 기본 시간(정시 반)만. 기본 시간이 아닌 반(예: 3:40)은 반 칸 머리에 시간을 적는다
@@ -81,6 +84,7 @@ export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 
               range={range}
               roster={roster}
               today={today}
+              lengthOf={lengthOf}
               isToday={wd === todayWd}
               onPick={setPicked}
               onEmpty={setNewAt}
@@ -105,6 +109,7 @@ function DayColumn({
   range,
   roster,
   today,
+  lengthOf,
   isToday,
   onPick,
   onEmpty,
@@ -114,11 +119,12 @@ function DayColumn({
   range: Range;
   roster: RosterData;
   today: string;
+  lengthOf: LengthOf;
   isToday: boolean;
   onPick: (s: StudentRow) => void;
   onEmpty: (at: { weekday: Weekday; startTime: string }) => void;
 }) {
-  const free = freeStandardSlots(classes).filter((t) => toMinutes(t) >= range.start && toMinutes(t) + CLASS_MINUTES <= range.end);
+  const free = freeStandardSlots(classes, lengthOf).filter((t) => toMinutes(t) >= range.start && toMinutes(t) + CLASS_MINUTES <= range.end);
 
   // 빈 곳을 누르면 그 위치의 시간(10분 단위로 내림)으로 반 추가
   const onBackground = (e: MouseEvent<HTMLDivElement>) => {
@@ -146,8 +152,8 @@ function DayColumn({
         />
       ))}
       {classes.map((c) => (
-        <div key={c.id} className="absolute inset-x-0" style={{ top: px(toMinutes(c.startTime) - range.start), height: px(CLASS_MINUTES) }}>
-          <ClassCell cls={c} roster={roster} today={today} tint={isToday ? 'bg-emerald-50' : 'bg-white'} onPick={onPick} />
+        <div key={c.id} className="absolute inset-x-0" style={{ top: px(toMinutes(c.startTime) - range.start), height: px(lengthOf(c)) }}>
+          <ClassCell cls={c} roster={roster} today={today} minutes={lengthOf(c)} tint={isToday ? 'bg-emerald-50' : 'bg-white'} onPick={onPick} />
         </div>
       ))}
     </div>
@@ -158,12 +164,15 @@ function ClassCell({
   cls,
   roster,
   today,
+  minutes,
   tint,
   onPick,
 }: {
   cls: ClassRow;
   roster: RosterData;
   today: string;
+  /** 그날의 수업 길이(분). 50분이 아니면 배지 */
+  minutes: number;
   tint: string;
   onPick: (s: StudentRow) => void;
 }) {
@@ -194,6 +203,9 @@ function ClassCell({
           )}
           <span className="truncate text-xs font-bold text-emerald-900 md:text-sm">
             {cls.gradeCode === null ? '미정' : classGradeLabel(cls, today)}
+            {minutes !== CLASS_MINUTES && (
+              <span className="ml-0.5 rounded bg-violet-100 px-0.5 align-middle text-[10px] font-bold text-violet-800 md:text-xs">{minutes}분</span>
+            )}
           </span>
         </span>
         <span className={`shrink-0 text-[11px] font-semibold md:text-xs ${countColor}`}>

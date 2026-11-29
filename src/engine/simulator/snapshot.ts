@@ -68,6 +68,9 @@ export function draftFromReal(
       mergedInto: null,
       startStage: null,
       startUnit: null,
+      lessonMinutes: realById.get(c.id)?.lessonMinutes ?? 50,
+      minutesFrom: realById.get(c.id)?.minutesFrom ?? null,
+      minutesTo: realById.get(c.id)?.minutesTo ?? null,
     };
   });
   const members: SimMemberRow[] = snapshot.members.map((m) => ({
@@ -127,6 +130,9 @@ export function resetDraft(d: SimDraft, roster: Pick<RosterData, 'classes'>): Si
       mergedInto: null,
       startStage: null,
       startUnit: null,
+      lessonMinutes: realById.get(c.id)?.lessonMinutes ?? 50,
+      minutesFrom: realById.get(c.id)?.minutesFrom ?? null,
+      minutesTo: realById.get(c.id)?.minutesTo ?? null,
     };
   });
   const members: SimMemberRow[] = d.draft.baseSnapshot.members.map((m) => ({

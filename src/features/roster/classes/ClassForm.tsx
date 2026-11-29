@@ -2,11 +2,13 @@
 import { useState } from 'react';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { Button, BottomSheet, Field, inputClass } from '../../../components/ui.tsx';
-import { checkClassTime, formatTimeKo, startTimeOptions } from '../../../engine/classTime.ts';
+import { checkClassTime, endTimeOf, formatTimeKo, startTimeOptions } from '../../../engine/classTime.ts';
 import { classGradeCodeOn, gradeOptions, gradeToStore } from '../../../engine/grade.ts';
 import type { Weekday } from '../../../engine/types.ts';
 import { newId, type ClassRow } from '../../../storage/rosterTypes.ts';
-import { CLASS_WEEKDAYS, WEEKDAY_NAMES, classDisplayName, classEndTime } from '../rosterModel.ts';
+import { CLASS_WEEKDAYS, WEEKDAY_NAMES, classDisplayName } from '../rosterModel.ts';
+import { LessonLengthFields, useLessonLength } from './LessonLengthFields.tsx';
+
 
 export function ClassForm({
   initial,
@@ -30,6 +32,7 @@ export function ClassForm({
   const [openedOn, setOpenedOn] = useState(initial?.openedOn ?? '');
   const [memo, setMemo] = useState(initial?.memo ?? '');
   const [id] = useState(() => initial?.id ?? newId());
+  const len = useLessonLength(initial, today);
 
   const draft: ClassRow = {
     id,
@@ -40,6 +43,7 @@ export function ClassForm({
     openedOn: openedOn || null,
     closedOn: initial?.closedOn ?? null,
     memo: memo.trim() || null,
+    ...len.fields(),
   };
   // 학년을 바꾸지 않았으면 원래 기준 학년도를 그대로 둔다
   if (initial && (classGradeCodeOn(initial, today) ?? -1) === grade) {
@@ -52,7 +56,7 @@ export function ClassForm({
   if (!times.includes(startTime)) times.push(startTime);
 
   const save = async () => {
-    if (conflicts.length > 0) return;
+    if (conflicts.length > 0 || len.bad) return;
     const ok = await mutate({ upsert: { classes: [draft] } }, initial ? '반 정보를 고쳤어요' : '반을 만들었어요');
     if (ok) {
       onSaved?.(draft);
@@ -82,7 +86,7 @@ export function ClassForm({
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label="시작 시간" hint={`${formatTimeKo(startTime)} ~ ${formatTimeKo(classEndTime(draft))}`}>
+          <Field label="시작 시간" hint={`${formatTimeKo(startTime)} ~ ${formatTimeKo(endTimeOf(startTime, len.minutes))}`}>
             <select className={inputClass} value={startTime} onChange={(e) => setStartTime(e.target.value)}>
               {times.map((t) => (
                 <option key={t} value={t}>
@@ -102,6 +106,8 @@ export function ClassForm({
             </select>
           </Field>
         </div>
+
+        <LessonLengthFields state={len} />
 
         <Field label="별칭 (선택)" hint={`반 이름: ${classDisplayName(draft, today)}`}>
           <input className={inputClass} value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="예: 심화" />
@@ -124,7 +130,7 @@ export function ClassForm({
           </p>
         )}
 
-        <Button variant="primary" className="w-full" disabled={conflicts.length > 0} onClick={save}>
+        <Button variant="primary" className="w-full" disabled={conflicts.length > 0 || len.bad} onClick={save}>
           저장
         </Button>
       </div>
