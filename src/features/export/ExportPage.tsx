@@ -10,10 +10,10 @@ import { addMonthsYm, monthEnd, monthStart, monthsBetween } from '../../engine/d
 import { monthName } from '../../engine/label.ts';
 import type { ExportHistoryRow } from '../../storage/types.ts';
 import {
-  DEFAULT_LAYOUT,
-  DEFAULT_RATIO,
+  HISTORY_LAYOUT,
+  HISTORY_RATIO,
+  POSTER_HEIGHT,
   POSTER_WIDTH,
-  ratioForLayout,
   addExportHistory,
   defaultStartMonth,
   defaultTitle,
@@ -22,10 +22,9 @@ import {
   eventsInPeriod,
   fileNameFor,
   pairOf,
-  posterHeight,
-  type PosterLayout,
-  type Ratio,
 } from './exportModel.ts';
+import { NoticeEditor } from './NoticeEditor.tsx';
+import { noticeEqual, noticeOf, parseNoticeText, serializeNotice } from '../../engine/notice.ts';
 import { downloadBlob, renderPng, shareOrDownload } from './imageExport.ts';
 import { ScaledPreview } from './ScaledPreview.tsx';
 import { Poster } from './Poster.tsx';
@@ -44,13 +43,8 @@ export function ExportPage() {
   const [title, setTitle] = useState(() => defaultTitle(startMonth));
   const [titleEdited, setTitleEdited] = useState(false);
   const [highlight, setHighlight] = useState('');
-  const [notice, setNotice] = useState(data.settings.noticeTemplate);
-  const [ratio, setRatio] = useState<Ratio>(DEFAULT_RATIO);
-  const [layout, setLayout] = useState<PosterLayout>(DEFAULT_LAYOUT);
-  const chooseLayout = (l: PosterLayout) => {
-    setLayout(l);
-    setRatio((r) => ratioForLayout(l, r));
-  };
+  const settingsNotice = useMemo(() => noticeOf(data.settings), [data.settings]);
+  const [notice, setNotice] = useState(settingsNotice);
   const [overflow, setOverflow] = useState(false);
   const [busy, setBusy] = useState<null | 'save' | 'share'>(null);
 
@@ -72,13 +66,13 @@ export function ExportPage() {
   const drafts = draftMonthsIn(data, startMonth);
 
   const posterRef = useRef<HTMLDivElement | null>(null);
-  const H = posterHeight(ratio);
 
   const record = () =>
     commit(
       addExportHistory(
         data,
-        { startMonth, title, highlightText: highlight, noticeText: notice, ratio, layout },
+        // 비율·배치는 화면에서 고르지 않는다(항상 1:1·나란히). 표 칸을 위해 고정값만 남긴다
+        { startMonth, title, highlightText: highlight, noticeText: serializeNotice(notice), ratio: HISTORY_RATIO, layout: HISTORY_LAYOUT },
         new Date().toISOString(),
       ),
       '내보낸 기록을 저장했어요',
@@ -88,7 +82,7 @@ export function ExportPage() {
     if (!posterRef.current) return;
     setBusy(kind);
     try {
-      const blob = await renderPng(posterRef.current, POSTER_WIDTH, H);
+      const blob = await renderPng(posterRef.current, POSTER_WIDTH, POSTER_HEIGHT);
       const name = fileNameFor(startMonth);
       if (kind === 'save') {
         downloadBlob(blob, name);
@@ -111,9 +105,8 @@ export function ExportPage() {
     setTitle(h.title);
     setTitleEdited(true);
     setHighlight(h.highlightText);
-    setNotice(h.noticeText);
-    setRatio(h.ratio);
-    setLayout(h.layout ?? DEFAULT_LAYOUT);
+    // 예전 기록의 안내 글·비율·배치: 글은 두 목록으로 옮겨 읽고, 비율·배치는 무시한다
+    setNotice(parseNoticeText(h.noticeText));
     showToast('지난 문구를 불러왔어요');
   };
 
@@ -147,29 +140,6 @@ export function ExportPage() {
         )}
       </Card>
 
-      <div className="order-2 grid grid-cols-2 gap-2 md:order-none">
-        <Button
-          variant={layout === 'side' ? 'primary' : 'secondary'}
-          onClick={() => chooseLayout('side')}
-          aria-pressed={layout === 'side'}
-        >
-          나란히 (기본)
-        </Button>
-        <Button
-          variant={layout === 'stack' ? 'primary' : 'secondary'}
-          onClick={() => chooseLayout('stack')}
-          aria-pressed={layout === 'stack'}
-        >
-          위아래 (4:5)
-        </Button>
-        <Button variant={ratio === '1:1' ? 'primary' : 'secondary'} onClick={() => setRatio('1:1')} aria-pressed={ratio === '1:1'}>
-          정사각형 1:1
-        </Button>
-        <Button variant={ratio === '4:5' ? 'primary' : 'secondary'} onClick={() => setRatio('4:5')} aria-pressed={ratio === '4:5'}>
-          세로형 4:5
-        </Button>
-      </div>
-
 
       <Card title="문구" className="order-4 md:order-none">
         <div className="space-y-3">
@@ -191,15 +161,12 @@ export function ExportPage() {
               placeholder="예: 1월 4일~8일은 겨울방학입니다."
             />
           </Field>
-          <Field label="기본 안내 문구 (이번만 수정)">
-            <textarea
-              className={`${inputClass} min-h-40 py-2 text-sm leading-relaxed`}
-              value={notice}
-              onChange={(e) => setNotice(e.target.value)}
-            />
-          </Field>
-          {notice !== data.settings.noticeTemplate && (
-            <Button className="w-full" onClick={() => setNotice(data.settings.noticeTemplate)}>
+          <div>
+            <span className="mb-1 block text-sm font-medium text-stone-600">보강·결제 안내 (이번만 수정)</span>
+            <NoticeEditor value={notice} onChange={setNotice} />
+          </div>
+          {!noticeEqual(notice, settingsNotice) && (
+            <Button className="w-full" onClick={() => setNotice(settingsNotice)}>
               설정의 기본 문구로 되돌리기
             </Button>
           )}
@@ -259,7 +226,7 @@ export function ExportPage() {
       </div>
 
       <div className="order-3 space-y-4 md:order-none md:col-start-1 md:row-start-1">
-      <ScaledPreview width={POSTER_WIDTH} height={H}>
+      <ScaledPreview width={POSTER_WIDTH} height={POSTER_HEIGHT}>
         <Poster
           ref={posterRef}
           academyName={data.settings.academyName}
@@ -270,8 +237,6 @@ export function ExportPage() {
           startMonth={startMonth}
           days={output.days}
           events={eventMap}
-          ratio={ratio}
-          layout={layout}
           onOverflow={setOverflow}
         />
       </ScaledPreview>
@@ -279,7 +244,7 @@ export function ExportPage() {
       {overflow && (
         <p className="flex items-start gap-1.5 rounded-xl bg-red-50 p-3 text-base text-red-800">
           <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
-          내용이 이미지 밖으로 넘칩니다. 안내 문구를 줄이거나 세로형 4:5를 써 보세요.
+          내용이 이미지 밖으로 넘칩니다. 강조 안내나 보강·결제 안내 항목을 줄여 보세요.
         </p>
       )}
 

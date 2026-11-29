@@ -8,9 +8,27 @@ export async function waitForFonts() {
   await document.fonts.ready;
 }
 
+/** 안에 있는 이미지(로고)가 다 불러와져 그려질 수 있을 때까지 기다린다. 못 불러오면 오류로 알려 준다 */
+export async function waitForImages(node: HTMLElement) {
+  const imgs = [...node.querySelectorAll('img')];
+  await Promise.all(
+    imgs.map(async (img) => {
+      if (!img.complete) {
+        await new Promise<void>((resolve, reject) => {
+          img.addEventListener('load', () => resolve(), { once: true });
+          img.addEventListener('error', () => reject(new Error('로고 이미지를 불러오지 못했어요.')), { once: true });
+        });
+      }
+      if (img.naturalWidth === 0) throw new Error('로고 이미지를 불러오지 못했어요.');
+      await img.decode?.().catch(() => undefined);
+    }),
+  );
+}
+
 /** 내보내기는 2배 해상도(1080 → 2160px) */
 export async function renderPng(node: HTMLElement, width: number, height: number): Promise<Blob> {
   await waitForFonts();
+  await waitForImages(node);
   // 이미지 변환 도구는 안내 달력을 만들 때만 불러온다(첫 화면 로딩을 가볍게)
   const { toBlob } = await import('html-to-image');
   const blob = await toBlob(node, { width, height, pixelRatio: 2, cacheBust: false });

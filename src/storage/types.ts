@@ -6,7 +6,10 @@ import type { DatedLabel, WeekNo, Weekday } from '../engine/types.ts';
 export interface AppSettings {
   academyName: string;
   slogan: string;
+  /** 예전 안내 문구(글 하나). 9단계부터는 notice를 쓰고, 이 값은 예전 글을 옮길 때만 읽는다(noticeOf) */
   noticeTemplate: string;
+  /** 안내 달력 하단 안내 문구: 보강 항목들 / 결제 항목들(9단계). 없으면 noticeTemplate에서 옮긴다 */
+  notice?: { makeup: string[]; payment: string[] };
   /** 운영 요일(1=월 … 5=금). 빠진 요일은 요일반 비활성 */
   operatingWeekdays: Weekday[];
   /** 앞섬/밀림 경고 기준 */

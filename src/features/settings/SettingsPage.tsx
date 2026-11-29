@@ -24,6 +24,8 @@ import { STORAGE_KEY } from '../../storage/localStorageRepository.ts';
 import type { AppData, ClosureRow, TrackAnchorRow } from '../../storage/types.ts';
 import { useAuth } from '../auth/AuthGate.tsx';
 import { CallNamesSection } from '../briefing/CallNamesSection.tsx';
+import { NoticeEditor } from '../export/NoticeEditor.tsx';
+import { cleanItems, noticeEqual, noticeOf, serializeNotice } from '../../engine/notice.ts';
 import { CurriculumSettingsSection } from '../curriculum/CurriculumSettingsSection.tsx';
 import { HoursSection } from './HoursSection.tsx';
 import { TaskRulesSection } from './TaskRulesSection.tsx';
@@ -332,19 +334,22 @@ function ClosuresSection() {
 
 function NoticeSection() {
   const { data, commit } = useAppData();
-  const [text, setText] = useState(data.settings.noticeTemplate);
+  const saved = noticeOf(data.settings);
+  const [notice, setNotice] = useState(saved);
   return (
-    <Card title="기본 안내 문구">
-      <textarea
-        className={`${inputClass} min-h-48 py-2 leading-relaxed`}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
+    <Card title="기본 안내 문구 (안내 달력 하단)">
+      <p className="mb-3 text-sm text-stone-500">안내 달력 아래 상자에 들어가는 보강·결제 안내예요. 항목을 하나씩 나눠 적어요.</p>
+      <NoticeEditor value={notice} onChange={setNotice} />
       <Button
         variant="primary"
-        className="mt-2 w-full"
-        disabled={text === data.settings.noticeTemplate}
-        onClick={() => commit(updateSettings(data, { noticeTemplate: text }))}
+        className="mt-3 w-full"
+        disabled={noticeEqual(notice, saved) && Boolean(data.settings.notice)}
+        onClick={() => {
+          const clean = cleanItems(notice);
+          // 새 목록을 저장하고, 예전 칸(noticeTemplate)도 같은 내용의 글로 맞춰 둔다
+          void commit(updateSettings(data, { notice: clean, noticeTemplate: serializeNotice(clean) }), '안내 문구를 저장했어요');
+          setNotice(clean);
+        }}
       >
         저장
       </Button>

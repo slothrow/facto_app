@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { confirmMonth } from '../../app/mutations.ts';
 import { createSeedAppData } from '../../data/seedAppData.ts';
 import {
-  DEFAULT_LAYOUT,
-  DEFAULT_RATIO,
-  ratioForLayout,
+  HISTORY_LAYOUT,
+  HISTORY_RATIO,
+  POSTER_HEIGHT,
+  POSTER_WIDTH,
   addExportHistory,
   defaultStartMonth,
   defaultTitle,
@@ -33,8 +34,8 @@ describe('달력 만들기 계산', () => {
   });
 
   it('기본 제목과 파일 이름(연도 넘김 포함)', () => {
-    expect(defaultTitle('2027-01')).toBe('1월, 2월 수업 안내');
-    expect(defaultTitle('2026-12')).toBe('12월, 1월 수업 안내');
+    expect(defaultTitle('2027-01')).toBe('1월·2월 수업 안내');
+    expect(defaultTitle('2026-12')).toBe('12월·1월 수업 안내');
     expect(fileNameFor('2026-12')).toBe('수업안내_2026-12_01.png');
   });
 
@@ -52,12 +53,10 @@ describe('달력 만들기 계산', () => {
     expect(draftMonthsIn(seed, '2026-12')).toEqual(['2027-01']);
   });
 
-  it('기본 배치는 나란히, 위아래를 고르면 4:5로', () => {
-    expect(DEFAULT_LAYOUT).toBe('side');
-    expect(DEFAULT_RATIO).toBe('1:1');
-    expect(ratioForLayout('stack', '1:1')).toBe('4:5');
-    expect(ratioForLayout('side', '4:5')).toBe('4:5');
-    expect(ratioForLayout('side', '1:1')).toBe('1:1');
+  it('안내 달력은 항상 정사각형 1080×1080, 기록에는 1:1·나란히만 남긴다(비율·배치 선택 없음)', () => {
+    expect([POSTER_WIDTH, POSTER_HEIGHT]).toEqual([1080, 1080]);
+    expect(HISTORY_RATIO).toBe('1:1');
+    expect(HISTORY_LAYOUT).toBe('side');
   });
 
   it('내보낸 기록은 최신이 앞, 20개까지', () => {
