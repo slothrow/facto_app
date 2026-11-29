@@ -1,5 +1,5 @@
 // 토요보강 예약 리스트. 주소: #/makeup/<YYYY-MM>
-// 위: 보강데이별 30분 타임(9:00~14:00, 1:1) / 아래: 그 달 결석했는데 예약 안 된 "미정" 학생 → 누르면 타임 고르기
+// 위: 보강데이별 30분 타임(9:00~14:00, 한 타임에 여러 명) / 아래: 그 달 결석했는데 예약 안 된 "미정" 학생 → 누르면 타임 고르기
 import { format } from 'date-fns';
 import { useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
@@ -13,13 +13,15 @@ import type { MakeupBookingRow, StudentRow } from '../../storage/rosterTypes.ts'
 import { WEEKDAY_NAMES, studentGradeLabel } from '../roster/rosterModel.ts';
 import { matchesName } from '../roster/students/studentModel.ts';
 import { PlanSwitch } from '../plan/PlanSwitch.tsx';
-import { monthMakeup, planBooking, planCancelBooking, type MonthMakeup } from './makeupModel.ts';
+import { SLOT_WARN_COUNT, monthMakeup, planAddBooking, planCancelBooking, planMoveBooking, slotCrowded, type MonthMakeup } from './makeupModel.ts';
 
 const isYm = (s?: string): s is string => Boolean(s && /^\d{4}-\d{2}$/.test(s));
 const md = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8))}`;
 const dayTitle = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8))}일 (${WEEKDAY_NAMES[weekdayOf(d)]})`;
 
 type Picking = { kind: 'slot'; date: string; time: string } | { kind: 'student'; student: StudentRow } | { kind: 'booked'; booking: MakeupBookingRow; student: StudentRow | null };
+
+const countOf = (d: MonthMakeup['days'][number]) => d.slots.reduce((n, s) => n + s.entries.length, 0);
 
 export function MakeupPage({ month }: { month?: string }) {
   const { data } = useAppData();
@@ -54,33 +56,41 @@ export function MakeupPage({ month }: { month?: string }) {
       {/* PC: 보강데이 카드와 미정 학생을 2열로 */}
       <div className="space-y-4 md:grid md:grid-cols-2 md:items-start md:gap-4 md:space-y-0">
       {m.days.map((d) => {
-        const booked = d.slots.filter((s) => s.booking).length;
         return (
-          <Card key={d.date} title={`${dayTitle(d.date)} · 예약 ${booked}/${d.slots.length}`}>
+          <Card key={d.date} title={`${dayTitle(d.date)} · 예약 ${countOf(d)}명`}>
             <ul className="divide-y divide-stone-100">
               {d.slots.map((s) => (
-                <li key={s.time}>
+                <li key={s.time} className="flex items-start gap-2 py-1.5">
+                  <span className="w-[5.5rem] shrink-0 pt-2.5 text-base font-semibold text-stone-600">
+                    {shortTime(s.time)}~{shortTime(addMinutes(s.time, 30))}
+                  </span>
+                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+                    {s.entries.length === 0 && <span className="py-2 text-base text-stone-400">비어 있음</span>}
+                    {s.entries.map(({ booking, student }) => (
+                      <button
+                        key={booking.id}
+                        type="button"
+                        onClick={() => setPicking({ kind: 'booked', booking, student })}
+                        className="min-h-11 rounded-xl bg-fuchsia-50 px-3 text-lg font-semibold text-fuchsia-900 active:bg-fuchsia-100"
+                      >
+                        {student?.name ?? '(삭제된 학생)'}
+                        {student && <span className="ml-1 text-sm font-normal text-stone-500">{studentGradeLabel(student, d.date)}</span>}
+                      </button>
+                    ))}
+                    {slotCrowded(s.entries.length) && <span className="rounded-full bg-red-100 px-2 py-0.5 text-sm font-semibold text-red-800">{s.entries.length}명 · 많아요</span>}
+                  </div>
                   <button
                     type="button"
-                    onClick={() =>
-                      setPicking(s.booking ? { kind: 'booked', booking: s.booking, student: s.student } : { kind: 'slot', date: d.date, time: s.time })
-                    }
-                    className="flex min-h-12 w-full items-center gap-3 text-left active:bg-stone-50"
+                    aria-label={`${shortTime(s.time)} 학생 추가`}
+                    onClick={() => setPicking({ kind: 'slot', date: d.date, time: s.time })}
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-stone-300 text-2xl text-stone-600 active:bg-stone-100"
                   >
-                    <span className="w-24 shrink-0 text-base font-semibold text-stone-600">
-                      {shortTime(s.time)}~{shortTime(addMinutes(s.time, 30))}
-                    </span>
-                    {s.student ? (
-                      <span className="text-lg font-semibold text-fuchsia-900">
-                        {s.student.name} <span className="text-base font-normal text-stone-500">{studentGradeLabel(s.student, d.date)}</span>
-                      </span>
-                    ) : (
-                      <span className="text-base text-stone-400">비어 있음</span>
-                    )}
+                    +
                   </button>
                 </li>
               ))}
             </ul>
+            <p className="mt-2 text-sm text-stone-500">한 타임에 여러 명을 넣을 수 있어요({SLOT_WARN_COUNT}명 이상이면 표시만 해요). 이름을 누르면 옮기기·취소.</p>
           </Card>
         );
       })}
@@ -140,23 +150,36 @@ function PickSheet({ picking, month, onClose }: { picking: Picking; month: Month
   const { roster, mutate } = useRoster();
   const [q, setQ] = useState('');
 
+  const { showToast } = useAppData();
   const book = async (studentId: string, date: string, time: string) => {
-    const change = planBooking(roster, studentId, date, time);
-    if (!change) return;
-    if (await mutate(change, '보강을 잡았어요')) onClose();
+    const plan = planAddBooking(roster, studentId, date, time);
+    if (!plan.ok) {
+      showToast(plan.reason);
+      return;
+    }
+    if (await mutate(plan.change, '보강을 잡았어요')) onClose();
+  };
+  const moveBooking = async (booking: MakeupBookingRow, date: string, time: string) => {
+    const plan = planMoveBooking(roster, booking, date, time);
+    if (!plan.ok) {
+      showToast(plan.reason);
+      return;
+    }
+    if (await mutate(plan.change, '보강 시간을 옮겼어요')) onClose();
   };
 
-  // 빈 타임 → 학생 고르기(미정 학생 먼저, 아래에 검색)
+  // 타임에 학생 추가(미정 학생 먼저, 아래에 검색). 이미 이 날 예약된 학생은 뺀다
   if (picking.kind === 'slot') {
     const pendingIds = new Set(month.pending.map((p) => p.student.id));
+    const hereToday = new Set(roster.makeupBookings.filter((b) => b.date === picking.date).map((b) => b.studentId));
     const others = q
-      ? roster.students.filter((s) => s.status !== 'left' && !pendingIds.has(s.id) && matchesName(s.name, q)).slice(0, 8)
+      ? roster.students.filter((s) => s.status !== 'left' && !pendingIds.has(s.id) && !hereToday.has(s.id) && matchesName(s.name, q)).slice(0, 8)
       : [];
     return (
       <BottomSheet title={`${dayTitle(picking.date)} ${formatTimeKo(picking.time)}`} onClose={onClose}>
         <div className="space-y-3">
           {month.pending.length > 0 && <h3 className="text-sm font-semibold text-stone-600">미정 학생</h3>}
-          {month.pending.map((p) => (
+          {month.pending.filter((p) => !hereToday.has(p.student.id)).map((p) => (
             <Button key={p.student.id} className="w-full text-left" onClick={() => book(p.student.id, picking.date, picking.time)}>
               {p.student.name} <span className="text-sm text-red-700">결석 {p.absenceDates.map(md).join(', ')}</span>
             </Button>
@@ -182,7 +205,7 @@ function PickSheet({ picking, month, onClose }: { picking: Picking; month: Month
   }
 
   // 예약된 타임 → 옮기기 / 취소 / 학생 카드
-  return <BookedSheet picking={picking} month={month} onClose={onClose} onMove={book} />;
+  return <BookedSheet picking={picking} month={month} onClose={onClose} onMove={moveBooking} />;
 }
 
 function BookedSheet({
@@ -194,7 +217,7 @@ function BookedSheet({
   picking: Extract<Picking, { kind: 'booked' }>;
   month: MonthMakeup;
   onClose: () => void;
-  onMove: (studentId: string, date: string, time: string) => Promise<void>;
+  onMove: (booking: MakeupBookingRow, date: string, time: string) => Promise<void>;
 }) {
   const { mutate } = useRoster();
   const [moving, setMoving] = useState(false);
@@ -202,7 +225,7 @@ function BookedSheet({
   return (
     <BottomSheet title={`${student?.name ?? ''} · ${md(booking.date)} ${formatTimeKo(booking.startTime)}`} onClose={onClose}>
       {moving ? (
-        <FreeSlotPicker month={month} onPick={(date, time) => onMove(booking.studentId, date, time)} />
+        <FreeSlotPicker month={month} onPick={(date, time) => onMove(booking, date, time)} />
       ) : (
         <div className="space-y-2">
           <Button variant="primary" className="w-full" onClick={() => setMoving(true)}>
@@ -211,7 +234,7 @@ function BookedSheet({
           <Button
             className="w-full"
             onClick={async () => {
-              if (await mutate(planCancelBooking(booking), '보강 예약을 취소했어요(미정으로)')) onClose();
+              if (await mutate(planCancelBooking(booking), '보강 예약을 취소했어요')) onClose();
             }}
           >
             예약 취소
@@ -245,12 +268,11 @@ function FreeSlotPicker({ month, onPick }: { month: MonthMakeup; onPick: (date: 
               <button
                 key={s.time}
                 type="button"
-                disabled={Boolean(s.booking)}
                 onClick={() => onPick(d.date, s.time)}
-                className="min-h-11 rounded-xl border border-stone-300 bg-white text-base font-medium disabled:border-stone-200 disabled:bg-stone-100 disabled:text-stone-400"
+                className="min-h-11 rounded-xl border border-stone-300 bg-white text-base font-medium active:bg-stone-100"
               >
                 {shortTime(s.time)}
-                {s.student && <span className="block text-xs">{s.student.name}</span>}
+                {s.entries.length > 0 && <span className={`block text-xs ${slotCrowded(s.entries.length) ? 'font-bold text-red-700' : 'text-stone-500'}`}>{s.entries.length}명</span>}
               </button>
             ))}
           </div>
