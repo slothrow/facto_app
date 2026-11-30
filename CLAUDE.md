@@ -123,7 +123,11 @@
 - 로컬 작업(npm 설치·실행, 테스트, 빌드, 코드 수정, git 커밋)은 묻지 말고 판단해서 진행하고 결과만 보고한다.
 - 묻지 않고 진행(결과만 보고): 기존 데이터를 건드리지 않는 DB 변경(테이블·칸·인덱스·정책 추가, 함수 교체 등 마이그레이션), 테스트·빌드가 통과한 뒤의 git push·배포.
 - 먼저 확인받기: 데이터 삭제, 테이블 삭제, 기존 칸 삭제·이름·형식 변경처럼 되돌리기 어려운 DB 변경, 새 클라우드 리소스 생성, 비용이 생길 수 있는 작업. 이때도 단계마다 한 번에 묶어서 묻는다.
-- DB를 바꿨으면 Security Advisor와 RLS(등록자만 접근)를 확인하고, 앱 코드보다 DB를 먼저 적용한 뒤 push한다.
+- **DB 변경 방법(Supabase CLI)**: DB 변경은 `supabase/migrations/`에 파일로 만들고(`npx supabase migration new 이름`) `npx supabase db push`로 적용한다. 파일 이름의 앞 숫자(버전)는 DB 이력(`supabase_migrations.schema_migrations`)과 같아야 한다. MCP(Supabase)는 **조회에만** 쓴다: `list_tables`, `list_migrations`, `execute_sql`로 SELECT, `get_advisors`. `apply_migration`·변경성 SQL은 쓰지 않는다.
+  - 정책·함수·제약·칸은 `DROP 후 CREATE` 대신 `CREATE OR REPLACE` / `IF NOT EXISTS` / `ALTER`로 쓴다(다시 실행해도 안전하게).
+  - 실제 데이터를 지우는 `DELETE`, `DROP TABLE`, `DROP COLUMN`, `TRUNCATE`는 적용 전에 **반드시 나에게 확인**받는다(무엇이 몇 건 지워지는지 함께). 승인 없이 `db push`하는 것은 이런 문장이 없는 추가형 마이그레이션만.
+  - CLI 로그인 토큰·DB 비밀번호는 커밋되지 않는 곳(`supabase/.env`, `.env.local` 등)에만 둔다.
+- DB를 바꿨으면 Security Advisor(`get_advisors`)와 RLS(등록자만 접근)를 확인하고, 앱 코드보다 DB를 먼저 `npx supabase db push`로 적용한 뒤 git push한다.
 - 비밀키(`.env*`)는 커밋하지 않는다.
 - 규칙이 모호하면 추측해서 구현하지 말고 질문한다. 결정된 내용은 SPEC.md에 반영한다.
 
