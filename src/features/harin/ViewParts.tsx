@@ -1,60 +1,13 @@
 // 하린이 시간표 보기 방식(SPEC_harin 14장): [주간]/[하루] 전환, 요일 칩, 하루 일정 목록, 상세·편집 안내 시트.
 import { useState, type ReactNode } from 'react';
-import { BottomSheet, Button } from '../../components/ui.tsx';
 import { shortTime } from '../../engine/classTime.ts';
-import { KID_WEEKDAYS, durationOf, formatMinutes, itemsTotalMinutes, type BlockLook, type dayAgenda } from '../../engine/harin/index.ts';
-import type { KidBlockItemRow, KidBlockRow } from '../../storage/rosterTypes.ts';
+import { KID_WEEKDAYS, formatMinutes, itemsTotalMinutes, type dayAgenda } from '../../engine/harin/index.ts';
+import type { KidBlockItemRow } from '../../storage/rosterTypes.ts';
 import { TRAVEL_STYLE } from './HarinGrid.tsx';
 import { WEEKDAY_LABEL } from './harinModel.ts';
 
 export type HarinView = 'week' | 'day';
 const VIEW_KEY = 'facto-app:harin-view';
-
-/** 폰 세로 주간의 세로 밀도(SPEC_harin 20장): 보통 = 1시간 48px, 넓게 = 72px */
-export type Density = 'normal' | 'wide';
-const DENSITY_KEY = 'facto-app:harin-density';
-export const DENSITY_PX_PER_MIN: Record<Density, number> = { normal: 0.8, wide: 1.2 };
-
-export function loadDensity(): Density {
-  try {
-    return localStorage.getItem(DENSITY_KEY) === 'wide' ? 'wide' : 'normal';
-  } catch {
-    return 'normal';
-  }
-}
-
-export function saveDensity(d: Density) {
-  try {
-    localStorage.setItem(DENSITY_KEY, d);
-  } catch {
-    /* 저장 못 해도 화면은 그대로 */
-  }
-}
-
-/** [보통] [넓게] 밀도 전환 */
-export function DensityToggle({ density, onChange }: { density: Density; onChange: (d: Density) => void }) {
-  return (
-    <div className="flex gap-1 rounded-full bg-white p-1 shadow-sm" role="tablist" aria-label="세로 밀도">
-      {(
-        [
-          ['normal', '보통'],
-          ['wide', '넓게'],
-        ] as const
-      ).map(([id, label]) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          aria-selected={density === id}
-          onClick={() => onChange(id)}
-          className={`h-9 flex-1 rounded-full text-base ${density === id ? 'bg-rose-400 text-white' : 'text-stone-500'}`}
-        >
-          {label}
-        </button>
-      ))}
-    </div>
-  );
-}
 
 /** 마지막에 고른 보기(기본 주간). 저장소를 못 쓰면 주간 */
 export function loadView(): HarinView {
@@ -196,70 +149,6 @@ export function DayList({
         )}
       </div>
     </section>
-  );
-}
-
-/** 폰 주간에서 블록을 눌렀을 때: 상세(시간·장소·메모) + 하루 보기에서 고치기 */
-export function BlockDetailSheet({
-  block,
-  look,
-  extra,
-  onEditInDay,
-  onClose,
-}: {
-  block: KidBlockRow;
-  look: BlockLook;
-  /** 시간표의 "숙제" 블록이면 그날 숙제 목록 */
-  extra?: ReactNode;
-  onEditInDay: () => void;
-  onClose: () => void;
-}) {
-  return (
-    <BottomSheet title={`${look.emoji} ${look.name}`} onClose={onClose}>
-      <div className="space-y-3 font-sans">
-        <dl className="space-y-1 rounded-2xl bg-stone-50 p-3 text-base">
-          <Row label="시간">
-            {WEEKDAY_LABEL[block.weekday]}요일 {shortTime(block.startTime)}~{shortTime(block.endTime)} ({durationOf(block)}분)
-          </Row>
-          {look.place && <Row label="장소">{look.place}</Row>}
-          {block.memo && <Row label="메모">{block.memo}</Row>}
-        </dl>
-        {extra}
-        <EditInDayButton onClick={onEditInDay} />
-      </div>
-    </BottomSheet>
-  );
-}
-
-/** 폰 주간에서 빈 칸을 눌렀을 때: 편집 안내 */
-export function EditHintSheet({ weekday, onEditInDay, onClose }: { weekday: number; onEditInDay: () => void; onClose: () => void }) {
-  return (
-    <BottomSheet title="편집은 하루 보기에서" onClose={onClose}>
-      <div className="space-y-3 font-sans">
-        <p className="text-base text-stone-600">폰 세로 주간 화면은 칸이 좁아서 일정을 넣거나 옮길 수 없어요. 하루 보기에서는 크게 보면서 고칠 수 있어요.</p>
-        <EditInDayButton onClick={onEditInDay} weekday={weekday} />
-        <Button className="w-full" onClick={onClose}>
-          닫기
-        </Button>
-      </div>
-    </BottomSheet>
-  );
-}
-
-function EditInDayButton({ onClick, weekday }: { onClick: () => void; weekday?: number }) {
-  return (
-    <Button variant="primary" className="w-full !bg-rose-500" onClick={onClick}>
-      {weekday ? `${WEEKDAY_LABEL[weekday]}요일 하루 보기로 가서 고치기` : '하루 보기에서 고치기'}
-    </Button>
-  );
-}
-
-function Row({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <div className="flex gap-3">
-      <dt className="w-12 shrink-0 text-stone-500">{label}</dt>
-      <dd className="min-w-0 flex-1 break-words">{children}</dd>
-    </div>
   );
 }
 

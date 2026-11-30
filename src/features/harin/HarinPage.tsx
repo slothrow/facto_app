@@ -27,6 +27,8 @@ import {
   agendaWeekday,
   copyItemsToDays,
   currentWeekDates,
+  homeworkMemoOn,
+  type GrowLayout,
   itemDone,
   itemsOfBlock,
   matchingBlocks,
@@ -40,17 +42,21 @@ import {
   visibleRange,
   type TravelBlock,
 } from '../../engine/harin/index.ts';
+import { addDays } from '../../engine/dates.ts';
 import { dropStart, grabOffset, snapMinutes } from '../../engine/timeRange.ts';
-import { newId, type KidBlockItemRow, type KidBlockRow } from '../../storage/rosterTypes.ts';
+import { newId, type KidActivityRow, type KidBlockItemRow, type KidBlockRow, type KidCategoryRow, type KidWeekendItemRow } from '../../storage/rosterTypes.ts';
 import { useMedia } from '../simulator/useSimEditor.ts';
 import { BlockSheet, CopySheet, TravelSheet, type BlockSheetMode } from './BlockSheets.tsx';
 import { HarinGrid, type GridBlock, type GridPreview } from './HarinGrid.tsx';
+import { BlockMenuSheet, QuickAddSheet, WeekendItemSheet } from './TapSheets.tsx';
+import { WeekendBoard, type WeekendDay } from './WeekendBoard.tsx';
+import { weekendEntries } from './weekendModel.ts';
 import { ManageSheet, type ManageTab } from './ManageSheet.tsx';
 import { ImageSheet } from './ImageSheet.tsx';
 import type { LegendItem } from './HarinPoster.tsx';
 import { HomeworkBadge, HomeworkChecklist, HomeworkDaySheet, HomeworkPanel, TodayHomeworkCard, useKidHomework } from './HomeworkParts.tsx';
-import { BlockDetailSheet, BlockItemsView, DENSITY_PX_PER_MIN, DayChips, DayList, DensityToggle, EditHintSheet, ViewToggle, loadDensity, loadView, saveDensity, saveView, useSwipe, type Density, type HarinView } from './ViewParts.tsx';
-import { WEEKDAY_LABEL, copyToDays, moveBlock, newTimetable, replaceBlock, setTravel } from './harinModel.ts';
+import { BlockItemsView, DayChips, DayList, ViewToggle, loadView, saveView, useSwipe, type HarinView } from './ViewParts.tsx';
+import { WEEKDAY_LABEL, copyToDays, defaultEnd, makeBlock, moveBlock, newTimetable, replaceBlock, setTravel } from './harinModel.ts';
 import { useHarinEditor } from './useHarinEditor.ts';
 
 type Drag = { kind: 'move' | 'resize'; id: string; offset: number; touch: boolean };
@@ -72,11 +78,6 @@ export function HarinPage() {
   const todayWd = agendaWeekday(todayStr());
   const [day, setDay] = useState<number>(todayWd);
   const { blocks, items, apply, undo, redo, canUndo, canRedo } = useHarinEditor(current?.id ?? null);
-  const [density, setDensityState] = useState<Density>(loadDensity);
-  const setDensity = (d: Density) => {
-    setDensityState(d);
-    saveDensity(d);
-  };
   const mdUp = useMedia('(min-width: 768px)');
   const lgUp = useMedia('(min-width: 1024px)');
 
@@ -88,14 +89,16 @@ export function HarinPage() {
   const [confirmDelete, setConfirmDelete] = useState<KidBlockRow | null>(null);
   const [manage, setManage] = useState<ManageTab | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
-  const [detail, setDetail] = useState<KidBlockRow | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [quick, setQuick] = useState<{ weekday: number; start: string } | null>(null);
+  const [weekendSheet, setWeekendSheet] = useState<{ day: 6 | 7; item: KidWeekendItemRow | null } | null>(null);
+  const layoutRef = useRef<GrowLayout | null>(null);
   const [hwDate, setHwDate] = useState<string | null>(null);
   const hw = useKidHomework();
   const today = todayStr();
   const weekDays = currentWeekDates(today);
   /** 그 요일(1~5)의 이번 주 날짜 */
   const dateOf = (wd: number) => weekDays[wd - 1];
-  const [hintDay, setHintDay] = useState<number | null>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const [preview, setPreview] = useState<GridPreview | null>(null);
   const justDragged = useRef(0);
@@ -111,23 +114,27 @@ export function HarinPage() {
   /** 연결된 숙제를 체크한 할 일 id(블록 안에서도 취소선) */
   const doneItemIds = (b: KidBlockRow, list: KidBlockItemRow[]) =>
     new Set(list.filter((i) => itemDone(i, dateOf(b.weekday), roster.kidHomeworkChecks)).map((i) => i.id));
+  /** 숙제와 연결된 할 일 옆에 그날 숙제 메모를 작게 */
+  const itemNotes = (b: KidBlockRow, list: KidBlockItemRow[]) => {
+    const m = new Map<string, string>();
+    for (const i of list) {
+      const h = i.homeworkId ? roster.kidHomeworks.find((x) => x.id === i.homeworkId) : undefined;
+      const note = h ? homeworkMemoOn(h, dateOf(b.weekday)) : null;
+      if (note) m.set(i.id, note);
+    }
+    return m;
+  };
   const grid: GridBlock[] = blocks.map((b) => {
     const its = itemsOfBlock(items, b.id);
-    return { block: b, look: blockLook(b, acts, cats), items: its, doneItemIds: doneItemIds(b, its) };
+    return { block: b, look: blockLook(b, acts, cats), items: its, doneItemIds: doneItemIds(b, its), itemNotes: itemNotes(b, its) };
   });
   const range = visibleRange(data.settings.harin, [...blocks, ...travel]);
-  /** 폰 세로 주간: 칸이 좁아 보기 전용(블록 탭 = 상세, 빈 칸 = 편집 안내) */
-  const readOnly = view === 'week' && phonePortrait;
+  /** 폰 세로 주간: 칸이 좁아서 이미지와 같은 글자 + 늘임표로 그린다(편집은 PC·하루 보기와 똑같이 탭 메뉴) */
+  const phoneWeek = view === 'week' && phonePortrait;
   const days = view === 'day' ? [day] : [...KID_WEEKDAYS];
-  const editInDay = (wd: number) => {
-    setDetail(null);
-    setHintDay(null);
-    setDay(wd);
-    setView('day');
-  };
   const swipe = useSwipe(
     (dir) => setDay((d) => Math.min(5, Math.max(1, d + dir))),
-    () => drag !== null || Date.now() - justDragged.current < 600 || sheet !== null,
+    () => drag !== null || Date.now() - justDragged.current < 600 || sheet !== null || menuId !== null || quick !== null,
   );
   useEffect(() => setSelectedId(null), [view]);
   const selected = blocks.find((b) => b.id === selectedId) ?? null;
@@ -149,7 +156,7 @@ export function HarinPage() {
   const posterDate = nextWorkdayOnOrAfter(today);
   const posterHomework = {
     label: posterDate === today ? '오늘의 숙제' : `${WEEKDAY_LABEL[agendaWeekday(posterDate)]}요일 숙제`,
-    items: hw.forDate(posterDate).map((h) => ({ emoji: h.emoji, name: h.name, done: hw.isDone(posterDate, h.id) })),
+    items: hw.forDate(posterDate).map((h) => ({ emoji: h.emoji, name: h.name, done: hw.isDone(posterDate, h.id), memo: homeworkMemoOn(h, posterDate) })),
   };
   const labelOf = (b: KidBlockRow) => {
     const l = blockLook(b, acts, cats);
@@ -170,10 +177,6 @@ export function HarinPage() {
 
   const onCell = (weekday: number, start: string) => {
     if (!current) return;
-    if (readOnly) {
-      setHintDay(weekday);
-      return;
-    }
     if (selected) {
       if (tryMove(selected, weekday, start)) {
         showToast(`${WEEKDAY_LABEL[weekday]} ${shortTime(start)}로 옮겼어요`);
@@ -182,22 +185,39 @@ export function HarinPage() {
       return;
     }
     if (toMinutes(start) < toMinutes(INPUT_START) || toMinutes(start) >= toMinutes(INPUT_END)) return;
-    setSheet({ kind: 'new', weekday, start });
+    setQuick({ weekday, start });
   };
 
+  /** 짧게 누르기 = 바로 편집 메뉴(길게 누르기 = 이동은 끌기 센서가 맡는다) */
   const onBlock = (id: string) => {
     if (Date.now() - justDragged.current < 400) return; // 끌기 끝의 클릭은 무시
-    if (readOnly) {
-      const b = blocks.find((x) => x.id === id);
-      if (b) setDetail(b);
-      return;
+    setSelectedId(null);
+    setMenuId(id);
+  };
+
+  // 빈 칸 메뉴 → 만들기
+  const newBlockAt = (cat: KidCategoryRow, weekday: number, start: string, activity?: KidActivityRow) => {
+    if (!current) return;
+    const b = makeBlock({ timetableId: current.id, weekday, startTime: start, endTime: defaultEnd(start, cat.defaultMinutes), category: cat, activityId: activity?.id ?? null });
+    if (canPlaceKid(blocks, b, weekday, start, b.endTime).ok) {
+      apply([...blocks, b], '넣었어요');
+      return true;
     }
-    if (selectedId === id) {
-      const b = blocks.find((x) => x.id === id);
-      if (b) setSheet({ kind: 'edit', block: b });
-      return;
-    }
-    setSelectedId(id);
+    return false;
+  };
+  const quickPick = (cat: KidCategoryRow | null, title?: string) => {
+    if (!quick) return;
+    setSheet({ kind: 'new', weekday: quick.weekday, start: quick.start, categoryId: cat?.id, title });
+    setQuick(null);
+  };
+  const quickActivity = async (a: KidActivityRow, isNew: boolean) => {
+    if (!quick) return;
+    const cat = cats.find((c) => c.isActivity);
+    const q = quick;
+    setQuick(null);
+    if (!cat) return;
+    if (isNew) await mutate({ upsert: { kidActivities: [a] } }, '학원을 만들었어요');
+    if (!newBlockAt(cat, q.weekday, q.start, a)) setSheet({ kind: 'new', weekday: q.weekday, start: q.start, categoryId: cat.id, activityId: a.id });
   };
 
   const saveBlock = (b: KidBlockRow, blockItems: KidBlockItemRow[]) => {
@@ -206,6 +226,7 @@ export function HarinPage() {
     const nextItems = [...items.filter((i) => i.blockId !== b.id), ...blockItems.map((i, k) => ({ ...i, blockId: b.id, sort: k + 1 }))];
     apply(exists ? replaceBlock(blocks, b) : [...blocks, b], exists ? '고쳤어요' : '넣었어요', nextItems);
     setSheet(null);
+    setMenuId(null);
     setSelectedId(null);
     if (b.weekday !== day && phonePortrait) setDay(b.weekday);
   };
@@ -214,6 +235,7 @@ export function HarinPage() {
     apply(blocks.filter((x) => x.id !== b.id), '지웠어요 (되돌리기 가능)');
     setConfirmDelete(null);
     setSheet(null);
+    setMenuId(null);
     setSelectedId(null);
   };
 
@@ -276,7 +298,14 @@ export function HarinPage() {
     return { weekday: Number(wd), start: fromMinutes(s) };
   };
   const resizeEnd = (b: KidBlockRow, dy: number) => {
-    const e = snapMinutes(toMinutes(b.endTime) + dy / unitPx());
+    const layout = layoutRef.current;
+    const blockEl = document.querySelector(`[data-harin-block="${b.id}"]`);
+    const colEl = document.querySelector(`[data-harin-day="${b.weekday}"]`);
+    // 늘임표(폰 주간)에서는 끝 위치 + 끌린 거리를 시각으로 되돌려 계산한다
+    const e =
+      layout && blockEl && colEl
+        ? snapMinutes(layout.minuteAt(blockEl.getBoundingClientRect().bottom - colEl.getBoundingClientRect().top + dy))
+        : snapMinutes(toMinutes(b.endTime) + dy / unitPx());
     return fromMinutes(Math.max(toMinutes(b.startTime) + 10, Math.min(toMinutes(INPUT_END), e)));
   };
 
@@ -327,11 +356,7 @@ export function HarinPage() {
       if (end !== b.endTime && tryMove(b, b.weekday, b.startTime, end)) showToast(`${shortTime(b.startTime)}~${shortTime(end)}로 바꿨어요`);
       return;
     }
-    // 폰: 길게 누르고 움직이지 않고 떼면 고치기 창
-    if (cur.touch && Math.hypot(e.delta.x, e.delta.y) < 8) {
-      setSheet({ kind: 'edit', block: b });
-      return;
-    }
+    // 길게 눌렀다가 움직이지 않고 떼면 그 일정이 선택된 채로 남는다(빈 칸을 누르면 그리로 옮겨요)
     const t = moveTarget(e.over ? String(e.over.id) : undefined, b, cur.offset);
     if (!t || (t.weekday === b.weekday && t.start === b.startTime)) return;
     if (tryMove(b, t.weekday, t.start)) {
@@ -339,6 +364,21 @@ export function HarinPage() {
       setSelectedId(null);
     }
   };
+
+  // 토·일 칸(항목 + 그날 숙제). 이번 주(토·일이면 곧 시작할 다음 주) 토·일 날짜
+  const satDate = addDays(weekDays[4], 1);
+  const weekendDays: WeekendDay[] = ([6, 7] as const).map((d) => {
+    const date = d === 6 ? satDate : addDays(satDate, 1);
+    return {
+      day: d,
+      label: d === 6 ? '토' : '일',
+      date,
+      entries: current
+        ? weekendEntries({ timetableId: current.id, day: d, date, items: roster.kidWeekendItems, categories: cats, homeworks: roster.kidHomeworks, checks: roster.kidHomeworkChecks })
+        : [],
+    };
+  });
+  const menuBlock = menuId ? (blocks.find((b) => b.id === menuId) ?? null) : null;
 
   const travelOwner = travelSheet ? blocks.find((b) => b.id === travelSheet.ownerId) : undefined;
 
@@ -407,14 +447,6 @@ export function HarinPage() {
                 🖼️ 이미지·카톡
               </button>
             </div>
-            {view === 'week' && phonePortrait && (
-              <div className="mb-3 flex items-center gap-2">
-                <span className="shrink-0 pl-2 font-sans text-sm text-stone-500">세로</span>
-                <div className="flex-1">
-                  <DensityToggle density={density} onChange={setDensity} />
-                </div>
-              </div>
-            )}
             {current.memo && <p className="mb-2 px-2 font-sans text-sm text-stone-500">{current.memo}</p>}
 
             {view === 'day' && <DayChips day={day} todayWd={todayWd} onChange={setDay} />}
@@ -435,8 +467,10 @@ export function HarinPage() {
                 blocks={grid}
                 travel={travel}
                 travelEmoji={travelCat?.emoji ?? '🚶'}
-                editable={!readOnly}
-                compact={readOnly}
+                editable
+                compact={phoneWeek}
+                elastic={phoneWeek}
+                layoutRef={layoutRef}
                 dayHeader={view === 'week' ? (wd) => <HomeworkBadge date={dateOf(wd)} hw={hw} onOpen={setHwDate} /> : undefined}
                 selectedId={selectedId}
                 draggingId={drag?.kind === 'move' ? drag.id : null}
@@ -444,9 +478,18 @@ export function HarinPage() {
                 onCell={onCell}
                 onBlock={onBlock}
                 onTravel={setTravelSheet}
-                pxPerMin={view === 'day' ? (mdUp ? 2.2 : 2.4) : readOnly ? DENSITY_PX_PER_MIN[density] : lgUp ? 1.9 : 1.7}
+                pxPerMin={view === 'day' ? (mdUp ? 2.2 : 2.4) : phoneWeek ? 1.2 : lgUp ? 1.9 : 1.7}
               />
             </DndContext>
+            {view === 'week' && (
+              <WeekendBoard
+                className="mt-3"
+                days={weekendDays}
+                f={phoneWeek ? 13 : 15}
+                onAdd={(d) => setWeekendSheet({ day: d, item: null })}
+                onEntry={(d, entry, date) => (entry.item ? setWeekendSheet({ day: d, item: entry.item }) : setHwDate(date))}
+              />
+            )}
             </div>
             {view === 'day' && (
               <div className="mt-4 md:mt-0 md:w-72 md:shrink-0">
@@ -457,15 +500,9 @@ export function HarinPage() {
             )}
             </div>
             <p className="mt-4 px-1 text-center font-sans text-sm leading-relaxed text-stone-500">
-              {readOnly ? (
-                <>일정을 누르면 자세히 볼 수 있어요 · 일정을 넣거나 옮기려면 [하루]로 바꿔 주세요</>
-              ) : (
-                <>
-                  빈 칸을 누르면 일정 넣기 · 일정을 누르면 선택(한 번 더 누르면 고치기) · 선택 후 빈 칸을 누르면 옮기기
-                  <br />
-                  끌어서 옮기기(폰은 길게 누른 뒤) · 선택한 일정 아래 손잡이로 길이 조절 · 회색 이동을 누르면 이번만 바꾸기
-                </>
-              )}
+              빈 칸을 누르면 일정 넣기 · 일정을 짧게 누르면 바로 편집 메뉴 · 길게 누르면 선택돼요(그다음 빈 칸을 누르면 옮기기)
+              <br />
+              끌어서 옮기기(폰은 길게 누른 뒤) · 선택한 일정 아래 손잡이로 길이 조절 · 회색 이동을 누르면 이번만 바꾸기
             </p>
           </>
         )}
@@ -550,25 +587,65 @@ export function HarinPage() {
       )}
       {imageOpen && current && (
         <ImageSheet
-          poster={{ name: current.name, memo: current.memo, range, blocks: grid, travel, travelEmoji: travelCat?.emoji ?? '🚶', legend }}
+          poster={{ name: current.name, memo: current.memo, range, blocks: grid, travel, travelEmoji: travelCat?.emoji ?? '🚶', legend, weekend: weekendDays }}
           homework={posterHomework}
           onClose={() => setImageOpen(false)}
         />
       )}
-      {detail && (
-        <BlockDetailSheet
-          block={detail}
-          look={blockLook(detail, acts, cats)}
-          extra={
-            <>
-              <BlockItemsView items={itemsOfBlock(items, detail.id)} done={doneItemIds(detail, itemsOfBlock(items, detail.id))} />
-              {isHomeworkBlock(detail) && <HomeworkPanel date={dateOf(detail.weekday)} hw={hw} title={`${WEEKDAY_LABEL[detail.weekday]}요일 숙제`} />}
-            </>
-          }
-          onEditInDay={() => editInDay(detail.weekday)} onClose={() => setDetail(null)} />
+      {menuBlock && !sheet && !copyOf && !confirmDelete && (
+        <BlockMenuSheet
+          block={menuBlock}
+          look={blockLook(menuBlock, acts, cats)}
+          items={itemsOfBlock(items, menuBlock.id)}
+          doneItemIds={doneItemIds(menuBlock, itemsOfBlock(items, menuBlock.id))}
+          extra={isHomeworkBlock(menuBlock) ? <HomeworkPanel date={dateOf(menuBlock.weekday)} hw={hw} title={`${WEEKDAY_LABEL[menuBlock.weekday]}요일 숙제`} /> : undefined}
+          onAddItem={(it) => {
+            apply(blocks, '할 일을 넣었어요', [...items, it]);
+          }}
+          onChangeTime={(start, end) => {
+            const p = canPlaceKid(blocks, menuBlock, menuBlock.weekday, start, end);
+            if (!p.ok) return p.reason;
+            apply(replaceBlock(blocks, { ...menuBlock, startTime: start, endTime: end }), '시간을 바꿨어요');
+            setMenuId(null);
+            return null;
+          }}
+          onCopy={() => setCopyOf(menuBlock)}
+          onEdit={() => setSheet({ kind: 'edit', block: menuBlock })}
+          onDelete={() => setConfirmDelete(menuBlock)}
+          onClose={() => setMenuId(null)}
+        />
+      )}
+      {quick && current && (
+        <QuickAddSheet
+          weekday={quick.weekday}
+          start={quick.start}
+          categories={cats}
+          activities={acts}
+          onPick={quickPick}
+          onPickActivity={(a) => void quickActivity(a, false)}
+          onCreateActivity={(a) => void quickActivity(a, true)}
+          onClose={() => setQuick(null)}
+        />
+      )}
+      {weekendSheet && current && (
+        <WeekendItemSheet
+          timetableId={current.id}
+          day={weekendSheet.day}
+          item={weekendSheet.item}
+          existing={roster.kidWeekendItems}
+          categories={cats}
+          onSave={(i) => {
+            void mutate({ upsert: { kidWeekendItems: [i] } }, weekendSheet.item ? '고쳤어요' : '넣었어요');
+            setWeekendSheet(null);
+          }}
+          onDelete={(i) => {
+            void mutate({ remove: { kidWeekendItems: [i] } }, '지웠어요');
+            setWeekendSheet(null);
+          }}
+          onClose={() => setWeekendSheet(null)}
+        />
       )}
       {hwDate && <HomeworkDaySheet date={hwDate} hw={hw} onClose={() => setHwDate(null)} />}
-      {hintDay !== null && <EditHintSheet weekday={hintDay} onEditInDay={() => editInDay(hintDay)} onClose={() => setHintDay(null)} />}
       {copyOf && <CopySheet block={copyOf} label={labelOf(copyOf)} onCopy={(d) => doCopy(copyOf, d)} onClose={() => setCopyOf(null)} />}
       {itemsCopyOf && (
         <CopySheet

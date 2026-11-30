@@ -67,6 +67,7 @@ export const ROSTER_TABLE: Record<RosterKey, string> = {
   kidActivities: 'kid_activities',
   kidBlocks: 'kid_blocks',
   kidBlockItems: 'kid_block_items',
+  kidWeekendItems: 'kid_weekend_items',
   kidHomeworks: 'kid_homeworks',
   kidHomeworkChecks: 'kid_homework_checks',
   devRequests: 'dev_requests',
@@ -102,6 +103,7 @@ const KEY_COLUMNS: Record<RosterKey, string[]> = {
   kidActivities: ['id'],
   kidBlocks: ['id'],
   kidBlockItems: ['id'],
+  kidWeekendItems: ['id'],
   kidHomeworks: ['id'],
   kidHomeworkChecks: ['date', 'homework_id'],
   devRequests: ['id'],
@@ -250,7 +252,15 @@ export class LocalRosterRepository implements RosterRepository {
       this.write(seeded);
       return seeded;
     }
-    return { ...emptyRoster(), ...saved };
+    // 11단계: 새로 생긴 기본 종류(학교 등)가 없으면 넣는다(Supabase는 마이그레이션이 넣는다)
+    const merged = { ...emptyRoster(), ...saved };
+    const missing = SEED_KID_CATEGORIES.filter((c) => !merged.kidCategories.some((x) => x.name === c.name));
+    if (missing.length) {
+      const next = { ...merged, kidCategories: [...merged.kidCategories, ...missing.map((c) => ({ ...c, id: newId() }))] };
+      this.write(next);
+      return next;
+    }
+    return merged;
   }
 
   async apply(change: RosterChange): Promise<void> {

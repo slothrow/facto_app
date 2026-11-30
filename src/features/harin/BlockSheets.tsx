@@ -10,7 +10,9 @@ import { WEEKDAY_LABEL, defaultEnd, makeBlock, timeOptions } from './harinModel.
 const chip = (on: boolean) =>
   `min-h-11 rounded-full border-2 px-3 text-base ${on ? 'border-rose-400 bg-rose-50 font-semibold text-rose-700' : 'border-stone-200 bg-white text-stone-700'}`;
 
-export type BlockSheetMode = { kind: 'new'; weekday: number; start: string } | { kind: 'edit'; block: KidBlockRow };
+export type BlockSheetMode =
+  | { kind: 'new'; weekday: number; start: string; /** 빈 칸 메뉴에서 고른 종류·이름 */ categoryId?: string; title?: string; activityId?: string }
+  | { kind: 'edit'; block: KidBlockRow };
 
 export function BlockSheet({
   mode,
@@ -43,9 +45,9 @@ export function BlockSheet({
 }) {
   const editing = mode.kind === 'edit' ? mode.block : null;
   const usable = categories.filter((c) => !c.isTravel).sort((a, b) => a.sort - b.sort);
-  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? '');
-  const [activityId, setActivityId] = useState<string | null>(editing?.activityId ?? null);
-  const [title, setTitle] = useState(editing?.title ?? '');
+  const [categoryId, setCategoryId] = useState(editing?.categoryId ?? (mode.kind === 'new' ? (mode.categoryId ?? '') : ''));
+  const [activityId, setActivityId] = useState<string | null>(editing?.activityId ?? (mode.kind === 'new' ? (mode.activityId ?? null) : null));
+  const [title, setTitle] = useState(editing?.title ?? (mode.kind === 'new' ? (mode.title ?? '') : ''));
   const [memo, setMemo] = useState(editing?.memo ?? '');
   const [weekday, setWeekday] = useState(editing?.weekday ?? (mode.kind === 'new' ? mode.weekday : 1));
   const [start, setStart] = useState(editing?.startTime ?? (mode.kind === 'new' ? mode.start : '15:00'));

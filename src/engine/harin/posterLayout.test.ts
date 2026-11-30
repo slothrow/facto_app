@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { elasticLayout, type LayoutBlock } from './posterLayout.ts';
+import { elasticLayout, growLayout, type LayoutBlock } from './posterLayout.ts';
 
 const range = { start: 14 * 60, end: 23 * 60 }; // 9시간 = 54칸
 const blk = (id: string, s: string, e: string, need: number): LayoutBlock => {
@@ -58,5 +58,22 @@ describe('이미지용 글자 우선 배치', () => {
     expect(l.ok).toBe(true);
     expect(l.yOf(14 * 60 + 60)).toBeCloseTo(60, 6);
     expect(l.yOf(23 * 60)).toBeCloseTo(540, 6);
+  });
+});
+
+describe('growLayout (줄어들지 않는 늘임표)', () => {
+  it('글자가 충분하면 시간 비율 그대로', () => {
+    const l = growLayout({ start: 840, end: 900, unit: 1.2, blocks: [{ id: 'a', start: 840, end: 900, need: 10 }] });
+    expect(l.total).toBeCloseTo(72, 5);
+    expect(l.yOf(870)).toBeCloseTo(36, 5);
+  });
+  it('글자가 모자라면 그 블록 구간만 늘어나서 전체가 커진다', () => {
+    const l = growLayout({ start: 840, end: 960, unit: 1, blocks: [{ id: 'a', start: 840, end: 870, need: 90 }] });
+    expect(l.yOf(870) - l.yOf(840)).toBeGreaterThanOrEqual(89.9);
+    expect(l.total).toBeCloseTo(90 + 90, 0);
+  });
+  it('minuteAt은 yOf의 역함수(10분 단위)', () => {
+    const l = growLayout({ start: 840, end: 960, unit: 1, blocks: [{ id: 'a', start: 840, end: 870, need: 90 }] });
+    for (const m of [840, 850, 870, 900, 960]) expect(l.minuteAt(l.yOf(m))).toBe(m);
   });
 });

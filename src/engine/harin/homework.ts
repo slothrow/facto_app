@@ -1,6 +1,6 @@
 // 하린이 숙제 순수 함수(SPEC_harin 15장). 날짜 → 그날 해야 할 숙제. 화면·DB와 분리.
 import { addDays, weekdayOf } from '../dates.ts';
-import type { KidActivityRow, KidBlockRow, KidHomeworkCheckRow, KidHomeworkRow, KidSubject } from '../../storage/rosterTypes.ts';
+import type { KidBlockRow, KidHomeworkCheckRow, KidHomeworkRow, KidSubject } from '../../storage/rosterTypes.ts';
 
 export const HOMEWORK_SUBJECTS: { id: KidSubject; label: string; emoji: string }[] = [
   { id: 'korean', label: '국어', emoji: '📖' },
@@ -17,6 +17,9 @@ export function workdayOf(date: string): number | null {
   return d >= 1 && d <= 5 ? d : null;
 }
 
+/** 'YYYY-MM-DD' → 1(월)~7(일) */
+export const dayNoOf = (date: string): number => weekdayOf(date) || 7;
+
 /** 직전 평일(월요일이면 금요일). 주말 날짜는 null */
 export function previousWorkday(date: string): string | null {
   const wd = workdayOf(date);
@@ -32,48 +35,30 @@ export function nextWorkdayOnOrAfter(date: string): string {
 
 type BlockLike = Pick<KidBlockRow, 'weekday' | 'activityId'>;
 
-/** 그 학원 블록이 있는 요일들(대표 시간표 기준) */
+/** 그 학원 블록이 있는 요일들(대표 시간표 기준). 예전 학원 숙제를 옮길 때만 쓴다 */
 export function academyDays(blocks: BlockLike[], activityId: string): number[] {
   return [...new Set(blocks.filter((b) => b.activityId === activityId).map((b) => b.weekday))].sort((a, b) => a - b);
 }
 
-/** 수업 요일 → 숙제가 뜨는 요일. 전날 = 직전 평일(월요일 수업이면 금요일) */
-const dueWeekday = (classDay: number, rule: 'day_before' | 'same_day') => (rule === 'same_day' ? classDay : classDay === 1 ? 5 : classDay - 1);
+/** 숙제 하나가 그 날짜에 해당하는지(사용 여부는 보지 않는다). 요일 반복 또는 특정 날짜 중 하나라도 맞으면 */
+export function homeworkAppliesOn(hw: Pick<KidHomeworkRow, 'weekdays' | 'specificDates'>, date: string): boolean {
+  if ((hw.specificDates ?? []).includes(date)) return true;
+  return (hw.weekdays ?? []).includes(dayNoOf(date));
+}
 
-/** 숙제 하나가 그 날짜에 해당하는지(사용 여부는 보지 않는다) */
-export function homeworkAppliesOn(
-  hw: KidHomeworkRow,
-  date: string,
-  blocks: BlockLike[],
-  activities: Pick<KidActivityRow, 'id'>[],
-): boolean {
-  const wd = workdayOf(date);
-  if (wd === null) return false;
-  switch (hw.repeatType) {
-    case 'daily':
-      return (hw.weekdays ?? []).includes(wd);
-    case 'once':
-      return hw.dueDate === date;
-    case 'academy': {
-      if (!hw.activityId || !activities.some((a) => a.id === hw.activityId)) return false;
-      const rule = hw.dueRule ?? 'day_before';
-      return academyDays(blocks, hw.activityId).some((d) => dueWeekday(d, rule) === wd);
-    }
-  }
+/** 그 날짜에 보여 줄 숙제 메모(그 날짜 메모 → 그 요일 메모). 없으면 null */
+export function homeworkMemoOn(hw: Pick<KidHomeworkRow, 'dayMemos'>, date: string): string | null {
+  const memos = hw.dayMemos ?? {};
+  const m = (memos[date] ?? memos[String(dayNoOf(date))] ?? '').trim();
+  return m || null;
 }
 
 /**
- * 그 날짜에 해야 할 숙제(사용 중인 것만, 숙제 순서대로).
- * blocks는 **대표 시간표**의 블록. 주말 날짜는 빈 목록.
+ * 그 날짜에 해야 할 숙제(사용 중인 것만, 숙제 순서대로). 주말도 포함한다.
  */
-export function homeworksForDate(
-  date: string,
-  homeworks: KidHomeworkRow[],
-  blocks: BlockLike[],
-  activities: Pick<KidActivityRow, 'id'>[],
-): KidHomeworkRow[] {
+export function homeworksForDate(date: string, homeworks: KidHomeworkRow[]): KidHomeworkRow[] {
   return homeworks
-    .filter((h) => h.active && homeworkAppliesOn(h, date, blocks, activities))
+    .filter((h) => h.active && homeworkAppliesOn(h, date))
     .sort((a, b) => a.sort - b.sort || a.name.localeCompare(b.name, 'ko'));
 }
 
@@ -85,14 +70,12 @@ export function missedHomeworks(
   date: string,
   homeworks: KidHomeworkRow[],
   checks: KidHomeworkCheckRow[],
-  blocks: BlockLike[],
-  activities: Pick<KidActivityRow, 'id'>[],
 ): { date: string; homeworks: KidHomeworkRow[] } {
   const prev = previousWorkday(date);
   if (!prev) return { date: '', homeworks: [] };
   return {
     date: prev,
-    homeworks: homeworksForDate(prev, homeworks, blocks, activities).filter((h) => !isHomeworkDone(checks, prev, h.id)),
+    homeworks: homeworksForDate(prev, homeworks).filter((h) => !isHomeworkDone(checks, prev, h.id)),
   };
 }
 
@@ -109,10 +92,60 @@ export function currentWeekDates(today: string): string[] {
   return weekDates(wd === 6 ? addDays(today, 2) : wd === 0 ? addDays(today, 1) : today);
 }
 
-/** 숙제 목록 화면용: 반복 방식 한 줄 설명 */
-export function repeatLabel(hw: KidHomeworkRow, activityName?: string): string {
-  const days = ['', '월', '화', '수', '목', '금'];
-  if (hw.repeatType === 'daily') return `매일 · ${(hw.weekdays ?? []).map((d) => days[d]).join('')}`;
-  if (hw.repeatType === 'once') return `한 번만 · ${hw.dueDate ? `${Number(hw.dueDate.slice(5, 7))}/${Number(hw.dueDate.slice(8, 10))}까지` : '날짜 없음'}`;
-  return `${activityName ?? '학원'} 숙제 · ${hw.dueRule === 'same_day' ? '수업 당일 학원 가기 전' : '수업 전날'}`;
+/** 월~일 7일 날짜(어떤 날짜가 든 주. 일요일은 그 전 주로 본다) */
+export function fullWeekDates(anyDateInWeek: string): string[] {
+  const wd = weekdayOf(anyDateInWeek);
+  const monday = addDays(anyDateInWeek, wd === 0 ? -6 : 1 - wd);
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => addDays(monday, i));
+}
+
+const DAY_NAMES = ['', '월', '화', '수', '목', '금', '토', '일'];
+const mdOf = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
+
+/** 숙제 목록 화면용: "하는 날" 한 줄 설명. 예: "매주 월·일 · 12/24" */
+export function repeatLabel(hw: Pick<KidHomeworkRow, 'weekdays' | 'specificDates'>): string {
+  const parts: string[] = [];
+  const days = [...(hw.weekdays ?? [])].sort((a, b) => a - b);
+  if (days.length) parts.push(`매주 ${days.map((d) => DAY_NAMES[d]).join('·')}`);
+  const dates = [...(hw.specificDates ?? [])].sort();
+  if (dates.length) parts.push(dates.map(mdOf).join(', '));
+  return parts.length ? parts.join(' · ') : '하는 날 없음';
+}
+
+/**
+ * 11단계 이전 모양(repeat_type·due_rule·due_date)의 숙제를 "하는 날"(요일·날짜)로 옮긴다. 이미 새 모양이면 그대로.
+ * 학원 숙제는 대표 시간표(없으면 맨 위) 기준으로 계산되던 요일을 매주 반복 요일로 옮겨 보이는 결과가 바뀌지 않게 한다.
+ * DB 마이그레이션(20261130000000)이 같은 계산을 한다.
+ */
+export function migrateLegacyHomeworks(
+  rows: Record<string, unknown>[],
+  timetables: { id: string; isMain: boolean; sort: number }[],
+  blocks: BlockLike[] & { timetableId?: string }[],
+): KidHomeworkRow[] {
+  const sorted = [...timetables].sort((a, b) => a.sort - b.sort);
+  const main = sorted.find((t) => t.isMain) ?? sorted[0];
+  const mainBlocks = main ? (blocks as (BlockLike & { timetableId: string })[]).filter((b) => b.timetableId === main.id) : [];
+  return rows.map((r) => {
+    const h = { ...r } as Record<string, unknown>;
+    if (h.specificDates === undefined && h.dayMemos === undefined) {
+      const dueRule = h.dueRule as string | null | undefined;
+      const type = h.repeatType as string | undefined;
+      let weekdays = (h.weekdays as number[] | null) ?? null;
+      let specificDates: string[] = [];
+      if (type === 'academy' && h.activityId) {
+        const set = new Set(academyDays(mainBlocks, h.activityId as string).map((d) => (dueRule === 'same_day' ? d : d === 1 ? 5 : d - 1)));
+        weekdays = [...set].sort((a, b) => a - b);
+      } else if (type === 'once' && h.dueDate) {
+        specificDates = [h.dueDate as string];
+        weekdays = [];
+      }
+      h.weekdays = weekdays ?? [];
+      h.specificDates = specificDates;
+      h.dayMemos = {};
+    }
+    delete h.repeatType;
+    delete h.dueRule;
+    delete h.dueDate;
+    return h as unknown as KidHomeworkRow;
+  });
 }

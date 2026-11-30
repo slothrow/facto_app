@@ -4,7 +4,7 @@ import { rangesOverlap } from '../timeRange.ts';
 import type { KidActivityRow, KidBlockRow, KidCategoryRow, KidTimetableRow } from '../../storage/rosterTypes.ts';
 
 /** 입력 가능 범위 */
-export const INPUT_START = '13:30';
+export const INPUT_START = '12:00';
 export const INPUT_END = '23:00';
 /** 보이는 범위 기본값 */
 export const VIEW_START = '14:00';
@@ -128,7 +128,7 @@ export type KidPlacement = { ok: true } | { ok: false; reason: string };
 
 /**
  * block을 (weekday, start~end)에 놓을 수 있는지. end를 안 주면 길이를 유지한다.
- * 같은 요일 다른 블록과 겹치면 불가, 13:30~23:00 밖 불가, 10분 단위가 아니면 불가.
+ * 같은 요일 다른 블록과 겹치면 불가, 12:00~23:00 밖 불가, 10분 단위가 아니면 불가.
  */
 export function canPlaceKid(
   blocks: BlockLike[],

@@ -1,16 +1,15 @@
 // 하린이 숙제 화면 조각(SPEC_harin 15장): 오늘의 숙제 카드, 날짜별 체크 목록, 주간 배지, 날짜 시트.
 // 체크는 부모가 한다. 날짜별로 kid_homework_checks에 저장한다.
-import { useMemo } from 'react';
 import { useRoster } from '../../app/RosterContext.tsx';
 import { BottomSheet } from '../../components/ui.tsx';
 import { addDays, weekdayOf } from '../../engine/dates.ts';
 import {
   homeworksForDate,
   isHomeworkDone,
-  mainTimetable,
   missedHomeworks,
   nextWorkdayOnOrAfter,
   formatMinutes,
+  homeworkMemoOn,
   itemsTotalMinutes,
 } from '../../engine/harin/index.ts';
 import type { KidHomeworkCheckRow, KidHomeworkRow } from '../../storage/rosterTypes.ts';
@@ -22,16 +21,13 @@ const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8,
 /** 숙제 계산·체크 저장을 한곳에 모은 훅. 학원 숙제는 대표 시간표만 본다 */
 export function useKidHomework() {
   const { roster, mutate } = useRoster();
-  const main = mainTimetable(roster.kidTimetables);
-  const mainBlocks = useMemo(() => (main ? roster.kidBlocks.filter((b) => b.timetableId === main.id) : []), [roster.kidBlocks, main]);
   const homeworks = roster.kidHomeworks;
   const checks = roster.kidHomeworkChecks;
-  const acts = roster.kidActivities;
 
-  const forDate = (date: string) => homeworksForDate(date, homeworks, mainBlocks, acts);
+  const forDate = (date: string) => homeworksForDate(date, homeworks);
   const isDone = (date: string, id: string) => isHomeworkDone(checks, date, id);
   const doneCount = (date: string) => forDate(date).filter((h) => isDone(date, h.id)).length;
-  const missed = (date: string) => missedHomeworks(date, homeworks, checks, mainBlocks, acts);
+  const missed = (date: string) => missedHomeworks(date, homeworks, checks);
 
   const toggle = (date: string, hw: KidHomeworkRow) => {
     const exists = checks.find((c) => c.date === date && c.homeworkId === hw.id);
@@ -69,6 +65,7 @@ function HomeworkRow({ date, item, hw, small }: { date: string; item: KidHomewor
         <span className={`min-w-0 flex-1 ${small ? 'text-base' : 'text-lg'} ${done ? 'text-stone-400 line-through' : ''}`}>
           <span className="mr-1">{item.emoji}</span>
           {item.name}
+          {homeworkMemoOn(item, date) && <span className="ml-1.5 font-sans text-sm text-sky-700">{homeworkMemoOn(item, date)}</span>}
         </span>
         {item.minutes ? <span className="shrink-0 font-sans text-sm text-stone-400">{item.minutes}분</span> : null}
       </label>

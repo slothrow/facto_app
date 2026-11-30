@@ -112,10 +112,15 @@ describe('buildTravelBlocks', () => {
     expect(t.map(span)).toEqual(['14:40~15:00', '17:10~17:30']);
   });
 
-  it('첫 학원 13:40 시작 → 13:20~13:40 이동 + 입력 범위 밖 경고', () => {
-    const t = buildTravelBlocks([blk(5, '13:40', '14:30', { activityId: 'A' })], [act('A')]);
-    expect(span(t[0])).toBe('13:20~13:40');
+  it('첫 학원 12:10 시작 → 11:50~12:10 이동 + 입력 범위(12:00) 밖 경고', () => {
+    const t = buildTravelBlocks([blk(5, '12:10', '13:00', { activityId: 'A' })], [act('A')]);
+    expect(span(t[0])).toBe('11:50~12:10');
     expect(t[0].warnings).toContain('입력 범위 밖');
+  });
+
+  it('학교 블록(학원 아님)은 이동 시간이 자동으로 생기지 않는다', () => {
+    const school = cats.find((c) => c.name === '학교')!;
+    expect(buildTravelBlocks([blk(4, '12:30', '14:40', { categoryId: school.id })], [act('A')])).toEqual([]);
   });
 
   it('학원 기본 이동 시간을 바꾸면 다시 계산된다', () => {
@@ -137,8 +142,9 @@ describe('canPlaceKid', () => {
     expect(canPlaceKid(all, a, 1, '15:00', '15:30').ok).toBe(true);
     expect(canPlaceKid(all, a, 1, '15:00', '16:10').ok).toBe(false);
   });
-  it('13:30~23:00 밖 불가', () => {
-    expect(canPlaceKid(all, b, 3, '13:20').ok).toBe(false);
+  it('12:00~23:00 밖 불가(학교 하교 시간을 넣을 수 있게 12시부터)', () => {
+    expect(canPlaceKid(all, b, 3, '11:50').ok).toBe(false);
+    expect(canPlaceKid(all, b, 3, '12:00').ok).toBe(true);
     expect(canPlaceKid(all, b, 3, '13:30').ok).toBe(true);
     expect(canPlaceKid(all, b, 3, '22:30').ok).toBe(true);
     expect(canPlaceKid(all, b, 3, '22:40').ok).toBe(false);

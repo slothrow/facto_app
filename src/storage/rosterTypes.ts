@@ -415,10 +415,13 @@ export interface KidBlockRow {
 
 /** 숙제 과목(고정 5개) */
 export type KidSubject = 'korean' | 'english' | 'math' | 'reading' | 'other';
-export type KidHomeworkRepeat = 'daily' | 'academy' | 'once';
-export type KidHomeworkDueRule = 'day_before' | 'same_day';
 
-/** 하린이 숙제(SPEC_harin 15장). 한 번 등록해 두고 날짜별로 계산해서 보여 준다 */
+/**
+ * 하린이 숙제(SPEC_harin 15장, 11단계 개정). 한 번 등록해 두고 날짜별로 계산해서 보여 준다.
+ * "하는 날"은 직접 고른다: 매주 반복 요일(weekdays, 1=월 … 7=일) + 특정 날짜(specificDates). 둘 중 하나라도 맞으면 그날 숙제.
+ * activityId는 어느 학원 숙제인지 표시·색에만 쓰고 날짜 계산에는 쓰지 않는다.
+ * (예전 칸 repeat_type·due_rule·due_date는 DB에 남겨 두고 더 이상 쓰지 않는다)
+ */
 export interface KidHomeworkRow {
   id: string;
   name: string;
@@ -428,15 +431,14 @@ export interface KidHomeworkRow {
   minutes: number | null;
   memo: string | null;
   active: boolean;
-  repeatType: KidHomeworkRepeat;
-  /** daily: 하는 요일(1=월 … 5=금) */
+  /** 매주 반복 요일(1=월 … 7=일) */
   weekdays: number[] | null;
-  /** academy: 학원 목록의 학원 */
+  /** 특정 날짜 'YYYY-MM-DD' (한 번만, 이번 주만 다르게) */
+  specificDates: string[];
+  /** 요일·날짜마다 짧은 메모. 키는 요일('1'~'7') 또는 날짜('YYYY-MM-DD'), 날짜가 요일보다 먼저 */
+  dayMemos: Record<string, string>;
+  /** 어느 학원 숙제인지(표시·색 전용) */
   activityId: string | null;
-  /** academy: 다음 수업 전날 / 다음 수업 당일(학원 가기 전) */
-  dueRule: KidHomeworkDueRule | null;
-  /** once: 마감일 'YYYY-MM-DD' */
-  dueDate: string | null;
   sort: number;
 }
 
@@ -479,6 +481,22 @@ export interface KidBlockItemRow {
   sort: number;
 }
 
+/** 하린 시간표의 토·일 칸 항목(SPEC_harin 22장). 시간표 버전마다 따로 저장 */
+export interface KidWeekendItemRow {
+  id: string;
+  timetableId: string;
+  /** 6=토, 7=일 */
+  day: 6 | 7;
+  categoryId: string;
+  title: string;
+  /** 'HH:MM'(선택) */
+  startTime: string | null;
+  /** 걸리는 시간(분, 선택) */
+  minutes: number | null;
+  memo: string | null;
+  sort: number;
+}
+
 export interface RosterData {
   classes: ClassRow[];
   students: StudentRow[];
@@ -508,6 +526,7 @@ export interface RosterData {
   kidActivities: KidActivityRow[];
   kidBlocks: KidBlockRow[];
   kidBlockItems: KidBlockItemRow[];
+  kidWeekendItems: KidWeekendItemRow[];
   kidHomeworks: KidHomeworkRow[];
   kidHomeworkChecks: KidHomeworkCheckRow[];
   devRequests: DevRequestRow[];
@@ -546,12 +565,13 @@ export const ROSTER_KEYS: RosterKey[] = [
   'kidBlocks',
   'kidHomeworks',
   'kidBlockItems',
+  'kidWeekendItems',
   'kidHomeworkChecks',
   'devRequests',
 ];
 
 /** 하린이 시간표 표(백업 복원은 따로: replace_kid_timetable) */
-export const KID_KEYS = ['kidTimetables', 'kidCategories', 'kidActivities', 'kidBlocks', 'kidHomeworks', 'kidHomeworkChecks', 'kidBlockItems'] as const;
+export const KID_KEYS = ['kidTimetables', 'kidCategories', 'kidActivities', 'kidBlocks', 'kidHomeworks', 'kidHomeworkChecks', 'kidBlockItems', 'kidWeekendItems'] as const;
 
 export const emptyRoster = (): RosterData => ({
   classes: [],
@@ -582,6 +602,7 @@ export const emptyRoster = (): RosterData => ({
   kidActivities: [],
   kidBlocks: [],
   kidBlockItems: [],
+  kidWeekendItems: [],
   kidHomeworks: [],
   kidHomeworkChecks: [],
   devRequests: [],

@@ -11,7 +11,7 @@ import {
   type RosterData,
 } from '../../storage/rosterTypes.ts';
 
-export const WEEKDAY_LABEL = ['', '월', '화', '수', '목', '금'];
+export const WEEKDAY_LABEL = ['', '월', '화', '수', '목', '금', '토', '일'];
 
 /** 시간표의 블록(요일·시작 순) */
 export const blocksOf = (roster: Pick<RosterData, 'kidBlocks'>, timetableId: string) =>
@@ -129,12 +129,13 @@ export function newTimetable(list: KidTimetableRow[], name: string, memo: string
 }
 
 /** 복제: 시간표와 블록을 새 id로 복사(대표는 아님) */
-export function duplicateTimetable(roster: Pick<RosterData, 'kidTimetables' | 'kidBlocks'>, srcId: string, name: string): RosterChange {
+export function duplicateTimetable(roster: Pick<RosterData, 'kidTimetables' | 'kidBlocks'> & Partial<Pick<RosterData, 'kidWeekendItems'>>, srcId: string, name: string): RosterChange {
   const src = roster.kidTimetables.find((t) => t.id === srcId);
   if (!src) return {};
   const t: KidTimetableRow = { id: newId(), name: name.trim() || `${src.name} 복사본`, memo: src.memo, isMain: false, sort: nextSort(roster.kidTimetables) };
   const blocks = blocksOf(roster, srcId).map((b) => ({ ...b, id: newId(), timetableId: t.id }));
-  return { upsert: { kidTimetables: [t], kidBlocks: blocks } };
+  const weekend = (roster.kidWeekendItems ?? []).filter((i) => i.timetableId === srcId).map((i) => ({ ...i, id: newId(), timetableId: t.id }));
+  return { upsert: { kidTimetables: [t], kidBlocks: blocks, kidWeekendItems: weekend } };
 }
 
 /** 대표 바꾸기. 기존 대표를 먼저 끄고 새 대표를 켠다(DB의 "대표 하나" 규칙 때문에 순서가 중요) */
@@ -146,7 +147,7 @@ export function setMainChange(list: KidTimetableRow[], id: string): RosterChange
 }
 
 /** 삭제: 블록은 DB에서 함께 지워진다(화면용으로 같이 뺀다). 대표였으면 남은 것 중 맨 위가 대표 */
-export function deleteTimetableChange(roster: Pick<RosterData, 'kidTimetables' | 'kidBlocks'>, id: string): RosterChange {
+export function deleteTimetableChange(roster: Pick<RosterData, 'kidTimetables' | 'kidBlocks'> & Partial<Pick<RosterData, 'kidWeekendItems'>>, id: string): RosterChange {
   const t = roster.kidTimetables.find((x) => x.id === id);
   if (!t) return {};
   const rest = roster.kidTimetables.filter((x) => x.id !== id).sort((a, b) => a.sort - b.sort);
@@ -154,7 +155,7 @@ export function deleteTimetableChange(roster: Pick<RosterData, 'kidTimetables' |
   return {
     // 대표 하나 규칙: 지우는 것이 먼저(삭제가 저장소에서 나중에 실행돼도, 지울 시간표를 아래에서 먼저 끈다)
     upsert: { kidTimetables: t.isMain ? [{ ...t, isMain: false }, ...upsert] : [] },
-    remove: { kidTimetables: [t], kidBlocks: blocksOf(roster, id) },
+    remove: { kidTimetables: [t], kidBlocks: blocksOf(roster, id), kidWeekendItems: (roster.kidWeekendItems ?? []).filter((i) => i.timetableId === id) },
   };
 }
 
@@ -163,7 +164,8 @@ export function deleteTimetableChange(roster: Pick<RosterData, 'kidTimetables' |
 // ---------------------------------------------------------------
 
 export const activityUseCount = (roster: Pick<RosterData, 'kidBlocks'>, id: string) => roster.kidBlocks.filter((b) => b.activityId === id).length;
-export const categoryUseCount = (roster: Pick<RosterData, 'kidBlocks'>, id: string) => roster.kidBlocks.filter((b) => b.categoryId === id).length;
+export const categoryUseCount = (roster: Pick<RosterData, 'kidBlocks'> & Partial<Pick<RosterData, 'kidWeekendItems'>>, id: string) =>
+  roster.kidBlocks.filter((b) => b.categoryId === id).length + (roster.kidWeekendItems ?? []).filter((i) => i.categoryId === id).length;
 
 /** 10분 단위 시각 목록(from~to 포함) */
 export function timeOptions(from: string, to: string): string[] {
@@ -173,3 +175,6 @@ export function timeOptions(from: string, to: string): string[] {
 }
 
 export const ALL_WEEKDAYS = [...KID_WEEKDAYS];
+
+/** 요일 번호(1~7) → 글자. 숙제 "하는 날"용 */
+export const DAY_CHIPS = [1, 2, 3, 4, 5, 6, 7];

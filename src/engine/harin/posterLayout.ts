@@ -89,3 +89,41 @@ export function elasticLayout(opts: { start: number; end: number; blocks: Layout
 
 /** 이 블록의 시각 구간이 겹치는 다른 블록이 있는지(같은 요일 안) — 늘임표 없이 겹침만 확인할 때 */
 export const overlaps = (a: Pick<LayoutBlock, 'start' | 'end'>, b: Pick<LayoutBlock, 'start' | 'end'>) => a.start < b.end && b.start < a.end;
+
+export interface GrowLayout extends Omit<ElasticLayout, 'ok'> {
+  /** y(px) → 분(10분 단위로 가장 가까운 칸 경계) */
+  minuteAt: (y: number) => number;
+}
+
+/**
+ * 11단계: 줄어들지 않는 늘임표. 시간 비율(unit = 1분당 px)을 기본으로 하고, 글자가 모자란 블록의 시간 구간만 늘린다.
+ * 전체 높이는 필요한 만큼 커진다(폰 시간표 화면·이미지). 모든 요일이 같은 시간 눈금을 쓴다.
+ */
+export function growLayout(opts: { start: number; end: number; blocks: LayoutBlock[]; unit: number }): GrowLayout {
+  const { start, end, unit } = opts;
+  const n = Math.max(1, Math.round((end - start) / SLOT));
+  const blocks = opts.blocks
+    .map((b) => ({ s: Math.max(0, Math.round((b.start - start) / SLOT)), e: Math.min(n, Math.round((b.end - start) / SLOT)), need: b.need }))
+    .filter((b) => b.e > b.s);
+  const u = unit * SLOT;
+  const { w } = buildWeights(n, blocks, u);
+  const slotHeights = w.map((x) => x * u);
+  const cum = [0];
+  for (const h of slotHeights) cum.push(cum[cum.length - 1] + h);
+  const yOf = (minute: number) => {
+    const t = (minute - start) / SLOT;
+    if (t <= 0) return 0;
+    if (t >= n) return cum[n];
+    const i = Math.floor(t);
+    return cum[i] + (t - i) * slotHeights[i];
+  };
+  const minuteAt = (y: number) => {
+    if (y <= 0) return start;
+    if (y >= cum[n]) return start + n * SLOT;
+    let i = 0;
+    while (i < n - 1 && cum[i + 1] <= y) i++;
+    const frac = slotHeights[i] > 0 ? (y - cum[i]) / slotHeights[i] : 0;
+    return start + (i + Math.round(frac)) * SLOT;
+  };
+  return { yOf, total: cum[n], slotHeights, minuteAt };
+}

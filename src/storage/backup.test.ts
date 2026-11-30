@@ -77,7 +77,7 @@ describe('백업(학생 데이터 포함)', () => {
     const roster = {
       ...emptyRoster(),
       kidHomeworks: [
-        { id: 'h', name: '영어 숙제', subject: 'english' as const, emoji: '🔤', minutes: 20, memo: null, active: true, repeatType: 'academy' as const, weekdays: null, activityId: 'a', dueRule: 'day_before' as const, dueDate: null, sort: 1 },
+        { id: 'h', name: '영어 숙제', subject: 'english' as const, emoji: '🔤', minutes: 20, memo: null, active: true, weekdays: [1, 7], specificDates: ['2026-12-24'], dayMemos: { '7': '1~10쪽' }, activityId: 'a', sort: 1 },
       ],
       kidHomeworkChecks: [{ date: '2026-12-01', homeworkId: 'h', doneAt: '2026-12-01T10:00:00Z' }],
       devRequests: [{ id: 'd', text: '버튼을 크게\n두 줄', done: false, doneAt: null, sort: 1, createdAt: '2026-11-26T00:00:00Z' }],
@@ -86,12 +86,24 @@ describe('백업(학생 데이터 포함)', () => {
     expect(back.roster).toEqual(roster);
     expect(back.rosterMissing).toEqual([]);
     const db = rosterToDb(roster);
-    expect(db.kid_homeworks[0]).toMatchObject({ repeat_type: 'academy', activity_id: 'a', due_rule: 'day_before' });
+    expect(db.kid_homeworks[0]).toMatchObject({ activity_id: 'a', weekdays: [1, 7], specific_dates: ['2026-12-24'], day_memos: { '7': '1~10쪽' } });
     expect(db.kid_homework_checks[0]).toMatchObject({ homework_id: 'h', date: '2026-12-01' });
     expect(db.dev_requests[0]).toMatchObject({ text: '버튼을 크게\n두 줄', done: false });
     const old = JSON.parse(toFullBackupJson(app, roster));
     for (const k of ['kidHomeworks', 'kidHomeworkChecks', 'devRequests']) delete old.roster[k];
     expect(parseFullBackup(JSON.stringify(old)).rosterMissing).toEqual(['kidHomeworks', 'kidHomeworkChecks', 'devRequests']);
+  });
+
+  it('11단계 이전 백업의 학원 숙제는 읽을 때 매주 반복 요일로 옮긴다', () => {
+    const app = createSeedAppData();
+    const roster = {
+      ...emptyRoster(),
+      kidTimetables: [{ id: 't', name: '2학기', memo: null, isMain: true, sort: 1 }],
+      kidBlocks: [{ id: 'b', timetableId: 't', weekday: 2, startTime: '15:00', endTime: '15:50', categoryId: 'c', activityId: 'a', title: null, memo: null, travelBeforeOverride: null, travelAfterOverride: null }],
+      kidHomeworks: [{ id: 'h', name: '영어', subject: 'english', emoji: '🔤', minutes: null, memo: null, active: true, repeatType: 'academy', weekdays: null, activityId: 'a', dueRule: 'day_before', dueDate: null, sort: 1 }],
+    };
+    const back = parseFullBackup(JSON.stringify({ ...app, roster }));
+    expect(back.roster?.kidHomeworks[0]).toMatchObject({ weekdays: [1], specificDates: [], dayMemos: {} });
   });
 
   it('예전 백업(학생 데이터 없음)도 읽는다', () => {
