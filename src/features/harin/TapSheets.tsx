@@ -5,14 +5,81 @@
 import { useState, type ReactNode } from 'react';
 import { BottomSheet, Button, Field, inputClass } from '../../components/ui.tsx';
 import { shortTime, toMinutes } from '../../engine/classTime.ts';
-import { DEFAULT_TRAVEL, INPUT_END, INPUT_START, KID_PALETTE, durationOf, findKidCategory, formatMinutes, itemsTotalMinutes, makeItem, type BlockLook } from '../../engine/harin/index.ts';
-import { newId, type KidActivityRow, type KidBlockItemRow, type KidBlockRow, type KidCategoryRow, type KidWeekendItemRow } from '../../storage/rosterTypes.ts';
+import { DEFAULT_TRAVEL, homeworkAppliesOn, INPUT_END, INPUT_START, KID_PALETTE, durationOf, findKidCategory, formatMinutes, itemsTotalMinutes, makeItem, type BlockLook } from '../../engine/harin/index.ts';
+import { newId, type KidActivityRow, type KidBlockItemRow, type KidBlockRow, type KidCategoryRow, type KidHomeworkRow, type KidWeekendItemRow } from '../../storage/rosterTypes.ts';
 import { EmojiField } from './KidFields.tsx';
 import { WEEKDAY_LABEL, timeOptions } from './harinModel.ts';
 import { MinutesField } from './HomeworkManage.tsx';
 import { makeWeekendItem } from '../../engine/harin/index.ts';
 
 const bigBtn = 'flex min-h-14 items-center justify-center gap-1.5 rounded-2xl border-2 border-rose-200 bg-white px-2 text-lg font-semibold text-stone-800 active:bg-rose-50';
+
+// ---------------------------------------------------------------
+// 숙제 고르기 목록(빈 칸 메뉴·블록 메뉴·주말 칸이 같이 쓴다)
+// ---------------------------------------------------------------
+
+export interface HomeworkPickProps {
+  /** 사용 중인 숙제(정렬은 아래에서) */
+  homeworks: KidHomeworkRow[];
+  /** 지금 보는 날에 하는 숙제 id(맨 위, "이 날" 표시) */
+  dueIds: Set<string>;
+  /** 이미 골라 넣은 숙제 id */
+  selectedIds: Set<string>;
+  /** 이 날의 숙제 메모(작게) */
+  memoOf: (hw: KidHomeworkRow) => string | null;
+  /** 이 칸에 넣기/빼기 */
+  onToggle: (hw: KidHomeworkRow) => void;
+  /** 숙제 수정 메뉴로 */
+  onEdit: (hw: KidHomeworkRow) => void;
+  onNew: () => void;
+  /** 하는 날이라 자동으로 들어가 있는 숙제(눌러도 넣기/빼기 없음) */
+  lockedIds?: Set<string>;
+}
+
+export function HomeworkPicker({ homeworks, dueIds, selectedIds, memoOf, onToggle, onEdit, onNew, lockedIds }: HomeworkPickProps) {
+  const list = [...homeworks].sort((a, b) => Number(dueIds.has(b.id)) - Number(dueIds.has(a.id)) || a.sort - b.sort);
+  return (
+    <div className="space-y-2 font-jua">
+      {list.length === 0 && <p className="font-sans text-base text-stone-500">등록된 숙제가 없어요. 아래에서 새로 등록해 주세요.</p>}
+      <ul className="space-y-1.5">
+        {list.map((h) => {
+          const on = selectedIds.has(h.id) || Boolean(lockedIds?.has(h.id));
+          const locked = Boolean(lockedIds?.has(h.id));
+          const memo = memoOf(h);
+          return (
+            <li key={h.id} className="flex items-stretch gap-1.5">
+              <button
+                type="button"
+                aria-pressed={on}
+                disabled={locked}
+                onClick={() => onToggle(h)}
+                className={`flex min-h-12 min-w-0 flex-1 items-center gap-2 rounded-2xl border-2 px-2 text-left ${on ? 'border-rose-400 bg-rose-50' : 'border-stone-200 bg-white active:bg-rose-50'}`}
+              >
+                <span className="shrink-0 text-xl">{on ? '✅' : '⬜'}</span>
+                <span className="min-w-0 flex-1 text-lg leading-tight">
+                  {h.emoji} {h.name}
+                  {memo && <span className="ml-1.5 font-sans text-sm text-sky-700">{memo}</span>}
+                  {h.minutes ? <span className="ml-1.5 font-sans text-sm text-stone-500">{h.minutes}분</span> : null}
+                </span>
+                {locked ? (
+                  <span className="shrink-0 rounded-full bg-sky-100 px-2 font-sans text-xs font-semibold text-sky-700">하는 날</span>
+                ) : (
+                  dueIds.has(h.id) && <span className="shrink-0 rounded-full bg-amber-100 px-2 font-sans text-xs font-semibold text-amber-700">이 날</span>
+                )}
+              </button>
+              <button type="button" aria-label={`${h.name} 숙제 고치기`} onClick={() => onEdit(h)} className="w-12 shrink-0 rounded-2xl border-2 border-stone-200 bg-white text-xl active:bg-stone-100">
+                ✏️
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      <button type="button" onClick={onNew} className="flex min-h-11 w-full items-center justify-center rounded-2xl border-2 border-dashed border-sky-300 text-base font-semibold text-sky-700 active:bg-sky-50">
+        ＋ 새 숙제 등록
+      </button>
+    </div>
+  );
+}
 
 // ---------------------------------------------------------------
 // 빈 칸 → 바로 만들기
@@ -32,12 +99,25 @@ export function QuickAddSheet({
   onPick,
   onPickActivity,
   onCreateActivity,
+  homeworks,
+  dueIds,
+  memoOf,
+  onCreateHomeworkBlock,
+  onEditHomework,
+  onNewHomework,
   onClose,
 }: {
   weekday: number;
   start: string;
   categories: KidCategoryRow[];
   activities: KidActivityRow[];
+  homeworks: KidHomeworkRow[];
+  dueIds: Set<string>;
+  memoOf: (hw: KidHomeworkRow) => string | null;
+  /** 숙제를 골라 그 시간에 숙제 칸을 만든다(고른 숙제가 칸 안 할 일로 들어간다) */
+  onCreateHomeworkBlock: (selected: KidHomeworkRow[]) => void;
+  onEditHomework: (hw: KidHomeworkRow) => void;
+  onNewHomework: () => void;
   /** 종류를 골랐다: 시작 시간이 채워진 새 일정 창으로 */
   onPick: (category: KidCategoryRow | null, title?: string) => void;
   /** 학원을 골랐다: 바로 그 시간에 만든다 */
@@ -45,7 +125,8 @@ export function QuickAddSheet({
   onCreateActivity: (a: KidActivityRow) => void;
   onClose: () => void;
 }) {
-  const [step, setStep] = useState<'menu' | 'academy' | 'newAcademy'>('menu');
+  const [step, setStep] = useState<'menu' | 'academy' | 'newAcademy' | 'homework'>('menu');
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const has = (name: string) => Boolean(findKidCategory(categories, name));
   const pick = (name: string, title?: string) => onPick(findKidCategory(categories, name) ?? null, title);
   const sorted = [...activities].sort((a, b) => a.sort - b.sort);
@@ -61,6 +142,33 @@ export function QuickAddSheet({
     sort: activities.reduce((m, a) => Math.max(m, a.sort), 0) + 1,
   }));
   const title = `${WEEKDAY_LABEL[weekday]} ${shortTime(start)}에 넣기`;
+
+  if (step === 'homework') {
+    const chosen = homeworks.filter((h) => picked.has(h.id));
+    return (
+      <BottomSheet title={`✏️ 숙제 고르기 · ${WEEKDAY_LABEL[weekday]} ${shortTime(start)}`} onClose={onClose}>
+        <div className="space-y-3 font-sans">
+          <HomeworkPicker
+            homeworks={homeworks}
+            dueIds={dueIds}
+            selectedIds={picked}
+            memoOf={memoOf}
+            onToggle={(h) => setPicked((p) => (p.has(h.id) ? new Set([...p].filter((x) => x !== h.id)) : new Set([...p, h.id])))}
+            onEdit={onEditHomework}
+            onNew={onNewHomework}
+          />
+          <div className="flex gap-2">
+            <Button className="flex-1" onClick={() => setStep('menu')}>
+              ← 뒤로
+            </Button>
+            <Button variant="primary" className="flex-[2] !bg-rose-500" onClick={() => onCreateHomeworkBlock(chosen)}>
+              {chosen.length > 0 ? `고른 숙제 ${chosen.length}개 넣기` : '숙제 칸만 만들기'}
+            </Button>
+          </div>
+        </div>
+      </BottomSheet>
+    );
+  }
 
   if (step === 'academy') {
     return (
@@ -148,7 +256,7 @@ export function QuickAddSheet({
             🎓 학원 추가
           </button>
           {has('숙제') && (
-            <button type="button" className={bigBtn} onClick={() => pick('숙제')}>
+            <button type="button" className={bigBtn} onClick={() => setStep('homework')}>
               ✏️ 숙제
             </button>
           )}
@@ -194,6 +302,13 @@ export function BlockMenuSheet({
   items,
   doneItemIds,
   extra,
+  homeworks,
+  dueIds,
+  memoOf,
+  onToggleHomework,
+  onEditHomework,
+  onNewHomework,
+  onCheckItem,
   onAddItem,
   onChangeTime,
   onCopy,
@@ -205,6 +320,18 @@ export function BlockMenuSheet({
   look: BlockLook;
   items: KidBlockItemRow[];
   doneItemIds?: Set<string>;
+  /** 사용 중인 숙제 */
+  homeworks: KidHomeworkRow[];
+  /** 이 요일에 하는 숙제 id */
+  dueIds: Set<string>;
+  memoOf: (hw: KidHomeworkRow) => string | null;
+  /** 숙제를 이 일정의 할 일로 넣기/빼기 */
+  onToggleHomework: (hw: KidHomeworkRow) => void;
+  /** 숙제 수정 메뉴로 */
+  onEditHomework: (hw: KidHomeworkRow) => void;
+  onNewHomework: () => void;
+  /** 연결된 할 일 체크(했어요) */
+  onCheckItem: (item: KidBlockItemRow) => void;
   /** 상세 아래에 붙일 것(숙제 블록이면 그날 숙제) */
   extra?: ReactNode;
   onAddItem: (item: KidBlockItemRow) => void;
@@ -249,16 +376,45 @@ export function BlockMenuSheet({
               ✏️ 여기서 할 일 {total > 0 && <span className="text-sm font-normal text-stone-600">· 합계 {formatMinutes(total)}</span>}
             </p>
             <ul className="space-y-1">
-              {items.map((i) => (
-                <li key={i.id} className={`flex items-baseline gap-2 text-lg ${doneItemIds?.has(i.id) ? 'text-stone-400 line-through' : ''}`}>
-                  <span className="min-w-0 flex-1 break-words">· {i.title}</span>
-                  {i.minutes ? <span className="shrink-0 text-sm text-stone-500">{i.minutes}분</span> : null}
-                </li>
-              ))}
+              {items.map((i) => {
+                const hw = i.homeworkId ? homeworks.find((h) => h.id === i.homeworkId) : undefined;
+                const done = Boolean(doneItemIds?.has(i.id));
+                return (
+                  <li key={i.id} className={`flex items-center gap-2 text-lg ${done ? 'text-stone-400 line-through' : ''}`}>
+                    {hw && (
+                      <button type="button" aria-label={done ? '체크 풀기' : '했어요 체크'} aria-pressed={done} onClick={() => onCheckItem(i)} className="flex h-11 w-9 shrink-0 items-center justify-center text-xl">
+                        {done ? '✅' : '⬜'}
+                      </button>
+                    )}
+                    {hw ? (
+                      <button type="button" onClick={() => onEditHomework(hw)} className="min-h-11 min-w-0 flex-1 break-words text-left underline decoration-dotted underline-offset-4">
+                        {hw.emoji} {i.title}
+                        {memoOf(hw) && <span className="ml-1.5 text-sm text-sky-700 no-underline">{memoOf(hw)}</span>}
+                      </button>
+                    ) : (
+                      <span className="min-w-0 flex-1 break-words">· {i.title}</span>
+                    )}
+                    {i.minutes ? <span className="shrink-0 text-sm text-stone-500">{i.minutes}분</span> : null}
+                  </li>
+                );
+              })}
             </ul>
           </div>
         )}
         {extra}
+
+        <div className="space-y-1.5 rounded-2xl border-2 border-sky-200 p-3">
+          <p className="text-base font-semibold text-sky-800">✏️ 숙제 고르기 <span className="text-sm font-normal text-stone-500">· 눌러서 이 일정에 넣기/빼기, ✏️는 숙제 고치기</span></p>
+          <HomeworkPicker
+            homeworks={homeworks}
+            dueIds={dueIds}
+            selectedIds={new Set(items.map((i) => i.homeworkId).filter((x): x is string => Boolean(x)))}
+            memoOf={memoOf}
+            onToggle={onToggleHomework}
+            onEdit={onEditHomework}
+            onNew={onNewHomework}
+          />
+        </div>
 
         {inline === 'item' && (
           <div className="space-y-2 rounded-2xl border-2 border-rose-200 p-3">
@@ -359,29 +515,44 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 
 export function WeekendItemSheet({
   timetableId,
-  day,
   item,
   existing,
   categories,
+  homeworks,
+  satDate,
+  sunDate,
+  memoOf,
   onSave,
   onDelete,
+  onToggleHomework,
+  onEditHomework,
+  onNewHomework,
   onClose,
 }: {
   timetableId: string;
-  day: 6 | 7;
-  /** 고치는 항목(없으면 새로) */
+  /** 고치는 항목(없으면 새로: 숙제 고르기 + 직접 적기) */
   item: KidWeekendItemRow | null;
   existing: KidWeekendItemRow[];
   categories: KidCategoryRow[];
+  /** 사용 중인 숙제 */
+  homeworks: KidHomeworkRow[];
+  satDate: string;
+  sunDate: string;
+  memoOf: (hw: KidHomeworkRow, date: string) => string | null;
   onSave: (i: KidWeekendItemRow) => void;
   onDelete?: (i: KidWeekendItemRow) => void;
+  /** 숙제를 그 요일 칸에 넣기/빼기 */
+  onToggleHomework: (hw: KidHomeworkRow, day: 6 | 7) => void;
+  onEditHomework: (hw: KidHomeworkRow) => void;
+  onNewHomework: () => void;
   onClose: () => void;
 }) {
   // 종류: 숙제·자체수업·체험학습·기타를 먼저, 그 밖의 종류(이동·학원 제외)도 고를 수 있다
   const usable = categories.filter((c) => !c.isTravel && !c.isActivity).sort((a, b) => a.sort - b.sort);
   const first = ['숙제', '자체수업', '체험학습', '기타'].map((n) => usable.find((c) => c.name === n)).filter((c): c is KidCategoryRow => Boolean(c));
   const ordered = [...first, ...usable.filter((c) => !first.includes(c))];
-  const [categoryId, setCategoryId] = useState(item?.categoryId ?? ordered[0]?.id ?? '');
+  const [day, setDay] = useState<6 | 7>(item?.day ?? 6);
+  const [categoryId, setCategoryId] = useState(item?.categoryId ?? (first.find((c) => c.name !== '숙제') ?? ordered[0])?.id ?? '');
   const [title, setTitle] = useState(item?.title ?? '');
   const [startTime, setStartTime] = useState(item?.startTime ?? '');
   const [minutes, setMinutes] = useState<number | null>(item?.minutes ?? null);
@@ -389,64 +560,120 @@ export function WeekendItemSheet({
   const cat = categories.find((c) => c.id === categoryId);
   const canSave = title.trim().length > 0 && Boolean(cat);
   const starts = timeOptions('08:00', '22:50');
+  const date = day === 6 ? satDate : sunDate;
+  const linkedIds = new Set(existing.filter((i) => i.timetableId === timetableId && i.day === day && i.homeworkId).map((i) => i.homeworkId as string));
+  const lockedIds = new Set(homeworks.filter((h) => !linkedIds.has(h.id) && homeworkAppliesOn(h, date)).map((h) => h.id));
+  const dueIds = new Set(homeworks.filter((h) => homeworkAppliesOn(h, date)).map((h) => h.id));
 
   const save = () => {
     if (!cat) return;
     if (item) {
-      onSave({ ...item, categoryId, title: title.trim().slice(0, 60), startTime: startTime || null, minutes, memo: memo.trim().slice(0, 200) || null });
+      onSave({ ...item, day, categoryId, title: title.trim().slice(0, 60), startTime: startTime || null, minutes, memo: memo.trim().slice(0, 200) || null });
       return;
     }
     const made = makeWeekendItem(existing, { timetableId, day, category: cat, title, startTime: startTime || null, minutes, memo });
     if (made) onSave(made);
   };
 
+  const dayChips = (
+    <div>
+      <p className="mb-1 text-sm font-medium text-stone-600">요일</p>
+      <div className="grid grid-cols-2 gap-2">
+        {([6, 7] as const).map((d) => (
+          <button
+            key={d}
+            type="button"
+            aria-pressed={day === d}
+            onClick={() => setDay(d)}
+            className={`min-h-11 rounded-full border-2 text-lg font-semibold ${day === d ? 'border-rose-400 bg-rose-400 text-white' : 'border-stone-200 bg-white text-stone-600'}`}
+          >
+            {d === 6 ? '토요일' : '일요일'}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+
   return (
-    <BottomSheet title={`${item ? '토·일 항목 고치기' : '토·일 항목 추가'} · ${day === 6 ? '토' : '일'}요일`} onClose={onClose}>
-      <div className="space-y-3 font-sans">
-        <div>
-          <p className="mb-1 text-sm font-medium text-stone-600">종류</p>
-          <div className="flex flex-wrap gap-2">
-            {ordered.map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                aria-pressed={c.id === categoryId}
-                onClick={() => setCategoryId(c.id)}
-                className={`min-h-11 rounded-full border-2 px-3 text-base ${c.id === categoryId ? 'border-rose-400 bg-rose-50 font-semibold text-rose-700' : 'border-stone-200 text-stone-700'}`}
-                style={c.id === categoryId ? undefined : { backgroundColor: `${c.color}55` }}
-              >
-                {c.emoji} {c.name}
-              </button>
-            ))}
+    <BottomSheet title={item?.homeworkId ? '주말 숙제' : item ? '주말 항목 고치기' : '주말(토/일)에 넣기'} onClose={onClose}>
+      <div className="space-y-4 font-sans">
+        {dayChips}
+
+        {!item && (
+          <div className="space-y-1.5 rounded-2xl border-2 border-sky-200 p-3">
+            <p className="text-base font-semibold text-sky-800">
+              ✏️ 숙제 고르기 <span className="text-sm font-normal text-stone-500">· 눌러서 {day === 6 ? '토' : '일'}요일에 넣기/빼기</span>
+            </p>
+            <HomeworkPicker
+              homeworks={homeworks}
+              dueIds={dueIds}
+              selectedIds={linkedIds}
+              lockedIds={lockedIds}
+              memoOf={(h) => memoOf(h, date)}
+              onToggle={(h) => onToggleHomework(h, day)}
+              onEdit={onEditHomework}
+              onNew={onNewHomework}
+            />
           </div>
-        </div>
-        <Field label="이름">
-          <input className={inputClass} value={title} maxLength={60} autoFocus={!item} placeholder="예: 박물관 가기, 수학 복습" onChange={(e) => setTitle(e.target.value)} />
-        </Field>
-        <Field label="시간(선택)">
-          <select className={inputClass} value={startTime} onChange={(e) => setStartTime(e.target.value)}>
-            <option value="">시간 없음</option>
-            {starts.map((t) => (
-              <option key={t} value={t}>
-                {shortTime(t)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        <MinutesField value={minutes} onChange={setMinutes} label="걸리는 시간(선택)" />
-        <Field label="메모(선택)">
-          <input className={inputClass} value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} />
-        </Field>
-        <div className="flex flex-wrap gap-2">
-          <Button variant="primary" className="flex-1 !bg-rose-500 disabled:!bg-stone-300" disabled={!canSave} onClick={save}>
-            {item ? '저장' : '넣기'}
-          </Button>
-          {item && onDelete && (
-            <Button variant="danger" onClick={() => onDelete(item)}>
-              삭제
+        )}
+
+        {!item?.homeworkId && (
+          <div className="space-y-3 rounded-2xl border-2 border-rose-200 p-3">
+            <p className="text-base font-semibold text-rose-700">{item ? '내용 고치기' : '✍️ 직접 적기'}</p>
+            <div>
+              <p className="mb-1 text-sm font-medium text-stone-600">종류</p>
+              <div className="flex flex-wrap gap-2">
+                {ordered.map((c) => (
+                  <button
+                    key={c.id}
+                    type="button"
+                    aria-pressed={c.id === categoryId}
+                    onClick={() => setCategoryId(c.id)}
+                    className={`min-h-11 rounded-full border-2 px-3 text-base ${c.id === categoryId ? 'border-rose-400 bg-rose-50 font-semibold text-rose-700' : 'border-stone-200 text-stone-700'}`}
+                    style={c.id === categoryId ? undefined : { backgroundColor: `${c.color}55` }}
+                  >
+                    {c.emoji} {c.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <Field label="이름">
+              <input className={inputClass} value={title} maxLength={60} autoFocus={!item} placeholder="예: 박물관 가기, 수학 복습" onChange={(e) => setTitle(e.target.value)} />
+            </Field>
+            <Field label="시간(선택)">
+              <select className={inputClass} value={startTime} onChange={(e) => setStartTime(e.target.value)}>
+                <option value="">시간 없음</option>
+                {starts.map((t) => (
+                  <option key={t} value={t}>
+                    {shortTime(t)}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <MinutesField value={minutes} onChange={setMinutes} label="걸리는 시간(선택)" />
+            <Field label="메모(선택)">
+              <input className={inputClass} value={memo} maxLength={200} onChange={(e) => setMemo(e.target.value)} />
+            </Field>
+            <Button variant="primary" className="w-full !bg-rose-500 disabled:!bg-stone-300" disabled={!canSave} onClick={save}>
+              {item ? '저장' : '넣기'}
             </Button>
-          )}
-        </div>
+          </div>
+        )}
+
+        {item && (
+          <div className="flex gap-2">
+            {item.homeworkId && (
+              <Button className="flex-1" onClick={() => onEditHomework(homeworks.find((h) => h.id === item.homeworkId) ?? ({ id: item.homeworkId } as KidHomeworkRow))}>
+                ✏️ 숙제 고치기
+              </Button>
+            )}
+            {onDelete && (
+              <Button variant="danger" className="flex-1" onClick={() => onDelete(item)}>
+                {item.homeworkId ? '주말에서 빼기' : '삭제'}
+              </Button>
+            )}
+          </div>
+        )}
       </div>
     </BottomSheet>
   );

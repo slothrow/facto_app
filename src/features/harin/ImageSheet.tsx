@@ -4,9 +4,9 @@ import { useAppData } from '../../app/AppDataContext.tsx';
 import { BottomSheet, Button } from '../../components/ui.tsx';
 import { downloadBlob, renderPng, shareOrDownload } from '../export/imageExport.ts';
 import { ScaledPreview } from '../export/ScaledPreview.tsx';
-import { HarinPoster, POSTER_MIN_HEIGHT, POSTER_WIDTH, type PosterHomework } from './HarinPoster.tsx';
+import { HarinPoster, POSTER_MIN_HEIGHT, POSTER_WIDTH } from './HarinPoster.tsx';
 
-type PosterProps = Omit<React.ComponentProps<typeof HarinPoster>, 'ref' | 'homework' | 'onHeight'>;
+type PosterProps = Omit<React.ComponentProps<typeof HarinPoster>, 'ref' | 'onHeight'>;
 
 /** Jua 글꼴이 다 불러와졌는지 기다린다(이미지에 글꼴이 빠지지 않게) */
 async function waitForJua(sample: string) {
@@ -17,9 +17,8 @@ async function waitForJua(sample: string) {
   }
 }
 
-export function ImageSheet({ poster, homework, onClose }: { poster: PosterProps; homework: PosterHomework; onClose: () => void }) {
+export function ImageSheet({ poster, onClose }: { poster: PosterProps; onClose: () => void }) {
   const { showToast } = useAppData();
-  const [withHomework, setWithHomework] = useState(false);
   const [busy, setBusy] = useState<'save' | 'share' | null>(null);
   // 글자가 많으면 이미지가 1920보다 길어진다(포스터가 정한 높이로 저장)
   const [height, setHeight] = useState(POSTER_MIN_HEIGHT);
@@ -52,15 +51,9 @@ export function ImageSheet({ poster, homework, onClose }: { poster: PosterProps;
   return (
     <BottomSheet title="이미지로 저장·공유" onClose={onClose}>
       <div className="space-y-3">
-        <label className="flex min-h-11 items-center gap-3 rounded-xl bg-sky-50 px-3 font-sans">
-          <input type="checkbox" className="h-6 w-6 accent-rose-500" checked={withHomework} onChange={(e) => setWithHomework(e.target.checked)} />
-          <span className="text-base">
-            {homework.label} 포함 <span className="text-sm text-stone-500">({homework.items.length}개)</span>
-          </span>
-        </label>
         <div className="mx-auto w-3/5">
           <ScaledPreview width={POSTER_WIDTH} height={height}>
-            <HarinPoster ref={ref} {...poster} homework={withHomework ? homework : null} onHeight={setHeight} />
+            <HarinPoster ref={ref} {...poster} onHeight={setHeight} />
           </ScaledPreview>
         </div>
         <div className="grid grid-cols-2 gap-2">

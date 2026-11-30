@@ -6,9 +6,9 @@ export interface EmojiGroup {
 }
 
 export const EMOJI_GROUPS: EmojiGroup[] = [
-  { id: 'korean', label: '국어', emojis: ['📖', '✍️', '📝', '📕'] },
-  { id: 'english', label: '영어', emojis: ['🔤', '🗣️', '🇬🇧', '🅰️'] },
-  { id: 'math', label: '수학', emojis: ['➕', '🔢', '📐', '🧮'] },
+  { id: 'korean', label: '국어', emojis: ['📖', '✍️', '📝', '📕', '🖋️', '📜', '🔖'] },
+  { id: 'english', label: '영어', emojis: ['🔤', '🗣️', '🇬🇧', '🅰️', '🇺🇸', '🔠', '🔡', '💬', '🗨️', '📘', '🔊', '🎙️', '🌎', '📣'] },
+  { id: 'math', label: '수학', emojis: ['➕', '➖', '✖️', '➗', '🔢', '📐', '📏', '🧮', '🔺', '🔷', '🧩', '♟️', '🎲', '💯', '📊', '📈', '🔟'] },
   { id: 'activity', label: '학원·활동', emojis: ['🎹', '🎨', '🥋', '🏊', '⚽', '🩰', '🎻', '🧪', '🎤', '🏫', '🎒'] },
   { id: 'home', label: '집 공부', emojis: ['💻', '🎧', '📚', '📔', '✏️', '🧠'] },
   { id: 'life', label: '생활', emojis: ['🪢', '🚴', '🍪', '🍽️', '🍙', '🍚', '🧸', '📺', '🎮', '🛁', '🪥', '🌙', '😴', '🚶', '🚌', '⭐'] },

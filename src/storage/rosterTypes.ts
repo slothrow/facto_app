@@ -495,6 +495,8 @@ export interface KidWeekendItemRow {
   minutes: number | null;
   memo: string | null;
   sort: number;
+  /** 숙제를 골라 넣은 항목이면 그 숙제(이름·메모·체크를 숙제에서 읽는다). 직접 적은 항목이면 null */
+  homeworkId?: string | null;
 }
 
 export interface RosterData {

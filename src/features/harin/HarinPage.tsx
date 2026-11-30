@@ -27,12 +27,15 @@ import {
   agendaWeekday,
   copyItemsToDays,
   currentWeekDates,
+  findKidCategory,
+  homeworkAppliesOn,
   homeworkMemoOn,
+  makeItem,
+  makeWeekendItem,
   type GrowLayout,
   itemDone,
   itemsOfBlock,
   matchingBlocks,
-  nextWorkdayOnOrAfter,
   blockLook,
   buildTravelBlocks,
   canPlaceKid,
@@ -44,17 +47,17 @@ import {
 } from '../../engine/harin/index.ts';
 import { addDays } from '../../engine/dates.ts';
 import { dropStart, grabOffset, snapMinutes } from '../../engine/timeRange.ts';
-import { newId, type KidActivityRow, type KidBlockItemRow, type KidBlockRow, type KidCategoryRow, type KidWeekendItemRow } from '../../storage/rosterTypes.ts';
+import { newId, type KidActivityRow, type KidHomeworkRow, type KidBlockItemRow, type KidBlockRow, type KidCategoryRow, type KidWeekendItemRow } from '../../storage/rosterTypes.ts';
 import { useMedia } from '../simulator/useSimEditor.ts';
 import { BlockSheet, CopySheet, TravelSheet, type BlockSheetMode } from './BlockSheets.tsx';
 import { HarinGrid, type GridBlock, type GridPreview } from './HarinGrid.tsx';
 import { BlockMenuSheet, QuickAddSheet, WeekendItemSheet } from './TapSheets.tsx';
-import { WeekendBoard, type WeekendDay } from './WeekendBoard.tsx';
+import { WeekendBoard } from './WeekendBoard.tsx';
 import { weekendEntries } from './weekendModel.ts';
 import { ManageSheet, type ManageTab } from './ManageSheet.tsx';
 import { ImageSheet } from './ImageSheet.tsx';
 import type { LegendItem } from './HarinPoster.tsx';
-import { HomeworkBadge, HomeworkChecklist, HomeworkDaySheet, HomeworkPanel, TodayHomeworkCard, useKidHomework } from './HomeworkParts.tsx';
+import { HomeworkBadge, HomeworkChecklist, HomeworkDaySheet, HomeworkPanel, useKidHomework } from './HomeworkParts.tsx';
 import { BlockItemsView, DayChips, DayList, ViewToggle, loadView, saveView, useSwipe, type HarinView } from './ViewParts.tsx';
 import { WEEKDAY_LABEL, copyToDays, defaultEnd, makeBlock, moveBlock, newTimetable, replaceBlock, setTravel } from './harinModel.ts';
 import { useHarinEditor } from './useHarinEditor.ts';
@@ -88,10 +91,12 @@ export function HarinPage() {
   const [itemsCopyOf, setItemsCopyOf] = useState<KidBlockRow | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<KidBlockRow | null>(null);
   const [manage, setManage] = useState<ManageTab | null>(null);
+  /** 숙제 수정 화면으로 바로 갈 때의 숙제 id('new' = 새 숙제) */
+  const [manageHw, setManageHw] = useState<string | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
   const [menuId, setMenuId] = useState<string | null>(null);
   const [quick, setQuick] = useState<{ weekday: number; start: string } | null>(null);
-  const [weekendSheet, setWeekendSheet] = useState<{ day: 6 | 7; item: KidWeekendItemRow | null } | null>(null);
+  const [weekendSheet, setWeekendSheet] = useState<{ item: KidWeekendItemRow | null } | null>(null);
   const layoutRef = useRef<GrowLayout | null>(null);
   const [hwDate, setHwDate] = useState<string | null>(null);
   const hw = useKidHomework();
@@ -151,12 +156,6 @@ export function HarinPage() {
   const isHomeworkBlock = (b: KidBlockRow) => {
     const c = cats.find((x) => x.id === b.categoryId);
     return Boolean(c && !c.isTravel && !c.isActivity && c.name === '숙제');
-  };
-  // 이미지에 넣을 오늘의 숙제(주말이면 다음 월요일 숙제)
-  const posterDate = nextWorkdayOnOrAfter(today);
-  const posterHomework = {
-    label: posterDate === today ? '오늘의 숙제' : `${WEEKDAY_LABEL[agendaWeekday(posterDate)]}요일 숙제`,
-    items: hw.forDate(posterDate).map((h) => ({ emoji: h.emoji, name: h.name, done: hw.isDone(posterDate, h.id), memo: homeworkMemoOn(h, posterDate) })),
   };
   const labelOf = (b: KidBlockRow) => {
     const l = blockLook(b, acts, cats);
@@ -365,19 +364,65 @@ export function HarinPage() {
     }
   };
 
-  // 토·일 칸(항목 + 그날 숙제). 이번 주(토·일이면 곧 시작할 다음 주) 토·일 날짜
+  // 주말(토/일) 칸(항목 + 숙제). 이번 주(토·일이면 곧 시작할 다음 주) 토·일 날짜
   const satDate = addDays(weekDays[4], 1);
-  const weekendDays: WeekendDay[] = ([6, 7] as const).map((d) => {
-    const date = d === 6 ? satDate : addDays(satDate, 1);
-    return {
-      day: d,
-      label: d === 6 ? '토' : '일',
-      date,
-      entries: current
-        ? weekendEntries({ timetableId: current.id, day: d, date, items: roster.kidWeekendItems, categories: cats, homeworks: roster.kidHomeworks, checks: roster.kidHomeworkChecks })
-        : [],
-    };
-  });
+  const sunDate = addDays(satDate, 1);
+  const weekendList = current
+    ? weekendEntries({ timetableId: current.id, satDate, sunDate, items: roster.kidWeekendItems, categories: cats, homeworks: roster.kidHomeworks, checks: roster.kidHomeworkChecks })
+    : [];
+  // 숙제 고르기 공통: 사용 중인 숙제, 그날 하는 숙제 id, 그날 메모
+  const activeHw = roster.kidHomeworks.filter((h) => h.active);
+  const dueIdsOn = (date: string) => new Set(activeHw.filter((h) => homeworkAppliesOn(h, date)).map((h) => h.id));
+  const openHomeworkEdit = (id: string) => {
+    setMenuId(null);
+    setQuick(null);
+    setWeekendSheet(null);
+    setHwDate(null);
+    setManageHw(id);
+    setManage('homeworks');
+  };
+  const toggleBlockHomework = (b: KidBlockRow, h: KidHomeworkRow) => {
+    const list = itemsOfBlock(items, b.id);
+    const ex = list.find((i) => i.homeworkId === h.id);
+    if (ex) {
+      apply(blocks, '', items.filter((i) => i.id !== ex.id));
+      return;
+    }
+    const it = makeItem(b.id, list, { title: h.name, minutes: h.minutes, homeworkId: h.id });
+    if (it) apply(blocks, '숙제를 넣었어요', [...items, it]);
+  };
+  const quickHomework = (selected: KidHomeworkRow[]) => {
+    if (!quick || !current) return;
+    const q = quick;
+    setQuick(null);
+    const cat = findKidCategory(cats, '숙제');
+    if (!cat) return;
+    const sum = selected.reduce((m, h) => m + (h.minutes ?? 0), 0);
+    const len = Math.min(120, Math.max(30, Math.ceil(sum / 10) * 10 || cat.defaultMinutes));
+    const b = makeBlock({ timetableId: current.id, weekday: q.weekday, startTime: q.start, endTime: defaultEnd(q.start, len), category: cat });
+    if (!canPlaceKid(blocks, b, q.weekday, q.start, b.endTime).ok) {
+      setSheet({ kind: 'new', weekday: q.weekday, start: q.start, categoryId: cat.id });
+      return;
+    }
+    const made: KidBlockItemRow[] = [];
+    for (const h of selected) {
+      const it = makeItem(b.id, made, { title: h.name, minutes: h.minutes, homeworkId: h.id });
+      if (it) made.push(it);
+    }
+    apply([...blocks, b], '넣었어요', [...items, ...made]);
+  };
+  const toggleWeekendHomework = (h: KidHomeworkRow, day: 6 | 7) => {
+    if (!current) return;
+    const ex = roster.kidWeekendItems.find((i) => i.timetableId === current.id && i.day === day && i.homeworkId === h.id);
+    if (ex) {
+      void mutate({ remove: { kidWeekendItems: [ex] } }, '');
+      return;
+    }
+    const cat = findKidCategory(cats, '숙제') ?? cats.find((c) => !c.isTravel && !c.isActivity);
+    if (!cat) return;
+    const it = makeWeekendItem(roster.kidWeekendItems, { timetableId: current.id, day, category: cat, title: h.name, minutes: h.minutes, homeworkId: h.id });
+    if (it) void mutate({ upsert: { kidWeekendItems: [it] } }, '');
+  };
   const menuBlock = menuId ? (blocks.find((b) => b.id === menuId) ?? null) : null;
 
   const travelOwner = travelSheet ? blocks.find((b) => b.id === travelSheet.ownerId) : undefined;
@@ -416,7 +461,6 @@ export function HarinPage() {
           </div>
         ) : (
           <>
-            <TodayHomeworkCard today={today} hw={hw} onRegister={() => setManage('homeworks')} />
             <div className="mb-3 flex items-center gap-2">
               <select
                 value={current.id}
@@ -469,7 +513,7 @@ export function HarinPage() {
                 travelEmoji={travelCat?.emoji ?? '🚶'}
                 editable
                 compact={phoneWeek}
-                elastic={phoneWeek}
+                fontPx={phoneWeek ? 11 : view === 'day' ? 18 : lgUp ? 17 : 15}
                 layoutRef={layoutRef}
                 dayHeader={view === 'week' ? (wd) => <HomeworkBadge date={dateOf(wd)} hw={hw} onOpen={setHwDate} /> : undefined}
                 selectedId={selectedId}
@@ -484,10 +528,10 @@ export function HarinPage() {
             {view === 'week' && (
               <WeekendBoard
                 className="mt-3"
-                days={weekendDays}
-                f={phoneWeek ? 13 : 15}
-                onAdd={(d) => setWeekendSheet({ day: d, item: null })}
-                onEntry={(d, entry, date) => (entry.item ? setWeekendSheet({ day: d, item: entry.item }) : setHwDate(date))}
+                entries={weekendList}
+                f={phoneWeek ? 13 : 17}
+                onAdd={() => setWeekendSheet({ item: null })}
+                onEntry={(entry) => (entry.homework ? setHwDate(entry.date ?? satDate) : setWeekendSheet({ item: entry.item ?? null }))}
               />
             )}
             </div>
@@ -576,19 +620,22 @@ export function HarinPage() {
       {manage && (
         <ManageSheet
           initialTab={manage}
+          homeworkEdit={manageHw}
           currentId={current?.id ?? null}
           onOpenTimetable={(id) => {
             setPickedId(id);
             setSelectedId(null);
             setManage(null);
           }}
-          onClose={() => setManage(null)}
+          onClose={() => {
+            setManage(null);
+            setManageHw(null);
+          }}
         />
       )}
       {imageOpen && current && (
         <ImageSheet
-          poster={{ name: current.name, memo: current.memo, range, blocks: grid, travel, travelEmoji: travelCat?.emoji ?? '🚶', legend, weekend: weekendDays }}
-          homework={posterHomework}
+          poster={{ name: current.name, memo: current.memo, range, blocks: grid, travel, travelEmoji: travelCat?.emoji ?? '🚶', legend, weekend: weekendList }}
           onClose={() => setImageOpen(false)}
         />
       )}
@@ -598,7 +645,16 @@ export function HarinPage() {
           look={blockLook(menuBlock, acts, cats)}
           items={itemsOfBlock(items, menuBlock.id)}
           doneItemIds={doneItemIds(menuBlock, itemsOfBlock(items, menuBlock.id))}
-          extra={isHomeworkBlock(menuBlock) ? <HomeworkPanel date={dateOf(menuBlock.weekday)} hw={hw} title={`${WEEKDAY_LABEL[menuBlock.weekday]}요일 숙제`} /> : undefined}
+          homeworks={activeHw}
+          dueIds={dueIdsOn(dateOf(menuBlock.weekday))}
+          memoOf={(h) => homeworkMemoOn(h, dateOf(menuBlock.weekday))}
+          onToggleHomework={(h) => toggleBlockHomework(menuBlock, h)}
+          onEditHomework={(h) => openHomeworkEdit(h.id)}
+          onNewHomework={() => openHomeworkEdit('new')}
+          onCheckItem={(it) => {
+            const h = it.homeworkId ? roster.kidHomeworks.find((x) => x.id === it.homeworkId) : undefined;
+            if (h) hw.toggle(dateOf(menuBlock.weekday), h);
+          }}
           onAddItem={(it) => {
             apply(blocks, '할 일을 넣었어요', [...items, it]);
           }}
@@ -624,16 +680,25 @@ export function HarinPage() {
           onPick={quickPick}
           onPickActivity={(a) => void quickActivity(a, false)}
           onCreateActivity={(a) => void quickActivity(a, true)}
+          homeworks={activeHw}
+          dueIds={dueIdsOn(dateOf(quick.weekday))}
+          memoOf={(h) => homeworkMemoOn(h, dateOf(quick.weekday))}
+          onCreateHomeworkBlock={quickHomework}
+          onEditHomework={(h) => openHomeworkEdit(h.id)}
+          onNewHomework={() => openHomeworkEdit('new')}
           onClose={() => setQuick(null)}
         />
       )}
       {weekendSheet && current && (
         <WeekendItemSheet
           timetableId={current.id}
-          day={weekendSheet.day}
           item={weekendSheet.item}
           existing={roster.kidWeekendItems}
           categories={cats}
+          homeworks={activeHw}
+          satDate={satDate}
+          sunDate={sunDate}
+          memoOf={(h, date) => homeworkMemoOn(h, date)}
           onSave={(i) => {
             void mutate({ upsert: { kidWeekendItems: [i] } }, weekendSheet.item ? '고쳤어요' : '넣었어요');
             setWeekendSheet(null);
@@ -642,10 +707,13 @@ export function HarinPage() {
             void mutate({ remove: { kidWeekendItems: [i] } }, '지웠어요');
             setWeekendSheet(null);
           }}
+          onToggleHomework={toggleWeekendHomework}
+          onEditHomework={(h) => openHomeworkEdit(h.id)}
+          onNewHomework={() => openHomeworkEdit('new')}
           onClose={() => setWeekendSheet(null)}
         />
       )}
-      {hwDate && <HomeworkDaySheet date={hwDate} hw={hw} onClose={() => setHwDate(null)} />}
+      {hwDate && <HomeworkDaySheet date={hwDate} hw={hw} onEdit={(h) => openHomeworkEdit(h.id)} onClose={() => setHwDate(null)} />}
       {copyOf && <CopySheet block={copyOf} label={labelOf(copyOf)} onCopy={(d) => doCopy(copyOf, d)} onClose={() => setCopyOf(null)} />}
       {itemsCopyOf && (
         <CopySheet

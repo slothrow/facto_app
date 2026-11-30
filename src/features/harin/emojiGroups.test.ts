@@ -14,6 +14,14 @@ describe('이모지 그룹', () => {
     expect(by('life')).toEqual(expect.arrayContaining(['🪢', '🚴', '🍪', '🍽️', '🧸', '📺', '🎮', '🛁', '🪥', '🌙', '😴', '🚶', '🚌']));
   });
 
+  it('영어·수학 아이콘을 늘렸다(각 10종 이상, 중복 없음)', () => {
+    for (const id of ['english', 'math']) {
+      const list = EMOJI_GROUPS.find((g) => g.id === id)?.emojis ?? [];
+      expect(list.length).toBeGreaterThanOrEqual(10);
+      expect(new Set(list).size).toBe(list.length);
+    }
+  });
+
   it('이전 선택기에 있던 이모지도 그대로 고를 수 있다', () => {
     for (const e of ['🎹', '🎻', '🏊', '⚽', '🩰', '🎨', '📚', '🧮', '💻', '🔤', '🥋', '🎤', '🍙', '🍚', '🧸', '✏️', '⭐', '🛁', '📺', '😴']) {
       expect(ALL_EMOJIS).toContain(e);

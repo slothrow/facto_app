@@ -1,4 +1,4 @@
-// 하린이 시간표 이미지(SPEC_harin 9·21장, 11단계 개정). 폰 세로 하나만(1080px 폭). 5일 전체 + 토·일 칸 + (선택) 오늘의 숙제 + 범례.
+// 하린이 시간표 이미지(SPEC_harin 9·21장, 11단계 개정). 폰 세로 하나만(1080px 폭). 5일 전체 + 주말(토/일) 칸 + 범례.
 // 글자 우선: 블록 안 글자가 필요한 높이만큼 그 시간 구간을 늘리고(growLayout), 그래서 이미지 높이는 필요하면 1920보다 길어진다.
 // 블록 내용은 폰 시간표와 같은 BlockContent를 쓴다. 제목을 뺀 글자는 11단계에서 약 15% 키웠다.
 import { forwardRef, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -8,7 +8,8 @@ import { BlockContent, blockBoxStyle } from './BlockContent.tsx';
 import type { GridBlock } from './HarinGrid.tsx';
 import { TRAVEL_STYLE } from './HarinGrid.tsx';
 import { WEEKDAY_LABEL } from './harinModel.ts';
-import { WeekendBoard, type WeekendDay } from './WeekendBoard.tsx';
+import { WeekendBoard } from './WeekendBoard.tsx';
+import type { WeekendEntry } from './weekendModel.ts';
 
 export const POSTER_WIDTH = 1080;
 /** 최소 높이(9:16). 글자가 많으면 이보다 길어진다 */
@@ -20,18 +21,12 @@ export interface LegendItem {
   color: string | null;
 }
 
-export interface PosterHomework {
-  label: string;
-  items: { emoji: string; name: string; done: boolean; memo?: string | null }[];
-}
-
 const PAD = 40;
 const HEAD_H = 150;
 const DAY_HEAD_H = 64; // 56 → 요일 글자 키움
 const LABEL_W = 74;
 /** 블록 글자 기본 크기(px). 예전 26의 약 115% */
 const BASE_FONT = 30;
-const HW_MAX = 6;
 
 export const HarinPoster = forwardRef<
   HTMLDivElement,
@@ -43,14 +38,12 @@ export const HarinPoster = forwardRef<
     travel: TravelBlock[];
     travelEmoji: string;
     legend: LegendItem[];
-    /** 시간표 맨 아래 토·일 칸 */
-    weekend: WeekendDay[];
-    /** 있으면 시간표 아래에 오늘의 숙제를 같이 그린다 */
-    homework?: PosterHomework | null;
+    /** 시간표 맨 아래 주말(토/일) 칸 */
+    weekend: WeekendEntry[];
     /** 이미지 높이가 정해지면(저장 크기) 알려 준다 */
     onHeight?: (h: number) => void;
   }
->(function HarinPoster({ name, memo, range, blocks, travel, travelEmoji, legend, weekend, homework, onHeight }, ref) {
+>(function HarinPoster({ name, memo, range, blocks, travel, travelEmoji, legend, weekend, onHeight }, ref) {
   const colW = (POSTER_WIDTH - PAD * 2 - LABEL_W) / 5; // 요일 한 칸(바깥 여백 포함)
   const blockW = colW - 8 - 12; // 요일 칸(mx-1) 안쪽에서 좌우 6px씩 뺀 블록 폭
   const unit = Math.max(1.7, Math.min(2.3, 1254 / (range.end - range.start))); // 1분당 기본 높이(px)
@@ -205,38 +198,8 @@ export const HarinPoster = forwardRef<
 
       {/* 토·일 칸 */}
       <div style={{ marginTop: 22, flexShrink: 0 }}>
-        <WeekendBoard days={weekend} f={f * 0.9} />
+        <WeekendBoard entries={weekend} f={f * 0.9} />
       </div>
-
-      {homework && (
-        <div style={{ marginTop: 22, flexShrink: 0 }} className="flex flex-col justify-center">
-          <div className="rounded-[24px] bg-white/90 px-5 py-3 shadow-sm" style={{ boxShadow: 'inset 0 0 0 2px #bae6fd' }}>
-            <div className="text-sky-600" style={{ fontSize: 39 }}>
-              ✏️ {homework.label}
-              {homework.items.length > 0 && homework.items.every((i) => i.done) ? ' · 다 했어요! 🎉' : ''}
-            </div>
-            {homework.items.length === 0 ? (
-              <div className="text-stone-500" style={{ fontSize: 32 }}>
-                숙제가 없어요 🎈
-              </div>
-            ) : (
-              <div className="flex flex-wrap gap-x-5 gap-y-1" style={{ fontSize: 32 }}>
-                {homework.items.slice(0, HW_MAX).map((it, i) => (
-                  <span key={i} className={it.done ? 'text-stone-400 line-through' : ''} style={{ maxWidth: 500, overflowWrap: 'anywhere' }}>
-                    {it.done ? '✅' : '⬜'} {it.emoji} {it.name}
-                    {it.memo ? (
-                      <span className="text-sky-700" style={{ fontSize: 24, marginLeft: 6 }}>
-                        {it.memo}
-                      </span>
-                    ) : null}
-                  </span>
-                ))}
-                {homework.items.length > HW_MAX && <span className="text-stone-500">외 {homework.items.length - HW_MAX}개</span>}
-              </div>
-            )}
-          </div>
-        </div>
-      )}
 
       <div style={{ marginTop: 'auto', paddingTop: 22, flexShrink: 0 }} className="flex flex-wrap content-center items-center justify-center gap-x-3 gap-y-2 px-2">
         {legend.map((l) => (

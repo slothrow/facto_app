@@ -5,7 +5,7 @@
 import { useDraggable, useDroppable } from '@dnd-kit/core';
 import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
 import { fromMinutes, shortTime, toMinutes } from '../../engine/classTime.ts';
-import { growLayout, isShortBlock, itemsOverBlock, itemsSummary, type BlockLook, type GrowLayout, type TravelBlock } from '../../engine/harin/index.ts';
+import { growLayout, itemsOverBlock, type BlockLook, type GrowLayout, type TravelBlock } from '../../engine/harin/index.ts';
 import type { KidBlockItemRow, KidBlockRow } from '../../storage/rosterTypes.ts';
 import { BlockContent, blockBoxStyle } from './BlockContent.tsx';
 import { WEEKDAY_LABEL } from './harinModel.ts';
@@ -21,16 +21,10 @@ export interface GridBlock {
   itemNotes?: Map<string, string>;
 }
 
-/** 폰 주간(늘임표) 블록 글자 크기(px). 이미지와 같은 BlockContent를 이 크기로 쓴다 */
+/** 블록 글자 크기(px). 이미지와 같은 BlockContent를 이 크기로 쓴다: 폰 주간 11, PC 주간 16, 하루 18 */
 export const PHONE_FONT = 11;
-/** 폰 주간 블록 상자 크기 배율(이미지 상자의 40%) */
-const PHONE_BOX_SCALE = 0.4;
-
-/** 블록 안에 할 일을 줄마다 보여 줄 수 있는 줄 수(제목·시간·장소 줄을 뺀 나머지). 모자라면 요약 한 줄 */
-export function itemLinesFit(blockPx: number, hasPlace: boolean): number {
-  const header = 16 + 14 + (hasPlace ? 14 : 0) + 8;
-  return Math.floor((blockPx - header) / 14);
-}
+/** 블록 상자(모서리·테두리·여백) 배율: 이미지(글자 30px)의 상자를 글자 크기에 비례해 줄인다 */
+const boxScaleOf = (fontPx: number) => fontPx / 27.5;
 
 export interface GridPreview {
   weekday: number;
@@ -62,7 +56,7 @@ export function HarinGrid({
   onTravel,
   pxPerMin = 2,
   compact = false,
-  elastic = false,
+  fontPx = PHONE_FONT,
   layoutRef,
   dayHeader,
 }: {
@@ -82,13 +76,15 @@ export function HarinGrid({
   pxPerMin?: number;
   /** 폰 세로 주간: 좁은 칸용 */
   compact?: boolean;
-  /** 폰 주간: 이미지와 같은 블록 내용 + 글자 높이만큼 시간 구간 늘리기 */
-  elastic?: boolean;
+  /** 블록 글자 크기(px) */
+  fontPx?: number;
   /** 늘임표를 바깥에서 쓸 수 있게(길이 조절 끌기) */
   layoutRef?: MutableRefObject<GrowLayout | null>;
   /** 요일 머리글 아래에 붙일 것(숙제 개수 배지 등) */
   dayHeader?: (weekday: number) => ReactNode;
 }) {
+  const elastic = true;
+  const boxScale = boxScaleOf(fontPx);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const measureRef = useRef<HTMLDivElement | null>(null);
   const [colW, setColW] = useState(0);
@@ -114,6 +110,7 @@ export function HarinGrid({
     () =>
       JSON.stringify([
         colW,
+        fontPx,
         blocks.map((g) => [g.block.id, g.block.startTime, g.block.endTime, g.look.name, g.look.emoji, g.look.place, (g.items ?? []).map((i) => [i.id, i.title, i.minutes, g.itemNotes?.get(i.id) ?? ''])]),
       ]),
     [colW, blocks],
@@ -132,7 +129,7 @@ export function HarinGrid({
     };
     measure();
     void document.fonts?.ready.then(measure);
-  }, [elastic, colW, measureSig]);
+  }, [elastic, colW, measureSig, fontPx]);
 
   const layout = useMemo<GrowLayout | null>(() => {
     if (!elastic || colW <= 0) return null;
@@ -151,7 +148,7 @@ export function HarinGrid({
   const slots: number[] = [];
   for (let m = range.start; m < range.end; m += 10) slots.push(m);
   const labels = slots.filter((m) => m % 30 === 0);
-  const labelW = compact ? 'w-7' : 'w-9';
+  const labelW = compact ? 'w-7' : 'w-9 md:w-11';
 
   return (
     <div ref={rootRef} style={{ position: 'relative' }}>
@@ -160,7 +157,7 @@ export function HarinGrid({
           <div className={`${labelW} shrink-0`} />
           {days.map((wd) => (
             <div key={wd} className="min-w-0 flex-1 pb-1 text-center font-jua text-rose-500">
-              <div className={compact ? 'text-base' : 'text-lg'}>{WEEKDAY_LABEL[wd]}</div>
+              <div className={compact ? 'text-base' : 'text-lg md:text-2xl'}>{WEEKDAY_LABEL[wd]}</div>
               {dayHeader?.(wd)}
             </div>
           ))}
@@ -172,7 +169,7 @@ export function HarinGrid({
           {labels.map((m) => (
             <span
               key={m}
-              className={`absolute right-0.5 -translate-y-1/2 font-jua leading-none ${m % 60 === 0 ? (compact ? 'text-xs' : 'text-sm') + ' text-stone-600' : compact ? 'hidden' : 'text-[11px] text-stone-400'}`}
+              className={`absolute right-0.5 -translate-y-1/2 font-jua leading-none ${m % 60 === 0 ? (compact ? 'text-xs' : 'text-sm md:text-lg') + ' text-stone-600' : compact ? 'hidden' : 'text-[11px] text-stone-400 md:text-sm'}`}
               style={{ top: y(m) }}
             >
               {shortTime(fromMinutes(m))}
@@ -221,7 +218,8 @@ export function HarinGrid({
                   dragging={draggingId === g.block.id}
                   onTap={onBlock}
                   compact={compact}
-                  elastic={elastic}
+                  fontPx={fontPx}
+                  boxScale={boxScale}
                 />
               ))}
           </div>
@@ -232,8 +230,8 @@ export function HarinGrid({
       {elastic && colW > 0 && (
         <div ref={measureRef} aria-hidden style={{ position: 'absolute', left: 0, top: 0, visibility: 'hidden', pointerEvents: 'none', width: colW }} className="font-jua">
           {blocks.map((g) => (
-            <div key={g.block.id} data-m={g.block.id} style={{ width: colW - blockInset, ...blockBoxStyle(g.look.color, PHONE_BOX_SCALE) }}>
-              <BlockContent g={g} f={PHONE_FONT} />
+            <div key={g.block.id} data-m={g.block.id} style={{ width: colW - blockInset, ...blockBoxStyle(g.look.color, boxScale) }}>
+              <BlockContent g={g} f={fontPx} />
             </div>
           ))}
         </div>
@@ -251,7 +249,8 @@ function BlockView({
   dragging,
   onTap,
   compact,
-  elastic,
+  fontPx,
+  boxScale,
 }: {
   g: GridBlock;
   y: YOf;
@@ -261,19 +260,18 @@ function BlockView({
   dragging: boolean;
   onTap?: (id: string) => void;
   compact: boolean;
-  elastic: boolean;
+  fontPx: number;
+  boxScale: number;
 }) {
   const { block: b, look } = g;
   const items = g.items ?? [];
   const s = toMinutes(b.startTime);
   const e = toMinutes(b.endTime);
-  const minutes = e - s;
   const top = y(s);
   const blockPx = y(e) - top;
   const over = items.length > 0 && itemsOverBlock(items, b);
   const drag = useDraggable({ id: `block:${b.id}`, disabled: !editable });
   const t = drag.transform;
-  const short = !elastic && (compact || isShortBlock(minutes));
   return (
     <div
       className={`absolute ${compact ? 'inset-x-0.5' : 'inset-x-1'} ${dragging ? 'z-50' : selected ? 'z-20' : 'z-10'}`}
@@ -286,58 +284,14 @@ function BlockView({
         onClick={() => onTap?.(b.id)}
         {...drag.listeners}
         {...drag.attributes}
-        className={`block h-full w-full select-none [-webkit-touch-callout:none] overflow-hidden text-left font-jua text-stone-800 ${
-          elastic ? '' : `flex flex-col ${compact ? 'rounded-lg border px-0.5' : 'rounded-2xl border-2 px-1.5'} border-white shadow-[0_2px_6px_rgba(120,80,100,0.18)] ${short ? 'justify-center' : 'justify-start py-1'}`
-        } ${selected ? 'ring-4 ring-rose-400' : ''} ${dim ? 'opacity-75' : ''} ${dragging ? 'opacity-90 shadow-2xl' : ''}`}
-        style={elastic ? blockBoxStyle(look.color, PHONE_BOX_SCALE) : { backgroundColor: look.color }}
+        className={`block h-full w-full select-none [-webkit-touch-callout:none] overflow-hidden text-left font-jua text-stone-800 ${selected ? 'ring-4 ring-rose-400' : ''} ${dim ? 'opacity-75' : ''} ${dragging ? 'opacity-90 shadow-2xl' : ''}`}
+        style={blockBoxStyle(look.color, boxScale)}
       >
         {over && <span title="할 일 시간이 일정보다 길어요" aria-label="할 일 시간이 일정보다 길어요" className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-500" />}
-        {elastic ? (
-          <BlockContent g={g} f={PHONE_FONT} />
-        ) : compact ? (
-          <>
-            <span className="line-clamp-2 break-all text-[11px] leading-[13px]">
-              {look.emoji}
-              {look.name}
-            </span>
-            {items.length > 0 && blockPx >= 44 && <span className="mt-0.5 truncate text-[10px] leading-tight text-stone-600">{itemsSummary(items).replace('할 일 ', '할일').replace('개 · ', '·')}</span>}
-          </>
-        ) : short ? (
-          <span className="truncate text-[13px] leading-tight md:text-sm">
-            {look.emoji} {look.name} <span className="text-stone-600">{shortTime(b.startTime)}</span>
-          </span>
-        ) : (
-          <>
-            <span className="truncate text-[15px] leading-tight md:text-base">
-              {look.emoji} {look.name}
-            </span>
-            <span className="truncate text-xs leading-tight text-stone-600 md:text-[13px]">
-              {shortTime(b.startTime)}~{shortTime(b.endTime)}
-            </span>
-            {look.place && <span className="truncate text-xs leading-tight text-stone-500">📍{look.place}</span>}
-            <BlockItems items={items} done={g.doneItemIds} notes={g.itemNotes} fit={itemLinesFit(blockPx, Boolean(look.place))} />
-          </>
-        )}
+        <BlockContent g={g} f={fontPx} />
       </button>
       {editable && selected && <ResizeHandle id={b.id} />}
     </div>
-  );
-}
-
-/** 블록 안 할 일: 줄마다 `제목 20분`(작게). 자리가 모자라면 "할 일 3개 · 70분" 요약 */
-function BlockItems({ items, done, notes, fit }: { items: KidBlockItemRow[]; done?: Set<string>; notes?: Map<string, string>; fit: number }) {
-  if (items.length === 0 || fit < 1) return null;
-  if (items.length > fit) return <span className="truncate text-[11px] leading-[14px] font-semibold text-stone-600">{itemsSummary(items)}</span>;
-  return (
-    <ul className="min-w-0">
-      {items.map((i) => (
-        <li key={i.id} className={`flex min-w-0 items-baseline gap-1 text-[12px] leading-[14px] ${done?.has(i.id) ? 'text-stone-400 line-through' : 'text-stone-700'}`}>
-          <span className="min-w-0 truncate">· {i.title}</span>
-          {i.minutes ? <span className="shrink-0 text-[9px] text-stone-500">{i.minutes}분</span> : null}
-          {notes?.get(i.id) ? <span className="shrink-0 text-[9px] text-sky-700">{notes.get(i.id)}</span> : null}
-        </li>
-      ))}
-    </ul>
   );
 }
 
@@ -382,7 +336,7 @@ function TravelView({
       type="button"
       onClick={() => onTap?.(t)}
       title={warn ? t.warnings.join(', ') : undefined}
-      className={`absolute ${compact ? 'inset-x-1' : 'inset-x-3'} z-[5] flex items-center justify-center overflow-hidden rounded-xl font-jua text-[11px] leading-none text-stone-500 md:text-xs ${warn ? 'ring-2 ring-amber-400' : ''}`}
+      className={`absolute ${compact ? 'inset-x-1' : 'inset-x-3'} z-[5] flex items-center justify-center overflow-hidden rounded-xl font-jua text-[11px] leading-none text-stone-500 md:text-base ${warn ? 'ring-2 ring-amber-400' : ''}`}
       style={{ ...TRAVEL_STYLE, top: y(s), height: y(e) - y(s) }}
     >
       <span className="truncate rounded-full bg-white/80 px-1.5">

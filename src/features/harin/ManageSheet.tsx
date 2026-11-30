@@ -30,11 +30,14 @@ const TABS: { id: ManageTab; label: string }[] = [
 
 export function ManageSheet({
   initialTab,
+  homeworkEdit,
   currentId,
   onOpenTimetable,
   onClose,
 }: {
   initialTab: ManageTab;
+  /** 메뉴에서 숙제를 눌러 왔을 때: 그 숙제의 수정 화면으로 바로('new'면 새 숙제). 끝나면 관리 창을 닫는다 */
+  homeworkEdit?: string | null;
   currentId: string | null;
   onOpenTimetable: (id: string) => void;
   onClose: () => void;
@@ -58,7 +61,7 @@ export function ManageSheet({
       </div>
       {tab === 'timetables' && <TimetablesTab currentId={currentId} onOpen={onOpenTimetable} />}
       {tab === 'activities' && <ActivitiesTab />}
-      {tab === 'homeworks' && <HomeworksTab />}
+      {tab === 'homeworks' && <HomeworksTab initialEdit={homeworkEdit ?? null} onEditDone={homeworkEdit ? onClose : undefined} />}
       {tab === 'categories' && <CategoriesTab />}
       {tab === 'view' && <ViewTab />}
     </BottomSheet>

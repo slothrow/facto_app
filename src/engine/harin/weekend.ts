@@ -21,7 +21,7 @@ const nextSort = (items: Pick<KidWeekendItemRow, 'sort'>[]) => items.reduce((m, 
 /** 새 항목. 이름이 비면 null */
 export function makeWeekendItem(
   existing: KidWeekendItemRow[],
-  input: { timetableId: string; day: 6 | 7; category: Pick<KidCategoryRow, 'id'>; title: string; startTime?: string | null; minutes?: number | null; memo?: string | null },
+  input: { timetableId: string; day: 6 | 7; category: Pick<KidCategoryRow, 'id'>; title: string; startTime?: string | null; minutes?: number | null; memo?: string | null; homeworkId?: string | null },
 ): KidWeekendItemRow | null {
   const title = input.title.trim().slice(0, 60);
   if (!title) return null;
@@ -34,6 +34,7 @@ export function makeWeekendItem(
     startTime: input.startTime || null,
     minutes: input.minutes ?? null,
     memo: input.memo?.trim().slice(0, 200) || null,
+    homeworkId: input.homeworkId ?? null,
     sort: nextSort(existing.filter((i) => i.timetableId === input.timetableId && i.day === input.day)),
   };
 }

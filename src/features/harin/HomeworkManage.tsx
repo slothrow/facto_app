@@ -1,5 +1,5 @@
 // 관리 → [숙제] 탭(SPEC_harin 15.1): 숙제 목록 + 추가·고치기. 학원 목록처럼 한 번 등록해 두는 곳.
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useRoster } from '../../app/RosterContext.tsx';
 import { Button, ConfirmDialog, Field, inputClass } from '../../components/ui.tsx';
 import { HOMEWORK_SUBJECTS, repeatLabel, subjectOf } from '../../engine/harin/index.ts';
@@ -11,13 +11,21 @@ const QUICK_MINUTES = [10, 20, 30, 40, 60];
 const DAY_NAME = ['', '월', '화', '수', '목', '금', '토', '일'];
 const mdOf = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
-export function HomeworksTab() {
+export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?: string | null; onEditDone?: () => void }) {
   const { roster, mutate } = useRoster();
   const list = [...roster.kidHomeworks].sort((a, b) => a.sort - b.sort);
   const acts = [...roster.kidActivities].sort((a, b) => a.sort - b.sort);
-  const [edit, setEdit] = useState<KidHomeworkRow | null>(null);
+  const [edit, setEditState] = useState<KidHomeworkRow | null>(() =>
+    initialEdit === 'new' ? null : (roster.kidHomeworks.find((h) => h.id === initialEdit) ?? null),
+  );
+  /** 메뉴에서 곧장 들어왔으면, 저장·취소 뒤에 관리 창을 닫는다 */
+  const setEdit = (h: KidHomeworkRow | null) => {
+    setEditState(h);
+    if (h === null && onEditDone) onEditDone();
+  };
   const [del, setDel] = useState<KidHomeworkRow | null>(null);
   const [newDate, setNewDate] = useState('');
+  const startedNew = useRef(false);
 
   const blank = (): KidHomeworkRow => ({
     id: newId(),
@@ -33,6 +41,22 @@ export function HomeworksTab() {
     activityId: null,
     sort: list.reduce((m, h) => Math.max(m, h.sort), 0) + 1,
   });
+
+  // 메뉴에서 "새 숙제 등록"으로 왔으면 빈 숙제로 시작
+  if (initialEdit === 'new' && !edit && !startedNew.current) {
+    startedNew.current = true;
+    queueMicrotask(() => setEditState(blank()));
+  }
+
+  /** 순서 바꾸기: 위·아래로 한 칸. 모든 숙제의 순서 값을 1,2,3…으로 다시 매긴다 */
+  const move = (idx: number, dir: -1 | 1) => {
+    const j = idx + dir;
+    if (j < 0 || j >= list.length) return;
+    const next = [...list];
+    [next[idx], next[j]] = [next[j], next[idx]];
+    const changed = next.map((h, k) => ({ ...h, sort: k + 1 })).filter((h, k) => h.sort !== list.find((x) => x.id === h.id)?.sort || k === idx || k === j);
+    void mutate({ upsert: { kidHomeworks: changed } }, '');
+  };
 
   if (edit) {
     const isNew = !list.some((h) => h.id === edit.id);
@@ -181,9 +205,9 @@ export function HomeworksTab() {
 
   return (
     <div className="space-y-3">
-      {list.length === 0 && <p className="text-base text-stone-500">숙제를 한 번 등록해 두면 하는 날마다 "오늘의 숙제"에 자동으로 떠요.</p>}
+      {list.length === 0 && <p className="text-base text-stone-500">숙제를 한 번 등록해 두면 시간표 메뉴에서 바로 골라 넣을 수 있어요.</p>}
       <ul className="space-y-2">
-        {list.map((h) => {
+        {list.map((h, idx) => {
           const act = h.activityId ? acts.find((a) => a.id === h.activityId) : undefined;
           return (
             <li key={h.id} className={`flex items-center gap-2 rounded-2xl border-2 p-2 ${h.active ? 'border-stone-200' : 'border-stone-100 opacity-60'}`}>
@@ -199,6 +223,14 @@ export function HomeworksTab() {
                   </span>
                 </span>
               </button>
+              <div className="flex shrink-0 flex-col">
+                <button type="button" aria-label={`${h.name} 위로`} disabled={idx === 0} onClick={() => move(idx, -1)} className="flex h-8 w-9 items-center justify-center rounded-lg text-lg text-stone-600 active:bg-stone-100 disabled:text-stone-300">
+                  ▲
+                </button>
+                <button type="button" aria-label={`${h.name} 아래로`} disabled={idx === list.length - 1} onClick={() => move(idx, 1)} className="flex h-8 w-9 items-center justify-center rounded-lg text-lg text-stone-600 active:bg-stone-100 disabled:text-stone-300">
+                  ▼
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={() => setDel(h)}
@@ -213,7 +245,7 @@ export function HomeworksTab() {
       <Button className="w-full" onClick={() => setEdit(blank())}>
         + 숙제 추가
       </Button>
-      <p className="text-sm text-stone-500">하는 날은 요일(매주)이나 날짜로 직접 골라요. 토·일 숙제는 시간표 맨 아래 "토·일" 칸에 떠요. 체크는 하린 화면 맨 위 "오늘의 숙제"에서 해요.</p>
+      <p className="text-sm text-stone-500">하는 날은 요일(매주)이나 날짜로 직접 골라요. 토·일 숙제는 시간표 맨 아래 "주말(토/일)" 칸에 떠요. 순서는 ▲▼로 바꿔요. 시간표의 일정을 눌러 숙제를 골라 넣고 체크해요.</p>
       {del && (
         <ConfirmDialog
           title={`"${del.name}"을 지울까요?`}

@@ -84,8 +84,8 @@
 | 이동 블록 | `travelBlock` | 이동 | 학원 앞뒤에 자동으로 붙는 이동 시간. 저장하지 않고 계산(`engine/harin/travel.ts`). 블록별 override만 저장 |
 | 집 수업 | `isHome` | 집에서 듣는 수업 | 화상영어처럼 이동이 없는 학원 |
 | 숙제 | `kidHomework` (`kid_homeworks`) | 숙제 | 하린이가 한 번 등록해 두는 숙제(과목·이모지·예상 시간). 하는 날은 직접 고른다: 매주 반복 요일(월~일 여러 개) + 특정 날짜(여러 개) + 요일·날짜별 메모. 학원 연결은 표시·색용 |
-| 오늘의 숙제 | `homeworksForDate` | 오늘의 숙제 | 날짜별로 해당하는 숙제 목록. 체크는 `kid_homework_checks`(날짜, 숙제)에 부모가 기록 |
-| 토·일 칸 | `kidWeekendItem` (`kid_weekend_items`) | 토·일 칸 | 하린 시간표 맨 아래 토·일 항목(종류·이름·시간·메모). 시간표 버전마다. 토·일 숙제도 자동 표시 |
+| 날짜별 숙제 | `homeworksForDate` | 숙제(시간표 메뉴에서 고름) | 날짜별로 해당하는 숙제 목록. 11단계에서 "오늘의 숙제" 카드는 없앴다. 체크는 `kid_homework_checks`(날짜, 숙제)에 부모가 기록 |
+| 주말 칸 | `kidWeekendItem` (`kid_weekend_items`) | 주말(토/일) | 하린 시간표 맨 아래 한 칸(토·일 합침). 항목(종류·이름·시간·메모) 또는 숙제를 골라 넣은 것(`homework_id`). 시간표 버전마다. 토·일 숙제도 자동 표시 |
 | 개선 요청 | `devRequest` (`dev_requests`) | 앱 개선 요청 | 할 일 첫 화면 맨 위 메모. 고칠 점을 적어 두고 [전체 복사]로 Claude Code에 붙여넣는다 |
 | 수업 길이 | `lessonMinutes` (`classes.lesson_minutes`) | 수업 길이(90분 등) | 반마다 30~120분(기본 50). 기간 한정(`minutesFrom`~`minutesTo` 수업월)이면 그 기간에만 그 길이, 밖은 50분. 코드는 `engine/classTime.ts`의 `classMinutes` |
 | 보강 학생 | `classGuest` (`class_guests`) | 보강 | 결석 보강으로 그날 다른 반에 오는 아이. 그 반 출석 명단·브리핑 목록에 "보강"으로 들어간다 |
