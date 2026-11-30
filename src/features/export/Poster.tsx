@@ -282,6 +282,12 @@ export function shortEvent(name: string): string {
   return t || name;
 }
 
+/** 폰의 좁은 수업 달력 칸용: 연도·지역에 더해 "보드게임"도 빼서 두 줄(5글자씩)에 들어가게 한다. 예: "플레이팩토 페스티벌" */
+export function compactEvent(name: string): string {
+  const t = shortEvent(name).replace(/보드게임\s*/g, '').trim();
+  return t || shortEvent(name);
+}
+
 /** 행사 이름: 잘리지 않게 여러 줄로 나눠 쓴다(띄어쓰기에서 줄바꿈, 한 줄 약 5글자, 13px) */
 function EventText({ children }: { children: string }) {
   return (

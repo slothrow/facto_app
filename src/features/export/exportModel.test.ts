@@ -73,10 +73,14 @@ describe('달력 만들기 계산', () => {
   });
 });
 
-import { shortEvent } from './Poster.tsx';
+import { compactEvent, shortEvent } from './Poster.tsx';
 describe('행사 이름 줄여 쓰기', () => {
   it('연도·지역을 빼고 나머지는 그대로(잘라 내지 않음)', () => {
     expect(shortEvent('2026 수원 플레이팩토 보드게임 페스티벌')).toBe('플레이팩토 보드게임 페스티벌');
     expect(shortEvent('겨울 캠프')).toBe('겨울 캠프');
+  });
+  it('폰 수업 달력용은 보드게임도 빼서 두 줄이 된다', () => {
+    expect(compactEvent('2026 수원 플레이팩토 보드게임 페스티벌')).toBe('플레이팩토 페스티벌');
+    expect(compactEvent('보드게임')).toBe('보드게임');
   });
 });
