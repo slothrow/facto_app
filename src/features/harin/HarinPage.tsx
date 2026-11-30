@@ -513,7 +513,7 @@ export function HarinPage() {
                 travelEmoji={travelCat?.emoji ?? '🚶'}
                 editable
                 compact={phoneWeek}
-                fontPx={phoneWeek ? 11 : view === 'day' ? 18 : lgUp ? 17 : 15}
+                fontPx={phoneWeek ? 13 : view === 'day' ? 22 : lgUp ? 20 : 17}
                 layoutRef={layoutRef}
                 dayHeader={view === 'week' ? (wd) => <HomeworkBadge date={dateOf(wd)} hw={hw} onOpen={setHwDate} /> : undefined}
                 selectedId={selectedId}
@@ -529,7 +529,7 @@ export function HarinPage() {
               <WeekendBoard
                 className="mt-3"
                 entries={weekendList}
-                f={phoneWeek ? 13 : 17}
+                f={phoneWeek ? 15 : 20}
                 onAdd={() => setWeekendSheet({ item: null })}
                 onEntry={(entry) => (entry.homework ? setHwDate(entry.date ?? satDate) : setWeekendSheet({ item: entry.item ?? null }))}
               />

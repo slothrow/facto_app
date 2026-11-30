@@ -21,8 +21,8 @@ export interface GridBlock {
   itemNotes?: Map<string, string>;
 }
 
-/** 블록 글자 크기(px). 이미지와 같은 BlockContent를 이 크기로 쓴다: 폰 주간 11, PC 주간 16, 하루 18 */
-export const PHONE_FONT = 11;
+/** 블록 글자 크기(px). 이미지와 같은 BlockContent를 이 크기로 쓴다: 폰 주간 13, PC 주간 17~20, 하루 22 */
+export const PHONE_FONT = 13;
 /** 블록 상자(모서리·테두리·여백) 배율: 이미지(글자 30px)의 상자를 글자 크기에 비례해 줄인다 */
 const boxScaleOf = (fontPx: number) => fontPx / 27.5;
 

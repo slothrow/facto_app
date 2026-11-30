@@ -35,7 +35,7 @@ export function BlockContent({ g, f }: { g: BlockContentData; f: number }) {
       <div style={{ fontSize: f * 1.1, ...wrap }}>
         {look.emoji} {look.name}
       </div>
-      <div className="text-stone-600" style={{ fontSize: f * 0.8, ...wrap }}>
+      <div className="text-stone-600" style={{ fontSize: f * 0.74, lineHeight: 1.2, whiteSpace: 'nowrap' }}>
         {shortTime(b.startTime)}~{shortTime(b.endTime)}
       </div>
       {look.place && (
@@ -51,12 +51,12 @@ export function BlockContent({ g, f }: { g: BlockContentData; f: number }) {
               <li key={i.id} className={g.doneItemIds?.has(i.id) ? 'text-stone-400 line-through' : 'text-stone-700'} style={{ fontSize: f * 0.82, ...wrap }}>
                 · {i.title}
                 {i.minutes ? (
-                  <span style={{ fontSize: Math.max(8, f * 0.7) }} className="ml-1 text-stone-500">
+                  <span style={{ fontSize: Math.max(10, f * 0.75) }} className="ml-1 text-stone-500">
                     {i.minutes}분
                   </span>
                 ) : null}
                 {note ? (
-                  <span style={{ fontSize: Math.max(8, f * 0.7) }} className="ml-1 text-sky-700">
+                  <span style={{ fontSize: Math.max(10, f * 0.75) }} className="ml-1 text-sky-700">
                     {note}
                   </span>
                 ) : null}
