@@ -1,5 +1,4 @@
 // 회차 계획 탭의 월 달력(일~토 7열).
-import { compactEvent } from '../export/Poster.tsx';
 import { monthOf, monthStart, weekdayOf } from '../../engine/dates.ts';
 import { formatCellLabel } from '../../engine/label.ts';
 import type { DayCell } from '../../engine/types.ts';
@@ -106,8 +105,8 @@ function CalendarCell({
         )}
         {isSkipped && <span className="text-[12px] font-medium text-stone-500 md:text-sm">비움</span>}
         {cell.events.map((e) => (
-          <span key={e} title={e} className="-mx-0.5 block min-w-0 text-center text-[9px] font-semibold leading-tight tracking-[-0.06em] text-amber-800 [overflow-wrap:anywhere] [word-break:keep-all] md:mx-0 md:text-left md:text-xs md:tracking-normal">
-            {compactEvent(e)}
+          <span key={e} className="-mx-1 block min-w-0 whitespace-pre-line text-center text-[10px] font-bold leading-tight tracking-[-0.05em] text-amber-800 [overflow-wrap:anywhere] [word-break:keep-all] md:mx-0 md:text-left md:text-xs md:font-semibold md:tracking-normal">
+            {e}
           </span>
         ))}
         {notes?.map((n, i) => (

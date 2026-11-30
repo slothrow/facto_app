@@ -58,12 +58,13 @@ export function ClosureForm({
           ))}
         </div>
       )}
-      <Field label="이름">
-        <input
+      <Field label="이름" hint="칸이 좁아서 한 줄에 5글자 안팎으로 보입니다. 줄을 바꾸고 싶으면 Enter(줄바꿈)를 누르세요.">
+        <textarea
+          rows={2}
           className={inputClass}
           value={label}
           onChange={(e) => setLabel(e.target.value)}
-          placeholder={kind === 'closed' ? '예: 겨울방학' : '예: 보드게임 페스티벌'}
+          placeholder={kind === 'closed' ? '예: 겨울방학' : '예: 플레이팩토 페스티벌'}
         />
       </Field>
       <div className="grid grid-cols-2 gap-3">

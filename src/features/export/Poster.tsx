@@ -241,7 +241,7 @@ function PosterCell({ cell, ym, events, T }: { cell: DayCell; ym: string; events
     <div data-fit style={{ borderTop: `1px solid ${C.line}`, padding: `${T.padTop}px 4px 0`, textAlign: 'center', minWidth: 0, minHeight: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
       <span style={{ display: 'block', fontSize: 25, fontWeight: 700, lineHeight: T.dateLh, color: dateColor }}>{Number(cell.date.slice(8))}</span>
       {cell.holidayName ? <FitText color={C.sun} margin={T.holMargin}>{shortHoliday(cell.holidayName)}</FitText> : cell.closureLabel ? <FitText color={C.sub} margin={T.holMargin}>{cell.closureLabel}</FitText> : null}
-      {events.map((e) => <EventText key={e}>{shortEvent(e)}</EventText>)}
+      {events.map((e) => <EventText key={e}>{e}</EventText>)}
       {band}
     </div>
   );
@@ -276,22 +276,10 @@ export function shortHoliday(name: string): string {
   return name.replace(/\s*\(.*?\)/g, '').replace('대체공휴일', '대체휴일').replace('설날 연휴', '설 연휴');
 }
 
-/** 행사 이름에서 연도·지역("2026 수원")을 빼 칸에 들어가게 줄여 쓴다. 예: "플레이팩토 보드게임 페스티벌" */
-export function shortEvent(name: string): string {
-  const t = name.replace(/^\s*\d{4}\s*/, '').replace(/^수원\s*/, '').trim();
-  return t || name;
-}
-
-/** 폰의 좁은 수업 달력 칸용: 연도·지역에 더해 "보드게임"도 빼서 두 줄(5글자씩)에 들어가게 한다. 예: "플레이팩토 페스티벌" */
-export function compactEvent(name: string): string {
-  const t = shortEvent(name).replace(/보드게임\s*/g, '').trim();
-  return t || shortEvent(name);
-}
-
-/** 행사 이름: 잘리지 않게 여러 줄로 나눠 쓴다(띄어쓰기에서 줄바꿈, 한 줄 약 5글자, 13px) */
+/** 행사 이름: 입력한 그대로(줄바꿈 포함) 여러 줄로 쓴다. 한 줄 5글자 안팎, 13px */
 function EventText({ children }: { children: string }) {
   return (
-    <span style={{ display: 'block', marginTop: 3, color: C.event, fontSize: 13, fontWeight: 700, lineHeight: 1.2, letterSpacing: -0.8, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
+    <span style={{ display: 'block', marginTop: 3, color: C.event, fontSize: 13, fontWeight: 700, lineHeight: 1.2, letterSpacing: -0.8, wordBreak: 'keep-all', overflowWrap: 'anywhere', whiteSpace: 'pre-line' }}>
       {children}
     </span>
   );
