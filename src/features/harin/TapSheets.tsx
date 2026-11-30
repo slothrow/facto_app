@@ -34,9 +34,11 @@ export interface HomeworkPickProps {
   onNew: () => void;
   /** 하는 날이라 자동으로 들어가 있는 숙제(눌러도 넣기/빼기 없음) */
   lockedIds?: Set<string>;
+  /** 잠긴 숙제 표시 글자(기본 "하는 날") */
+  lockedLabel?: string;
 }
 
-export function HomeworkPicker({ homeworks, dueIds, selectedIds, memoOf, onToggle, onEdit, onNew, lockedIds }: HomeworkPickProps) {
+export function HomeworkPicker({ homeworks, dueIds, selectedIds, memoOf, onToggle, onEdit, onNew, lockedIds, lockedLabel = '하는 날' }: HomeworkPickProps) {
   const list = [...homeworks].sort((a, b) => Number(dueIds.has(b.id)) - Number(dueIds.has(a.id)) || a.sort - b.sort);
   return (
     <div className="space-y-2 font-jua">
@@ -62,7 +64,7 @@ export function HomeworkPicker({ homeworks, dueIds, selectedIds, memoOf, onToggl
                   {h.minutes ? <span className="ml-1.5 font-sans text-sm text-stone-500">{h.minutes}분</span> : null}
                 </span>
                 {locked ? (
-                  <span className="shrink-0 rounded-full bg-sky-100 px-2 font-sans text-xs font-semibold text-sky-700">하는 날</span>
+                  <span className="shrink-0 rounded-full bg-sky-100 px-2 font-sans text-xs font-semibold text-sky-700">{lockedLabel}</span>
                 ) : (
                   dueIds.has(h.id) && <span className="shrink-0 rounded-full bg-amber-100 px-2 font-sans text-xs font-semibold text-amber-700">이 날</span>
                 )}
@@ -309,6 +311,8 @@ export function BlockMenuSheet({
   onEditHomework,
   onNewHomework,
   onCheckItem,
+  autoHomework,
+  onCheckHomework,
   onAddItem,
   onChangeTime,
   onCopy,
@@ -332,6 +336,9 @@ export function BlockMenuSheet({
   onNewHomework: () => void;
   /** 연결된 할 일 체크(했어요) */
   onCheckItem: (item: KidBlockItemRow) => void;
+  /** 숙제 화면의 "하는 날"에 따라 이 일정에 자동으로 붙은 숙제 */
+  autoHomework: { homework: KidHomeworkRow; done: boolean }[];
+  onCheckHomework: (hw: KidHomeworkRow) => void;
   /** 상세 아래에 붙일 것(숙제 블록이면 그날 숙제) */
   extra?: ReactNode;
   onAddItem: (item: KidBlockItemRow) => void;
@@ -370,12 +377,25 @@ export function BlockMenuSheet({
           {look.place && <Row label="장소">{look.place}</Row>}
           {block.memo && <Row label="메모">{block.memo}</Row>}
         </dl>
-        {items.length > 0 && (
+        {(items.length > 0 || autoHomework.length > 0) && (
           <div className="rounded-2xl bg-sky-50 p-3">
             <p className="mb-1 text-base font-semibold text-sky-800">
               ✏️ 여기서 할 일 {total > 0 && <span className="text-sm font-normal text-stone-600">· 합계 {formatMinutes(total)}</span>}
             </p>
             <ul className="space-y-1">
+              {autoHomework.map(({ homework: h, done }) => (
+                <li key={`auto-${h.id}`} className={`flex items-center gap-2 text-lg ${done ? 'text-stone-400 line-through' : ''}`}>
+                  <button type="button" aria-label={done ? '체크 풀기' : '했어요 체크'} aria-pressed={done} onClick={() => onCheckHomework(h)} className="flex h-11 w-9 shrink-0 items-center justify-center text-xl">
+                    {done ? '✅' : '⬜'}
+                  </button>
+                  <button type="button" onClick={() => onEditHomework(h)} className="min-h-11 min-w-0 flex-1 break-words text-left underline decoration-dotted underline-offset-4">
+                    {h.emoji} {h.name}
+                    {memoOf(h) && <span className="ml-1.5 text-sm text-sky-700 no-underline">{memoOf(h)}</span>}
+                    <span className="ml-1.5 rounded-full bg-white px-1.5 text-xs text-sky-700 no-underline">자동</span>
+                  </button>
+                  {h.minutes ? <span className="shrink-0 text-sm text-stone-500">{h.minutes}분</span> : null}
+                </li>
+              ))}
               {items.map((i) => {
                 const hw = i.homeworkId ? homeworks.find((h) => h.id === i.homeworkId) : undefined;
                 const done = Boolean(doneItemIds?.has(i.id));
@@ -409,6 +429,8 @@ export function BlockMenuSheet({
             homeworks={homeworks}
             dueIds={dueIds}
             selectedIds={new Set(items.map((i) => i.homeworkId).filter((x): x is string => Boolean(x)))}
+            lockedIds={new Set(autoHomework.map((a) => a.homework.id))}
+            lockedLabel="자동"
             memoOf={memoOf}
             onToggle={onToggleHomework}
             onEdit={onEditHomework}

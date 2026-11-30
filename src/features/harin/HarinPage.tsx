@@ -27,6 +27,8 @@ import {
   agendaWeekday,
   copyItemsToDays,
   currentWeekDates,
+  autoHomeworkOfBlock,
+  autoHomeworkPlacements,
   findKidCategory,
   homeworkAppliesOn,
   homeworkMemoOn,
@@ -57,7 +59,7 @@ import { weekendEntries } from './weekendModel.ts';
 import { ManageSheet, type ManageTab } from './ManageSheet.tsx';
 import { ImageSheet } from './ImageSheet.tsx';
 import type { LegendItem } from './HarinPoster.tsx';
-import { HomeworkBadge, HomeworkChecklist, HomeworkDaySheet, HomeworkPanel, useKidHomework } from './HomeworkParts.tsx';
+import { HomeworkBadge, HomeworkChecklist, HomeworkDaySheet, HomeworkPanel, HomeworkWeekStrip, useKidHomework, type WeekStripDay } from './HomeworkParts.tsx';
 import { BlockItemsView, DayChips, DayList, ViewToggle, loadView, saveView, useSwipe, type HarinView } from './ViewParts.tsx';
 import { WEEKDAY_LABEL, copyToDays, defaultEnd, makeBlock, moveBlock, newTimetable, replaceBlock, setTravel } from './harinModel.ts';
 import { useHarinEditor } from './useHarinEditor.ts';
@@ -129,9 +131,20 @@ export function HarinPage() {
     }
     return m;
   };
+  // 숙제 화면의 "하는 날" → 시간표 블록(도서관/공부·학원) 아래에 자동으로 붙는 숙제
+  const placements = autoHomeworkPlacements({
+    weekDates: weekDays,
+    blocks,
+    items,
+    homeworks: roster.kidHomeworks,
+    studyCategoryId: findKidCategory(cats, '숙제')?.id ?? null,
+  });
+  const autoRows = (b: KidBlockRow) => autoHomeworkOfBlock(placements, items, b.id).map((h) => ({ homework: h, done: hw.isDone(dateOf(b.weekday), h.id) }));
+  const autoOf = (b: KidBlockRow) =>
+    autoRows(b).map(({ homework: h, done }) => ({ id: h.id, emoji: h.emoji, name: h.name, minutes: h.minutes, memo: homeworkMemoOn(h, dateOf(b.weekday)), done }));
   const grid: GridBlock[] = blocks.map((b) => {
     const its = itemsOfBlock(items, b.id);
-    return { block: b, look: blockLook(b, acts, cats), items: its, doneItemIds: doneItemIds(b, its), itemNotes: itemNotes(b, its) };
+    return { block: b, look: blockLook(b, acts, cats), items: its, doneItemIds: doneItemIds(b, its), itemNotes: itemNotes(b, its), autoHomework: autoOf(b) };
   });
   const range = visibleRange(data.settings.harin, [...blocks, ...travel]);
   /** 폰 세로 주간: 칸이 좁아서 이미지와 같은 글자 + 늘임표로 그린다(편집은 PC·하루 보기와 똑같이 탭 메뉴) */
@@ -423,6 +436,17 @@ export function HarinPage() {
     const it = makeWeekendItem(roster.kidWeekendItems, { timetableId: current.id, day, category: cat, title: h.name, minutes: h.minutes, homeworkId: h.id });
     if (it) void mutate({ upsert: { kidWeekendItems: [it] } }, '');
   };
+  // 시간표 위 "해야 할 숙제"(월~금): 그날 숙제 + 시간표에서 붙은 일정 이름
+  const weekStripDays: WeekStripDay[] = [1, 2, 3, 4, 5].map((wd) => ({
+    weekday: wd,
+    date: dateOf(wd),
+    entries: placements
+      .filter((p) => p.weekday === wd)
+      .map((p) => {
+        const pb = p.blockId ? blocks.find((x) => x.id === p.blockId) : undefined;
+        return { homework: p.homework, done: hw.isDone(dateOf(wd), p.homework.id), memo: homeworkMemoOn(p.homework, dateOf(wd)), place: pb ? `${blockLook(pb, acts, cats).name} ${shortTime(pb.startTime)}` : null };
+      }),
+  }));
   const menuBlock = menuId ? (blocks.find((b) => b.id === menuId) ?? null) : null;
 
   const travelOwner = travelSheet ? blocks.find((b) => b.id === travelSheet.ownerId) : undefined;
@@ -491,6 +515,16 @@ export function HarinPage() {
                 🖼️ 이미지·카톡
               </button>
             </div>
+            {view === 'week' && (
+              <HomeworkWeekStrip
+                days={weekStripDays}
+                todayWeekday={todayWd}
+                hasAny={roster.kidHomeworks.length > 0}
+                onToggle={(date, h) => hw.toggle(date, h)}
+                onEdit={(h) => openHomeworkEdit(h.id)}
+                onRegister={() => openHomeworkEdit('new')}
+              />
+            )}
             {current.memo && <p className="mb-2 px-2 font-sans text-sm text-stone-500">{current.memo}</p>}
 
             {view === 'day' && <DayChips day={day} todayWd={todayWd} onChange={setDay} />}
@@ -651,6 +685,8 @@ export function HarinPage() {
           onToggleHomework={(h) => toggleBlockHomework(menuBlock, h)}
           onEditHomework={(h) => openHomeworkEdit(h.id)}
           onNewHomework={() => openHomeworkEdit('new')}
+          autoHomework={autoRows(menuBlock)}
+          onCheckHomework={(h) => hw.toggle(dateOf(menuBlock.weekday), h)}
           onCheckItem={(it) => {
             const h = it.homeworkId ? roster.kidHomeworks.find((x) => x.id === it.homeworkId) : undefined;
             if (h) hw.toggle(dateOf(menuBlock.weekday), h);

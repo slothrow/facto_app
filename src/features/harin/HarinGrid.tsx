@@ -7,7 +7,7 @@ import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type Mu
 import { fromMinutes, shortTime, toMinutes } from '../../engine/classTime.ts';
 import { growLayout, itemsOverBlock, type BlockLook, type GrowLayout, type TravelBlock } from '../../engine/harin/index.ts';
 import type { KidBlockItemRow, KidBlockRow } from '../../storage/rosterTypes.ts';
-import { BlockContent, blockBoxStyle } from './BlockContent.tsx';
+import { BlockContent, blockBoxStyle, type BlockContentData } from './BlockContent.tsx';
 import { WEEKDAY_LABEL } from './harinModel.ts';
 
 export interface GridBlock {
@@ -19,6 +19,8 @@ export interface GridBlock {
   doneItemIds?: Set<string>;
   /** 할 일 id → 그날 숙제 메모(이름 옆에 작게) */
   itemNotes?: Map<string, string>;
+  /** 하는 날에 따라 자동으로 붙은 숙제 */
+  autoHomework?: BlockContentData['autoHomework'];
 }
 
 /** 블록 글자 크기(px). 이미지와 같은 BlockContent를 이 크기로 쓴다: 폰 주간 13, PC 주간 17~20, 하루 22 */
@@ -111,7 +113,7 @@ export function HarinGrid({
       JSON.stringify([
         colW,
         fontPx,
-        blocks.map((g) => [g.block.id, g.block.startTime, g.block.endTime, g.look.name, g.look.emoji, g.look.place, (g.items ?? []).map((i) => [i.id, i.title, i.minutes, g.itemNotes?.get(i.id) ?? ''])]),
+        blocks.map((g) => [g.block.id, g.block.startTime, g.block.endTime, g.look.name, g.look.emoji, g.look.place, (g.items ?? []).map((i) => [i.id, i.title, i.minutes, g.itemNotes?.get(i.id) ?? '']), (g.autoHomework ?? []).map((h) => [h.id, h.name, h.minutes, h.memo, h.done])]),
       ]),
     [colW, blocks],
   );

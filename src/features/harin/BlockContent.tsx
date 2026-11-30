@@ -13,6 +13,8 @@ export interface BlockContentData {
   doneItemIds?: Set<string>;
   /** 할 일 id → 그날 숙제 메모(할 일 이름 옆에 작게) */
   itemNotes?: Map<string, string>;
+  /** 숙제 화면의 "하는 날"에 따라 이 블록 아래에 자동으로 붙은 숙제 */
+  autoHomework?: { id: string; emoji: string; name: string; minutes: number | null; memo: string | null; done: boolean }[];
 }
 
 const wrap: CSSProperties = { overflowWrap: 'anywhere', wordBreak: 'keep-all', lineHeight: 1.2 };
@@ -43,8 +45,23 @@ export function BlockContent({ g, f }: { g: BlockContentData; f: number }) {
           📍{look.place}
         </div>
       )}
-      {items.length > 0 && (
+      {((g.autoHomework ?? []).length > 0 || items.length > 0) && (
         <ul style={{ margin: '2px 0 0', padding: 0, listStyle: 'none' }}>
+          {(g.autoHomework ?? []).map((h) => (
+            <li key={`auto-${h.id}`} className={h.done ? 'text-stone-400 line-through' : 'text-sky-900'} style={{ fontSize: f * 0.82, ...wrap }}>
+              {h.done ? '✅' : '✏️'} {h.name}
+              {h.minutes ? (
+                <span style={{ fontSize: Math.max(10, f * 0.75) }} className="ml-1 text-stone-500">
+                  {h.minutes}분
+                </span>
+              ) : null}
+              {h.memo ? (
+                <span style={{ fontSize: Math.max(10, f * 0.75) }} className="ml-1 text-sky-700">
+                  {h.memo}
+                </span>
+              ) : null}
+            </li>
+          ))}
           {items.map((i) => {
             const note = g.itemNotes?.get(i.id);
             return (

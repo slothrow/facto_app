@@ -1,4 +1,5 @@
 // 관리 → [숙제] 탭(SPEC_harin 15.1): 숙제 목록 + 추가·고치기. 학원 목록처럼 한 번 등록해 두는 곳.
+import { DndContext, MouseSensor, TouchSensor, closestCenter, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { useRef, useState } from 'react';
 import { useRoster } from '../../app/RosterContext.tsx';
 import { Button, ConfirmDialog, Field, inputClass } from '../../components/ui.tsx';
@@ -48,14 +49,19 @@ export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?:
     queueMicrotask(() => setEditState(blank()));
   }
 
-  /** 순서 바꾸기: 위·아래로 한 칸. 모든 숙제의 순서 값을 1,2,3…으로 다시 매긴다 */
-  const move = (idx: number, dir: -1 | 1) => {
-    const j = idx + dir;
-    if (j < 0 || j >= list.length) return;
+  /** 순서 바꾸기: 끌어서(마우스·손가락) 다른 줄 자리에 놓는다. 모든 숙제의 순서 값을 1,2,3…으로 다시 매긴다 */
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 4 } }), useSensor(TouchSensor, { activationConstraint: { delay: 150, tolerance: 6 } }));
+  const [dragId, setDragId] = useState<string | null>(null);
+  const onDragEnd = (e: DragEndEvent) => {
+    setDragId(null);
+    const from = list.findIndex((h) => h.id === String(e.active.id));
+    const to = e.over ? list.findIndex((h) => h.id === String(e.over!.id)) : -1;
+    if (from < 0 || to < 0 || from === to) return;
     const next = [...list];
-    [next[idx], next[j]] = [next[j], next[idx]];
-    const changed = next.map((h, k) => ({ ...h, sort: k + 1 })).filter((h, k) => h.sort !== list.find((x) => x.id === h.id)?.sort || k === idx || k === j);
-    void mutate({ upsert: { kidHomeworks: changed } }, '');
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    const changed = next.map((h, k) => ({ ...h, sort: k + 1 })).filter((h) => h.sort !== list.find((x) => x.id === h.id)?.sort);
+    if (changed.length) void mutate({ upsert: { kidHomeworks: changed } }, '');
   };
 
   if (edit) {
@@ -206,46 +212,17 @@ export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?:
   return (
     <div className="space-y-3">
       {list.length === 0 && <p className="text-base text-stone-500">숙제를 한 번 등록해 두면 시간표 메뉴에서 바로 골라 넣을 수 있어요.</p>}
-      <ul className="space-y-2">
-        {list.map((h, idx) => {
-          const act = h.activityId ? acts.find((a) => a.id === h.activityId) : undefined;
-          return (
-            <li key={h.id} className={`flex items-center gap-2 rounded-2xl border-2 p-2 ${h.active ? 'border-stone-200' : 'border-stone-100 opacity-60'}`}>
-              <button type="button" onClick={() => setEdit(h)} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-2xl">{h.emoji}</span>
-                <span className="min-w-0">
-                  <span className="block truncate font-jua text-lg">{h.name}</span>
-                  <span className="block truncate text-sm text-stone-500">
-                    {subjectOf(h.subject).label} · {repeatLabel(h)}
-                    {act ? ` · ${act.emoji}${act.name}` : ''}
-                    {h.minutes ? ` · ${h.minutes}분` : ''}
-                    {!h.active ? ' · 사용 안 함' : ''}
-                  </span>
-                </span>
-              </button>
-              <div className="flex shrink-0 flex-col">
-                <button type="button" aria-label={`${h.name} 위로`} disabled={idx === 0} onClick={() => move(idx, -1)} className="flex h-8 w-9 items-center justify-center rounded-lg text-lg text-stone-600 active:bg-stone-100 disabled:text-stone-300">
-                  ▲
-                </button>
-                <button type="button" aria-label={`${h.name} 아래로`} disabled={idx === list.length - 1} onClick={() => move(idx, 1)} className="flex h-8 w-9 items-center justify-center rounded-lg text-lg text-stone-600 active:bg-stone-100 disabled:text-stone-300">
-                  ▼
-                </button>
-              </div>
-              <button
-                type="button"
-                onClick={() => setDel(h)}
-                className="min-h-11 shrink-0 rounded-full border-2 border-red-200 px-3 text-base font-semibold text-red-600 active:bg-red-50"
-              >
-                삭제
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={(e) => setDragId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragId(null)}>
+        <ul className="space-y-2">
+          {list.map((h) => (
+            <HwRow key={h.id} h={h} act={h.activityId ? acts.find((a) => a.id === h.activityId) : undefined} dragging={dragId === h.id} onEdit={() => setEdit(h)} onDelete={() => setDel(h)} />
+          ))}
+        </ul>
+      </DndContext>
       <Button className="w-full" onClick={() => setEdit(blank())}>
         + 숙제 추가
       </Button>
-      <p className="text-sm text-stone-500">하는 날은 요일(매주)이나 날짜로 직접 골라요. 토·일 숙제는 시간표 맨 아래 "주말(토/일)" 칸에 떠요. 순서는 ▲▼로 바꿔요. 시간표의 일정을 눌러 숙제를 골라 넣고 체크해요.</p>
+      <p className="text-sm text-stone-500">하는 날은 요일(매주)이나 날짜로 직접 골라요. 토·일 숙제는 시간표 맨 아래 "주말(토/일)" 칸에 떠요. 순서는 줄 왼쪽 ☰를 끌어서 바꿔요. 시간표의 일정을 눌러 숙제를 골라 넣고 체크해요.</p>
       {del && (
         <ConfirmDialog
           title={`"${del.name}"을 지울까요?`}
@@ -317,5 +294,60 @@ function Chip({ on, onClick, wide, children }: { on: boolean; onClick: () => voi
     >
       {children}
     </button>
+  );
+}
+
+const DAY_PILLS = [1, 2, 3, 4, 5, 6, 7];
+
+/** 숙제 목록의 한 줄: 끌기 손잡이(☰) + 요일 표시(월~일) + 고치기 + 삭제. 줄을 끌어 다른 줄 위에 놓으면 순서가 바뀐다 */
+function HwRow({ h, act, dragging, onEdit, onDelete }: { h: KidHomeworkRow; act: { emoji: string; name: string } | undefined; dragging: boolean; onEdit: () => void; onDelete: () => void }) {
+  const drag = useDraggable({ id: h.id });
+  const drop = useDroppable({ id: h.id });
+  const t = drag.transform;
+  const days = h.weekdays ?? [];
+  return (
+    <li
+      ref={(el) => {
+        drag.setNodeRef(el);
+        drop.setNodeRef(el);
+      }}
+      style={{ transform: t ? `translate3d(${t.x}px, ${t.y}px, 0)` : undefined }}
+      className={`relative flex items-start gap-2 rounded-2xl border-2 bg-white p-2 pb-10 ${h.active ? 'border-stone-200' : 'border-stone-100 opacity-60'} ${dragging ? 'z-20 shadow-xl ring-2 ring-rose-300' : ''} ${drop.isOver && !dragging ? 'border-rose-400 bg-rose-50' : ''}`}
+    >
+      <button
+        type="button"
+        aria-label={`${h.name} 순서 바꾸기(끌어서)`}
+        {...drag.listeners}
+        {...drag.attributes}
+        className="flex h-11 w-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-2xl text-stone-400 active:cursor-grabbing active:bg-stone-100"
+      >
+        ☰
+      </button>
+      <button type="button" onClick={onEdit} className="flex min-h-11 min-w-0 flex-1 items-center gap-3 text-left">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-2xl">{h.emoji}</span>
+        <span className="min-w-0">
+          <span className="block truncate font-jua text-lg">{h.name}</span>
+          <span className="block truncate text-sm text-stone-500">
+            {subjectOf(h.subject).label}
+            {act ? ` · ${act.emoji}${act.name}` : ''}
+            {h.minutes ? ` · ${h.minutes}분` : ''}
+            {!h.active ? ' · 사용 안 함' : ''}
+          </span>
+        </span>
+      </button>
+      <button type="button" onClick={onDelete} className="min-h-11 shrink-0 rounded-full border-2 border-red-200 px-3 text-base font-semibold text-red-600 active:bg-red-50">
+        삭제
+      </button>
+      <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden className="absolute right-3 bottom-2 left-14 flex flex-wrap items-center gap-1 text-left">
+          <span className="flex flex-wrap items-center gap-1" aria-label={repeatLabel(h)}>
+            {DAY_PILLS.map((d) => (
+              <span key={d} className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${days.includes(d) ? 'bg-rose-400 text-white' : 'bg-stone-100 text-stone-300'}`}>
+                {DAY_NAME[d]}
+              </span>
+            ))}
+            {h.specificDates.length > 0 && <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-700">날짜 {h.specificDates.length}</span>}
+          </span>
+      </button>
+    </li>
   );
 }

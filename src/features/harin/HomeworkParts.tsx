@@ -119,3 +119,73 @@ export function HomeworkDaySheet({ date, hw, onEdit, onClose }: { date: string; 
     </BottomSheet>
   );
 }
+
+export interface WeekStripDay {
+  weekday: number;
+  date: string;
+  entries: { homework: KidHomeworkRow; done: boolean; memo: string | null; /** 붙은 블록 이름(없으면 시간표에 붙일 블록이 없는 것) */ place: string | null }[];
+}
+
+/**
+ * 시간표 위 "해야 할 숙제": 월~금 요일마다 그날 숙제를 한 줄로. 숙제 화면에서 정한 "하는 날"과 시간표 블록을 이어 준다.
+ * 칩을 누르면 체크, 📍는 시간표에서 그 숙제가 붙은 일정(도서관/공부 등).
+ */
+export function HomeworkWeekStrip({
+  days,
+  todayWeekday,
+  onToggle,
+  onEdit,
+  onRegister,
+  hasAny,
+}: {
+  days: WeekStripDay[];
+  todayWeekday: number;
+  onToggle: (date: string, h: KidHomeworkRow) => void;
+  onEdit: (h: KidHomeworkRow) => void;
+  onRegister: () => void;
+  hasAny: boolean;
+}) {
+  if (!hasAny) {
+    return (
+      <section className="mb-3 rounded-3xl bg-white p-4 shadow-sm">
+        <h2 className="text-xl text-sky-600 md:text-2xl">✏️ 해야 할 숙제</h2>
+        <p className="mt-1 font-sans text-base text-stone-500">숙제를 등록하고 하는 요일을 정하면 여기와 시간표에 자동으로 떠요.</p>
+        <button type="button" onClick={onRegister} className="mt-2 h-11 rounded-full bg-sky-100 px-5 text-lg text-sky-700 active:bg-sky-200">
+          숙제 등록하기
+        </button>
+      </section>
+    );
+  }
+  return (
+    <section className="mb-3 rounded-3xl bg-white p-3 shadow-sm md:p-4" aria-label="해야 할 숙제">
+      <h2 className="mb-1 flex items-baseline gap-2 text-xl text-sky-600 md:text-2xl">
+        <span className="whitespace-nowrap">✏️ 해야 할 숙제</span> <span className="hidden font-sans text-sm text-stone-400 sm:inline">눌러서 체크 · 📍는 시간표에서 하는 곳</span>
+      </h2>
+      <ul className="space-y-1">
+        {days.map((d) => (
+          <li key={d.weekday} className={`flex items-start gap-2 rounded-2xl px-1 py-0.5 ${d.weekday === todayWeekday ? 'bg-rose-50' : ''}`}>
+            <span className="mt-1.5 w-7 shrink-0 text-center text-lg text-rose-500 md:text-xl">{WEEKDAY_LABEL[d.weekday]}</span>
+            <div className="flex min-w-0 flex-1 flex-wrap gap-1.5">
+              {d.entries.length === 0 ? (
+                <span className="mt-1.5 font-sans text-base text-stone-400">숙제 없음</span>
+              ) : (
+                d.entries.map((e) => (
+                  <span key={e.homework.id} className={`flex min-h-11 items-center rounded-full border-2 text-base md:text-lg ${e.done ? 'border-emerald-200 bg-emerald-50 text-stone-400 line-through' : 'border-sky-200 bg-sky-50 text-stone-800'}`}>
+                    <button type="button" aria-pressed={e.done} aria-label={`${e.homework.name} ${e.done ? '체크 풀기' : '했어요 체크'}`} onClick={() => onToggle(d.date, e.homework)} className="flex min-h-11 items-center gap-1 pr-1 pl-3">
+                      <span>{e.done ? '✅' : '⬜'}</span>
+                    </button>
+                    <button type="button" onClick={() => onEdit(e.homework)} className="min-h-11 min-w-0 pr-3 text-left leading-tight">
+                      {e.homework.emoji} {e.homework.name}
+                      {e.memo && <span className="ml-1 font-sans text-sm text-sky-700 no-underline">{e.memo}</span>}
+                      {e.place && <span className="ml-1 font-sans text-xs text-stone-500 no-underline">📍{e.place}</span>}
+                    </button>
+                  </span>
+                ))
+              )}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}

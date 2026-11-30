@@ -51,7 +51,7 @@ export const HarinPoster = forwardRef<
 
   const sorted = useMemo(() => [...blocks].sort((a, b) => a.block.weekday - b.block.weekday || toMinutes(a.block.startTime) - toMinutes(b.block.startTime)), [blocks]);
   const sig = useMemo(
-    () => JSON.stringify(blocks.map((g) => [g.block.id, g.block.startTime, g.block.endTime, g.look.name, g.look.place, (g.items ?? []).map((i) => [i.title, i.minutes, g.itemNotes?.get(i.id) ?? ''])])),
+    () => JSON.stringify(blocks.map((g) => [g.block.id, g.block.startTime, g.block.endTime, g.look.name, g.look.place, (g.items ?? []).map((i) => [i.title, i.minutes, g.itemNotes?.get(i.id) ?? '']), (g.autoHomework ?? []).map((h) => [h.id, h.name, h.minutes, h.memo, h.done])])),
     [blocks],
   );
 
