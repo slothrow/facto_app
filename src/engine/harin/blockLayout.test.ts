@@ -22,11 +22,29 @@ describe('블록 안 줄 계산', () => {
   it('높이가 충분하면 숙제를 모두 보인다', () => {
     expect(planBlockText({ heightPx: 120, font: phone, itemCount: 3 })).toMatchObject({ showTime: true, fit: 3, more: 0 });
   });
-  it('모자라면 "+N개 더"를 위해 한 줄을 남기고 나머지를 센다', () => {
-    const p = planBlockText({ heightPx: 60, font: phone, itemCount: 4 });
-    expect(p.showTime).toBe(true);
+  it('60분 블록(폰 58px) 숙제 2개 → 시간 줄 없음 + 숙제 2개 + "+N개 더" 없음', () => {
+    expect(planBlockText({ heightPx: 58, font: phone, itemCount: 2 })).toEqual({ mode: 'full', showTime: false, fit: 2, more: 0 });
+  });
+  it('60분 블록 숙제 4개 → 시간 줄 없음 + 들어가는 만큼 + "+N개 더"', () => {
+    const p = planBlockText({ heightPx: 58, font: phone, itemCount: 4 });
+    expect(p.showTime).toBe(false);
+    expect(p.fit).toBeGreaterThan(0);
     expect(p.fit + p.more).toBe(4);
     expect(p.more).toBeGreaterThan(0);
+  });
+  it('숙제 0개 → 시간 줄 있음', () => {
+    expect(planBlockText({ heightPx: 58, font: phone, itemCount: 0 })).toEqual({ mode: 'full', showTime: true, fit: 0, more: 0 });
+  });
+  it('숙제가 시간 줄까지 다 들어가면 시간 줄도 보인다(높이가 충분할 때)', () => {
+    expect(planBlockText({ heightPx: 70, font: phone, itemCount: 2 })).toEqual({ mode: 'full', showTime: true, fit: 2, more: 0 });
+  });
+  it('폰·태블릿·PC 모두 같은 규칙: 숙제가 다 안 들어가면 시간 줄을 뺀다', () => {
+    const tablet = { name: 13.5, time: 11.3, item: 11.7, min: 10.4 };
+    for (const [font, h] of [[phone, 58], [tablet, 60 * 1.06 - 2], [pc, 60 * 1.12 - 2]] as const) {
+      const p = planBlockText({ heightPx: h, font, itemCount: 3 });
+      if (p.fit + p.more === 3 && p.more === 0 && p.showTime) continue; // 다 들어가면 시간도 보임
+      expect(p.showTime).toBe(false);
+    }
   });
   it('PC 글자에서도 합이 맞는다', () => {
     for (const h of [50, 70, 90, 140]) {

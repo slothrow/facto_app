@@ -21,6 +21,7 @@ export function SettingsSheet({ initial, currentId, onOpenTimetable, onClose }: 
   const [stack, setStack] = useState<Screen[]>([initial]);
   const screen = stack[stack.length - 1];
   const nav: Nav = {
+    timetableId: currentId,
     go: (s) => setStack((st) => [...st, s]),
     back: () => (stack.length <= 1 ? onClose() : setStack((st) => st.slice(0, -1))),
     close: onClose,

@@ -2,7 +2,7 @@
 import { useState } from 'react';
 import { useRoster } from '../../../app/RosterContext.tsx';
 import { ConfirmDialog } from '../../../components/ui.tsx';
-import { BLOCK_SHORT_MAX, DEFAULT_TRAVEL, charCount, clipChars, mainTimetable } from '../../../engine/harin/index.ts';
+import { BLOCK_SHORT_MAX, DEFAULT_TRAVEL, charCount, clipChars } from '../../../engine/harin/index.ts';
 import { newId, type KidActivityRow } from '../../../storage/rosterTypes.ts';
 import { ACADEMY_PALETTE, academyPalette } from '../harinTheme.ts';
 import { WEEKDAY_LABEL, activityUseCount } from '../harinModel.ts';
@@ -16,7 +16,7 @@ const sortedActs = (acts: KidActivityRow[]) => [...acts].sort((a, b) => a.sort -
 export function ActivityList({ nav }: { nav: Nav }) {
   const { roster } = useRoster();
   const acts = sortedActs(roster.kidActivities);
-  const mainId = mainTimetable(roster.kidTimetables)?.id;
+  const mainId = nav.timetableId;
   return (
     <>
       <NavBar title="학원" onBack={nav.back} />

@@ -3,7 +3,7 @@ import { DndContext, MouseSensor, TouchSensor, closestCenter, useDraggable, useD
 import { useRef, useState } from 'react';
 import { useRoster } from '../../../app/RosterContext.tsx';
 import { ConfirmDialog } from '../../../components/ui.tsx';
-import { HOMEWORK_SHORT_MAX, HOMEWORK_SUBJECTS, charCount, clipChars, findKidCategory, homeworkShort, mainTimetable, subjectOf } from '../../../engine/harin/index.ts';
+import { HOMEWORK_SHORT_MAX, HOMEWORK_SUBJECTS, charCount, clipChars, findKidCategory, homeworkShort, subjectOf } from '../../../engine/harin/index.ts';
 import { newId, type KidHomeworkRow, type KidSubject } from '../../../storage/rosterTypes.ts';
 import { HARIN_COLORS as C, paletteOf } from '../harinTheme.ts';
 import { homeworkPlaces } from '../harinModel.ts';
@@ -23,7 +23,7 @@ export function HomeworkList({ nav }: { nav: Nav }) {
   const [query, setQuery] = useState('');
   const [dragId, setDragId] = useState<string | null>(null);
   const justDragged = useRef(0);
-  const mainId = mainTimetable(roster.kidTimetables)?.id ?? null;
+  const mainId = nav.timetableId;
   const placesOf = (id: string) => homeworkPlaces({ homeworkId: id, timetableId: mainId, blocks: roster.kidBlocks, items: roster.kidBlockItems, activities: roster.kidActivities, categories: roster.kidCategories, weekend: roster.kidWeekendItems });
   const q = query.trim();
   const shown = q ? list.filter((h) => h.name.includes(q) || (h.shortName ?? '').includes(q)) : list;

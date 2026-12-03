@@ -88,7 +88,7 @@ export function BlockBox({
       if (height < iconMinH) return setIconOn(false);
       const r = root.getBoundingClientRect();
       const ic = { left: r.right - 2 - iconPx * 1.1, top: r.bottom - 1 - iconPx * 1.1, right: r.right - 2, bottom: r.bottom - 1 };
-      const hit = Array.from(root.querySelectorAll<HTMLElement>('[data-line] > span')).some((el) => {
+      const hit = Array.from(root.querySelectorAll<HTMLElement>('[data-line] > span, [data-line] > small')).some((el) => {
         const t = el.getBoundingClientRect();
         return t.right > ic.left && t.left < ic.right && t.bottom > ic.top && t.top < ic.bottom;
       });
@@ -117,7 +117,7 @@ export function BlockBox({
       <Fit line="name" size={font.name} weight={700} className="tracking-[-0.03em]">
         {g.look.shortName}
       </Fit>
-      <TimeLine start={g.startTime} end={g.endTime} size={font.time} />
+      {plan.showTime && <TimeLine start={g.startTime} end={g.endTime} size={font.time} />}
       {shown.length > 0 && (
         <ul style={{ listStyle: 'none', margin: '2px 0 0', padding: 0 }}>
           {shown.map((it) =>
