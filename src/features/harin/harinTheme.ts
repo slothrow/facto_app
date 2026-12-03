@@ -119,13 +119,13 @@ export interface HarinScale {
   icon: number;
 }
 
-const PHONE: HarinScale = { size: 'phone', font: { name: 11.5, time: 9.5, item: 10, min: 8, day: 15, summary: 10.5, axis: 10.5 }, ppm: 1.0, axisW: 28, gap: 3, icon: 22 };
-const PC: HarinScale = { size: 'pc', font: { name: 15, time: 12.5, item: 13, min: 11.5, day: 17, summary: 11.5, axis: 12 }, ppm: 1.12, axisW: 44, gap: 6, icon: 34 };
+const PHONE: HarinScale = { size: 'phone', font: { name: 11.5, time: 9.5, item: 10, min: 8, day: 15, summary: 10.5, axis: 10.5 }, ppm: 1.35, axisW: 28, gap: 3, icon: 22 };
+const PC: HarinScale = { size: 'pc', font: { name: 15, time: 12.5, item: 13, min: 11.5, day: 17, summary: 11.5, axis: 12 }, ppm: 1.5, axisW: 44, gap: 6, icon: 34 };
 const r1 = (n: number) => Math.round(n * 10) / 10;
 const TABLET: HarinScale = {
   size: 'tablet',
   font: Object.fromEntries(Object.entries(PC.font).map(([k, v]) => [k, r1(v * 0.9)])) as HarinScale['font'],
-  ppm: 1.06,
+  ppm: 1.4,
   axisW: 40,
   gap: 5,
   icon: 30,

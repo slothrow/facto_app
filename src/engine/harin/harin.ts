@@ -17,7 +17,15 @@ const IN_START = toMinutes(INPUT_START);
 const IN_END = toMinutes(INPUT_END);
 
 export type BlockLike = Pick<KidBlockRow, 'id' | 'weekday' | 'startTime' | 'endTime'>;
-type ActivityLike = Pick<KidActivityRow, 'id' | 'travelMinutes' | 'isHome'>;
+type ActivityLike = Pick<KidActivityRow, 'id' | 'travelMinutes' | 'isHome'> & { travelMode?: 'both' | 'before' | 'after' };
+
+/** 학원 기본 이동 시간(한쪽): 이동 방향이 그쪽을 빼면 0 */
+export function baseTravel(activity: ActivityLike | undefined, side: 'before' | 'after'): number {
+  if (!activity || activity.isHome) return 0;
+  const mode = activity.travelMode ?? 'both';
+  if (mode !== 'both' && mode !== side) return 0;
+  return activity.travelMinutes;
+}
 
 export const durationOf = (b: Pick<KidBlockRow, 'startTime' | 'endTime'>) => toMinutes(b.endTime) - toMinutes(b.startTime);
 
@@ -42,8 +50,7 @@ export interface TravelBlock {
 export function travelOf(block: KidBlockRow, activity: ActivityLike | undefined, side: 'before' | 'after'): number {
   const ov = side === 'before' ? block.travelBeforeOverride : block.travelAfterOverride;
   if (ov !== null && ov !== undefined) return ov;
-  if (!activity || activity.isHome) return 0;
-  return activity.travelMinutes;
+  return baseTravel(activity, side);
 }
 
 /**
@@ -80,9 +87,11 @@ export function buildTravelBlocks(blocks: KidBlockRow[], activities: ActivityLik
       const before = travelOf(b, act, 'before');
       if (prev && isOut(prev) && isOut(b)) {
         // 연속인지는 학원 기본 이동 시간으로 판단한다(override는 길이만 바꾼다. "이번만 이동 없음"이 사이 이동을 없애게)
-        const prevBase = actById.get(prev.activityId!)?.travelMinutes ?? 0;
+        const prevBase = baseTravel(actById.get(prev.activityId!), 'after');
+        const curBase = baseTravel(act, 'before');
         const gap = toMinutes(b.startTime) - toMinutes(prev.endTime);
-        if (gap < prevBase + (act?.travelMinutes ?? 0)) {
+        // 두 학원 모두 사이 이동이 실제로 있을 때만 하나로 합친다(한쪽만 이동하는 학원이면 각자 계산)
+        if (prevBase > 0 && curBase > 0 && gap < prevBase + curBase) {
           mergedAfter.add(prev.id);
           if (before > 0) {
             const s = toMinutes(prev.endTime);

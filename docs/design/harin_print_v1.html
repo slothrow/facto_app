@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>하린 시간표 — A4 인쇄 시안 v1</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<link href="https://fonts.googleapis.com/css2?family=Jua&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#FBF8F3;--line:#E6DFD4;--line2:#F1ECE4;--ink:#2B2622;--ink2:#6E655D;--ink3:#9A9088;--accent:#E0607E}
+*{box-sizing:border-box}
+body{margin:0;background:#D9D4CC;font-family:Pretendard,system-ui,sans-serif;color:var(--ink)}
+.page-h{padding:22px 16px 4px;text-align:center}
+.page-h h1{margin:0 0 6px;font-size:21px}
+.page-h p{margin:0 auto;font-size:13.5px;color:#444;line-height:1.6;max-width:820px}
+.stage{display:flex;flex-wrap:wrap;gap:28px;justify-content:center;align-items:flex-start;padding:18px 16px}
+.cap{font-size:13px;color:#444;text-align:center;margin-top:8px;line-height:1.5;max-width:480px}
+/* A4 = 794×1123 css px(96dpi). 화면에서는 0.6배로 보여 줌 */
+.paper{width:476px;height:674px;position:relative;overflow:hidden;box-shadow:0 8px 24px rgba(0,0,0,.2);background:#fff}
+.a4{width:794px;height:1123px;transform:scale(.6);transform-origin:0 0;position:absolute;left:0;top:0;padding:34px 34px 30px;display:flex;flex-direction:column;background:#fff}
+.tt{font-family:Jua;font-size:40px;color:var(--accent);text-align:center;line-height:1.1}
+.sub{text-align:center;font-size:14px;color:var(--ink3);margin:4px 0 12px}
+.pgno{position:absolute;right:34px;top:30px;font-size:12px;color:var(--ink3)}
+.cont{font-family:Jua;font-size:22px;color:var(--accent);margin-bottom:8px}
+.cont small{font-family:Pretendard;font-size:12px;color:var(--ink3);margin-left:8px}
+.head{display:flex;gap:6px;margin-bottom:5px}
+.head .ax{width:34px}
+.head .d{flex:1;text-align:center}
+.head .d b{display:block;font-size:20px;font-weight:800}
+.head .d span{font-size:11.5px;color:var(--ink3)}
+.head .d span em{font-style:normal;color:#7A5A00;font-weight:700}
+.grid{display:flex;gap:6px}
+.axis{width:34px;position:relative}
+.axis span{position:absolute;right:4px;transform:translateY(-50%);font-size:11.5px;color:var(--ink3)}
+.col{flex:1;position:relative;border:1px solid var(--line);border-radius:10px;background:#fff}
+.hl{position:absolute;left:0;right:0;border-top:1px solid var(--line2)}
+.b{position:absolute;left:2px;right:2px;border-radius:7px;padding:3px 5px;overflow:hidden;line-height:1.2}
+.b .n{font-size:13px;font-weight:800;letter-spacing:-.5px;white-space:nowrap}
+.b .tm{font-size:10.5px;font-weight:600;white-space:nowrap}
+.b .ic{position:absolute;right:4px;top:3px;font-size:17px;line-height:1}
+.b ul{list-style:none;margin:2px 0 0;padding:0}
+.b li{display:flex;justify-content:space-between;font-size:11.5px;font-weight:700;letter-spacing:-.5px;white-space:nowrap;background:rgba(255,255,255,.65);border-radius:4px;padding:0 4px;margin-top:1px}
+.b li small{font-size:10px;font-weight:800}
+.b.one{display:flex;align-items:center;gap:4px;padding-top:0;padding-bottom:0}
+.b.one .ic{position:static;margin-left:auto;font-size:13px}
+.b.one .n{font-size:12px}.b.one .tm{font-size:10px}
+.trv{position:absolute;left:2px;right:2px;border-radius:6px;border:1px dashed #CFC6BA;color:var(--ink3);font-size:10px;display:flex;align-items:center;justify-content:center}
+.wk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.wk .c{border:1px solid var(--line);border-radius:10px;padding:7px 9px;position:relative}
+.wk .c b{font-size:15px}
+.wk .tot{position:absolute;right:10px;top:8px;font-size:12px;color:#7A5A00;font-weight:800}
+.wg{display:grid;grid-template-columns:1fr 1fr;gap:4px;margin-top:5px}
+.wg span{background:#FFF0C4;color:#5A4200;border-radius:5px;font-size:11.5px;font-weight:700;padding:2px 6px;display:flex;justify-content:space-between}
+.wkh{font-size:13px;font-weight:800;color:var(--ink2);margin-top:12px;display:flex;justify-content:space-between}
+.wkh em{font-style:normal;color:#7A5A00}
+.leg{margin-top:auto;display:flex;flex-wrap:wrap;justify-content:center;gap:4px 12px;font-size:11.5px;color:var(--ink2);padding-top:8px}
+.leg i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid rgba(0,0,0,.12)}
+/* 인쇄 설정 시트 (PC) */
+.dlg{width:380px;background:#fff;border-radius:18px;box-shadow:0 10px 30px rgba(0,0,0,.18);padding:18px}
+.dlg h3{margin:0 0 4px;font-size:18px}
+.dlg .s{font-size:13px;color:var(--ink2);margin-bottom:14px}
+.opt{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;display:flex;gap:10px;align-items:flex-start}
+.opt.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt .r{width:18px;height:18px;border-radius:50%;border:2px solid #CFC6BA;margin-top:2px;flex-shrink:0}
+.opt.on .r{border:5px solid var(--ink)}
+.opt b{display:block;font-size:14.5px}
+.opt span{font-size:12.5px;color:var(--ink2)}
+.row{display:flex;justify-content:space-between;align-items:center;padding:10px 2px;border-top:1px solid var(--line2);font-size:14px}
+.sw{width:42px;height:26px;border-radius:999px;background:#E4DED6;position:relative}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.acts{display:flex;gap:8px;margin-top:12px}
+.acts b{flex:1;height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:15px}
+.acts .g{background:#F4F1EC;color:var(--ink2);flex:0 0 90px}
+.acts .p{background:var(--accent);color:#fff}
+.note{max-width:1000px;margin:4px auto 30px;padding:0 16px;font-size:13.5px;color:#333;line-height:1.65}
+.note ul{margin:4px 0 0;padding-left:20px}
+</style>
+</head>
+<body>
+<div class="page-h">
+  <h1>A4 인쇄 시안 v1</h1>
+  <p>PC에서 [이미지 저장] 시트 → <b>[인쇄]</b>. 이미지와 같은 "하린이용" 모양을 A4 세로에 맞춘 것. 흰 종이 기준(바탕 크림색은 빼서 잉크 절약), 블록 색은 유지. 학기처럼 짧으면 1장, 방학처럼 길면 <b>자동으로 2장(오전 / 오후)</b>. 가짜 데이터입니다.</p>
+</div>
+<div class="stage">
+  <div><div class="dlg">
+    <h3>인쇄</h3><div class="s">26.12월 시간표 · A4 세로</div>
+    <div class="opt on"><i class="r"></i><div><b>자동 (추천)</b><span>숙제가 다 보이게. 한 장에 안 들어가면 오전·오후 2장으로 나눠요</span></div></div>
+    <div class="opt"><i class="r"></i><div><b>한 장에 맞추기</b><span>글자가 작아질 수 있고, 다 안 들어간 숙제는 "+N개"</span></div></div>
+    <div class="row"><span>바탕색까지 인쇄</span><span class="sw"></span></div>
+    <div class="acts"><b class="g">취소</b><b class="p">인쇄</b></div>
+    <div style="font-size:12px;color:var(--ink3);margin-top:10px">누르면 브라우저 인쇄 창이 열려요. PDF로 저장도 거기서 할 수 있어요.</div>
+  </div><div class="cap">① PC 인쇄 설정(이미지 저장 시트 안 [인쇄] 버튼). 옵션은 두 개뿐.</div></div>
+
+  <div><div class="paper"><div class="a4" id="p1"></div></div><div class="cap">② 학기 시간표(1:00~11:00) — A4 한 장. 숙제 "N분", 아이콘, 짧은 블록 한 줄, 주말 칸·범례까지.</div></div>
+</div>
+<div class="stage">
+  <div><div class="paper"><div class="a4" id="v1"></div></div><div class="cap">③ 방학 시간표(아침 8시~밤 10시 40분) — 1장째. 제목·요일 머리글 있음.</div></div>
+  <div><div class="paper"><div class="a4" id="v2"></div></div><div class="cap">④ 2장째: 이어지는 시간 + 주말 숙제 + 범례. 두 장의 1시간 높이가 같고, 요일 머리글을 다시 보여 줘서 위아래로 붙이면 한 장처럼 읽힘. 나누는 시각은 블록이 잘리지 않는 자리 중 두 장이 고르게 차는 곳으로 자동.</div></div>
+</div>
+<div class="note">
+<b>인쇄 규칙</b>
+<ul>
+<li>그림(PNG)을 찍는 게 아니라 <b>글자 그대로 인쇄</b>(선명함). 이미지와 같은 블록 규칙: 아이콘 또렷, 숙제 "이름 … N분", 짧은 블록 "이름 시각 아이콘".</li>
+<li>크기(A4 794×1123 기준): 제목 40, 요일 20, 블록 이름 13 굵게, 숙제 11.5 굵게, 시간 10.5, 눈금 11.5. 9pt 아래로는 줄이지 않음.</li>
+<li>자동: 숙제가 다 들어가는 1분당 높이로 그려 보고, 한 장을 넘으면 2장으로 나눔. <b>두 장은 같은 1분당 높이</b>(종이를 채우는 만큼 크게), 나누는 곳은 블록이 걸치지 않는 시각 중 두 장이 고르게 차는 곳. 2장으로도 안 되면 그때만 줄이고 "+N개".</li>
+<li>이동은 종이에서 빗금 대신 점선 테두리(인쇄 시 빗금이 지저분해짐).</li>
+<li>폰에는 [인쇄] 버튼을 두지 않음(PC 전용).</li>
+</ul>
+</div>
+<script>
+const P={school:['#ECE7DE','#5E554B','#463F37'],sky:['#D7E8F8','#24527F','#183E63'],mint:['#CDEDE6','#1F6658','#154B40'],lilac:['#E2DDF7','#4B3F8F','#372D6E'],peach:['#FBDCD6','#8A3A2E','#6B2A20'],lime:['#E3F0CF','#4A6A1F','#364F14'],study:['#FFF0C4','#7A5A00','#5A4200'],meal:['#FBE1D3','#8A4325','#6B311A'],rest:['#DDF0DF','#2F6A38','#215029'],sleep:['#E3E7EE','#47526A','#343D52']};
+const T=s=>{const[h,m]=s.split(':').map(Number);return h*60+m};
+const tm=s=>{const [hh,mm]=s.split(':');const n=+hh>12?+hh-12:+hh;return n+':'+mm};
+const SEM=[
+ [['13:00','13:50','school','학교','🏫'],['13:50','14:10','trv'],['14:10','15:00','sky','피아노','🎹'],['15:00','15:20','trv'],['15:30','17:00','study','도서관','📚',[['영어단어',30],['수학익힘',20],['독서록',30]]],['17:30','18:00','meal','저녁','🍽️'],['18:00','19:00','rest','자유','🧸'],['19:30','20:20','lime','화상영어','💻'],['20:30','21:30','study','숙제','✏️',[['일기',20],['연산',20]]],['21:30','21:50','sleep','씻기','🛁'],['22:00','22:30','sleep','잘준비','🌙']],
+ [['13:00','14:40','school','학교','🏫'],['14:40','15:00','trv'],['15:00','16:30','mint','미술','🎨'],['16:30','16:50','trv'],['17:00','17:20','meal','간식','🍪'],['17:20','18:30','study','도서관','📚',[['영어단어',30],['독서록',30]]],['18:30','19:00','meal','저녁','🍽️'],['19:30','20:30','study','숙제','✏️',[['수학익힘',30],['일기',20]]],['21:00','21:20','sleep','씻기','🛁'],['22:00','22:30','sleep','잘준비','🌙']],
+ [['13:00','13:50','school','학교','🏫'],['14:10','14:30','trv'],['14:30','16:00','lilac','라포영어','🔤',[['영어숙제',40]]],['16:00','16:20','trv'],['16:20','17:00','rest','휴식','🧸'],['17:00','18:00','study','도서관','📚',[['연산',20],['독서',20]]],['18:00','18:30','meal','저녁','🍽️'],['19:00','19:50','peach','수영','🏊'],['20:20','20:40','sleep','씻기','🛁'],['20:50','21:50','study','숙제','✏️',[['일기',20],['독서',20]]]],
+ [['13:00','14:40','school','학교','🏫'],['14:40','15:00','trv'],['15:00','16:30','mint','미술','🎨'],['16:30','16:50','trv'],['17:00','18:00','study','도서관','📚',[['영어단어',30],['수학익힘',30]]],['18:00','18:30','meal','저녁','🍽️'],['19:30','20:20','lime','화상영어','💻'],['20:30','21:30','study','숙제','✏️',[['일기',20],['연산',20]]],['21:30','21:50','sleep','씻기','🛁']],
+ [['13:00','13:50','school','학교','🏫'],['13:50','14:10','trv'],['14:10','15:00','sky','피아노','🎹'],['15:00','15:20','trv'],['15:30','16:30','study','도서관','📚',[['독서록',30],['영어단어',30]]],['16:30','18:00','rest','자유','🧸'],['18:00','18:30','meal','저녁','🍽️'],['19:00','21:00','rest','가족영화','🎬'],['21:30','21:50','sleep','씻기','🛁']],
+];
+// 방학: 8:00~22:30
+const VAC=[0,1,2,3,4].map(i=>{
+  const ac=[['sky','피아노','🎹'],['mint','미술','🎨'],['lilac','라포영어','🔤'],['mint','미술','🎨'],['sky','피아노','🎹']][i];
+  return [['8:00','8:30','meal','아침','🍚'],['8:40','10:10','study','숙제','✏️',i%2?[['수학익힘',30],['연산',20],['일기',20]]:[['영어단어',30],['독서록',30],['연산',20]]],['10:10','10:40','rest','쉬기','🧸'],['10:40','11:00','trv'],['11:00','12:20','study','도서관','📚',[['독서',40],['영어숙제',30]]],['12:20','12:40','trv'],['12:40','13:20','meal','점심','🍽️'],
+   ['13:40','14:00','trv'],['14:00','15:30',ac[0],ac[1],ac[2],i===2?[['영어숙제',30]]:null],['15:30','15:50','trv'],['16:00','17:30','rest',i===4?'가족외출':'자유','🧸'],['17:30','18:00','meal','간식','🍪'],['18:00','19:00','peach','수영','🏊'],['19:10','19:40','meal','저녁','🍽️'],['20:00','20:50','study','숙제','✏️',[['일기',20],['수학익힘',30]]],['21:00','21:20','sleep','씻기','🛁'],['22:00','22:30','sleep','잘준비','🌙']];
+});
+function render(el,{week,from,to,ppm,title,sub,cont,page,weekend,legend}){
+  const S=T(from),E=T(to),H=(E-S)*ppm;
+  let h=page?`<div class="pgno">${page}</div>`:'';
+  if(title)h+=`<div class="tt">${title}</div><div class="sub">${sub}</div>`;
+  if(cont)h+=`<div class="cont">${cont}</div>`;
+  h+=`<div class="head"><div class="ax"></div>`+week.map((d,i)=>{const hw=d.filter(b=>b[5]).flatMap(b=>b[5]).reduce((s,x)=>s+x[1],0);return `<div class="d"><b>${'월화수목금'[i]}</b>${title?`<span>숙제 <em>${hw}분</em></span>`:''}</div>`}).join('')+`</div>`;
+  h+=`<div class="grid"><div class="axis" style="height:${H}px">`;
+  for(let m=Math.ceil(S/60)*60;m<=E;m+=60){const hr=m/60;h+=`<span style="top:${(m-S)*ppm}px">${hr>12?hr-12:hr}시</span>`}
+  h+=`</div>`;
+  week.forEach(d=>{
+    h+=`<div class="col" style="height:${H}px">`;
+    for(let m=Math.ceil(S/60)*60;m<E;m+=60) if(m>S) h+=`<div class="hl" style="top:${(m-S)*ppm}px"></div>`;
+    for(const b of d){
+      const s=T(b[0]),e=T(b[1]); if(e<=S||s>=E)continue;
+      const top=(s-S)*ppm,ht=(e-s)*ppm,len=e-s;
+      if(b[2]==='trv'){h+=`<div class="trv" style="top:${top+1}px;height:${ht-2}px">이동</div>`;continue}
+      const [bg,ink,ink2]=P[b[2]];const st=`top:${top+1}px;height:${ht-2}px;background:${bg};color:${ink2};border:1px solid ${ink}40`;
+      if(len<=30){h+=`<div class="b one" style="${st}"><span class="n">${b[3]}</span><span class="tm">${tm(b[0])}</span><span class="ic">${b[4]}</span></div>`;continue}
+      let inner=`<span class="ic">${b[4]}</span><div class="n">${b[3]}</div><div class="tm">${tm(b[0])}~${tm(b[1])}</div>`;
+      if(b[5])inner+='<ul>'+b[5].map(([n,m])=>`<li><span>${n}</span><small>${m}분</small></li>`).join('')+'</ul>';
+      h+=`<div class="b" style="${st}">${inner}</div>`;
+    }
+    h+=`</div>`;
+  });
+  h+=`</div>`;
+  if(weekend)h+=`<div class="wkh"><span>주말 숙제</span><em>총 120분</em></div><div class="wk" style="margin-top:6px"><div class="c"><b>토</b><span class="tot">숙제 80분</span><div class="wg"><span>영어단어<small>30분</small></span><span>독서록<small>30분</small></span><span>연산<small>20분</small></span></div></div><div class="c"><b>일</b><span class="tot">숙제 40분</span><div class="wg"><span>일기<small>20분</small></span><span>수학익힘<small>20분</small></span></div></div></div>`;
+  if(legend)h+=`<div class="leg"><span><i style="background:#ECE7DE"></i>학교</span><span><i style="background:#D7E8F8"></i>피아노</span><span><i style="background:#CDEDE6"></i>미술</span><span><i style="background:#E2DDF7"></i>라포영어</span><span><i style="background:#FBDCD6"></i>수영</span><span><i style="background:#FFF0C4"></i>숙제</span><span><i style="background:#FBE1D3"></i>식사</span><span><i style="background:#DDF0DF"></i>휴식</span><span><i style="border:1px dashed #999;background:#fff"></i>이동</span></div>`;
+  document.getElementById(el).innerHTML=h;
+}
+render('p1',{week:SEM,from:'13:00',to:'23:00',ppm:1.32,title:'26.12월 시간표',sub:'12/1 ~ 12/23 학기',weekend:true,legend:true});
+render('v1',{week:VAC,from:'8:00',to:'15:50',ppm:1.85,title:'4학년 겨울방학 시간표',sub:'12/24 ~ 2/28 · 오전 8시 ~ 오후 3시 50분',page:'1 / 2'});
+render('v2',{week:VAC,from:'15:50',to:'22:40',ppm:1.85,cont:'4학년 겨울방학 시간표 <small>오후 3시 50분 ~ 밤 10시 40분</small>',page:'2 / 2',weekend:true,legend:true});
+</script>
+</body>
+</html>

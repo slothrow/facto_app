@@ -73,6 +73,8 @@ export function EntrySheet({
   const [newAcademy, setNewAcademy] = useState<string | null>(null);
 
   const isStudy = Boolean(cat && studyCat && cat.id === studyCat.id);
+  // 숙제 칩: 숙제 종류, 또는 학원·장소를 고른 뒤(학원·도서관 안에서 숙제를 하는 경우). 학원 수업 시간은 고정이라 숙제 길이로 늘리지 않는다
+  const showHw = isStudy || Boolean(cat?.isActivity && activityId);
   const chosenHw = homeworks.filter((h) => hwIds.includes(h.id));
   const hwSum = chosenHw.reduce((m, h) => m + (h.minutes ?? 0), 0);
   const startS = fromMinutes(start);
@@ -82,7 +84,7 @@ export function EntrySheet({
   const pickHw = (id: string) => {
     const next = hwIds.includes(id) ? hwIds.filter((x) => x !== id) : [...hwIds, id];
     setHwIds(next);
-    if (!touched && !edit) setEnd(Math.min(range.end, start + lengthForHomeworks(homeworks.filter((h) => next.includes(h.id)), cat?.defaultMinutes ?? 50)));
+    if (isStudy && !touched && !edit) setEnd(Math.min(range.end, start + lengthForHomeworks(homeworks.filter((h) => next.includes(h.id)), cat?.defaultMinutes ?? 50)));
   };
   const pickCat = (c: KidCategoryRow) => {
     setCat(c);
@@ -105,7 +107,7 @@ export function EntrySheet({
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
   };
 
-  const form: EntryForm | null = cat ? { category: cat, activityId: cat.isActivity ? activityId : null, title, shortName, homeworkIds: isStudy ? hwIds : [], memos, days, start: startS, end: endStr } : null;
+  const form: EntryForm | null = cat ? { category: cat, activityId: cat.isActivity ? activityId : null, title, shortName, homeworkIds: showHw ? hwIds : [], memos, days, start: startS, end: endStr } : null;
   const checks = useMemo(
     () => (form ? checkDays({ blocks, ignoreId: edit?.id, days, start: startS, end: endStr, limit: range }) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -161,7 +163,7 @@ export function EntrySheet({
 
       {needsActivity && (
         <>
-          <Label>학원</Label>
+          <Label>학원·장소</Label>
           <div className="flex flex-wrap gap-1.5">
             {[...activities].sort((a, b) => a.sort - b.sort).map((a) => (
               <button key={a.id} type="button" aria-pressed={activityId === a.id} onClick={() => setActivityId(a.id)} className={chip(activityId === a.id)}>
@@ -170,11 +172,11 @@ export function EntrySheet({
             ))}
             {newAcademy === null ? (
               <button type="button" onClick={() => setNewAcademy('')} className={chip(false)}>
-                ＋ 새 학원
+                ＋ 새 학원·장소
               </button>
             ) : (
               <span className="flex w-full items-center gap-1.5">
-                <input autoFocus value={newAcademy} maxLength={30} onChange={(e) => setNewAcademy(e.target.value)} placeholder="학원 이름" className="h-10 min-w-0 flex-1 rounded-xl border border-[#EDE7DD] px-3 text-[15px]" />
+                <input autoFocus value={newAcademy} maxLength={30} onChange={(e) => setNewAcademy(e.target.value)} placeholder="학원·장소 이름" className="h-10 min-w-0 flex-1 rounded-xl border border-[#EDE7DD] px-3 text-[15px]" />
                 <button
                   type="button"
                   disabled={!newAcademy.trim()}
@@ -195,9 +197,9 @@ export function EntrySheet({
         </>
       )}
 
-      {isStudy && (
+      {showHw && (
         <>
-          <Label>할 숙제 (여러 개 선택 · 이름 옆은 예상 시간)</Label>
+          <Label>{isStudy ? '할 숙제 (여러 개 선택 · 이름 옆은 예상 시간)' : '여기서 할 숙제 (선택 · 안 골라도 돼요)'}</Label>
           {homeworks.length > 8 && (
             <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="숙제 찾기" className="mb-1.5 h-10 w-full rounded-xl border border-[#EDE7DD] px-3 text-[15px]" />
           )}
@@ -296,7 +298,7 @@ export function EntrySheet({
       </div>
 
       <p className="mt-2 text-[12.5px] text-[#6E655D]" role="status">
-        {isStudy && hwSum > 0 ? `숙제 합계 ${hwSum}분 · ` : ''}칸 {end - start}분 ·{' '}
+        {showHw && hwSum > 0 ? `숙제 합계 ${hwSum}분 · ` : ''}칸 {end - start}분 ·{' '}
         {conflictDays.length === 0 ? `${dayName(days)} 모두 비어 있어요 ✓` : <span className="text-[#C2413C]">{dayName(conflictDays.map((c) => c.day))} 겹쳐요: {conflictDays[0].placement.ok ? '' : conflictDays[0].placement.reason}</span>}
       </p>
       {error && <p className="mt-1 text-[13px] font-semibold text-[#C2413C]">{error}</p>}

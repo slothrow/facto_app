@@ -197,7 +197,7 @@ export function homeworkPlaces(opts: {
   for (const i of opts.items.filter((x) => x.homeworkId === homeworkId)) {
     const b = opts.blocks.find((x) => x.id === i.blockId && x.timetableId === timetableId);
     if (!b) continue;
-    const text = `${WEEKDAY_LABEL[b.weekday]} ${blockLook(b, opts.activities, opts.categories).name}`;
+    const text = `${WEEKDAY_LABEL[b.weekday]} ${blockLook(b, opts.activities, opts.categories).shortName}`;
     if (!parts.some((p) => p.text === text)) parts.push({ order: b.weekday * 10000 + toMinutes(b.startTime), text });
   }
   for (const w of opts.weekend.filter((x) => x.timetableId === timetableId && x.homeworkId === homeworkId)) {

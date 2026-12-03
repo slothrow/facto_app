@@ -5,6 +5,8 @@ import { BottomSheet, Button } from '../../components/ui.tsx';
 import { downloadBlob, renderPng } from '../export/imageExport.ts';
 import { ScaledPreview } from '../export/ScaledPreview.tsx';
 import { HarinPoster, POSTER_HEIGHT, POSTER_WIDTH } from './HarinPoster.tsx';
+import { useHarinScale } from './harinTheme.ts';
+import { PrintDialog } from './print/PrintDialog.tsx';
 
 type PosterProps = Omit<React.ComponentProps<typeof HarinPoster>, 'ref' | 'onHeight'>;
 
@@ -20,6 +22,9 @@ async function waitForJua(sample: string) {
 export function ImageSheet({ poster, onClose }: { poster: PosterProps; onClose: () => void }) {
   const { showToast } = useAppData();
   const [busy, setBusy] = useState(false);
+  const [printOpen, setPrintOpen] = useState(false);
+  // 인쇄는 PC·태블릿(폭 768 이상)에서만. 폰에는 버튼이 없다
+  const canPrint = useHarinScale().size !== 'phone';
   // 숨은 숙제가 많으면 1920보다 길어진다(최대 2400, 포스터가 정한 높이로 저장)
   const [height, setHeight] = useState(POSTER_HEIGHT);
   const ref = useRef<HTMLDivElement | null>(null);
@@ -59,10 +64,15 @@ export function ImageSheet({ poster, onClose }: { poster: PosterProps; onClose: 
             <HarinPoster ref={ref} {...poster} onHeight={setHeight} />
           </ScaledPreview>
         </div>
-        <div className={`grid gap-2 ${canShare ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`grid gap-2 ${[true, canShare, canPrint].filter(Boolean).length === 3 ? 'grid-cols-3' : [true, canShare, canPrint].filter(Boolean).length === 2 ? 'grid-cols-2' : 'grid-cols-1'}`}>
           <Button className="w-full" onClick={() => void run('save')} disabled={busy}>
             {busy ? '만드는 중…' : '폰에 저장'}
           </Button>
+          {canPrint && (
+            <Button className="w-full" onClick={() => setPrintOpen(true)} disabled={busy}>
+              인쇄
+            </Button>
+          )}
           {canShare && (
             <Button variant="primary" className="w-full !bg-[#E0607E]" onClick={() => void run('share')} disabled={busy}>
               공유하기
@@ -70,6 +80,7 @@ export function ImageSheet({ poster, onClose }: { poster: PosterProps; onClose: 
           )}
         </div>
       </div>
+      {printOpen && <PrintDialog poster={poster} onClose={() => setPrintOpen(false)} />}
     </BottomSheet>
   );
 }

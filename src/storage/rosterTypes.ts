@@ -398,6 +398,8 @@ export interface KidActivityRow {
   sort: number;
   /** 시간표 칸에 보일 이름(최대 5자). 비면 이름 앞 5자 */
   shortName?: string | null;
+  /** 이동 방향: both = 가고 오기(기본), before = 가는 길만, after = 오는 길만 */
+  travelMode?: 'both' | 'before' | 'after';
 }
 
 /** 시간표의 한 칸. 이동 블록은 저장하지 않는다 */

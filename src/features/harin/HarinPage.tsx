@@ -511,6 +511,20 @@ export function HarinPage() {
                           </span>
                         </div>
                       ))}
+                      {cards.map((c) => (
+                        <div key={c.day} className="flex justify-between border-b py-[7px] text-[13.5px]" style={{ borderColor: HARIN_COLORS.line2 }}>
+                          <span>{c.day === 6 ? '토요일' : '일요일'}</span>
+                          <span>
+                            숙제 <b>{minutesLong(c.total)}</b>
+                          </span>
+                        </div>
+                      ))}
+                      <div className="flex justify-between py-[9px] text-[14px] font-bold">
+                        <span>이번 주 숙제 합계</span>
+                        <span style={{ color: HARIN_COLORS.studyInk }} data-week-total>
+                          {minutesLong(KID_WEEKDAYS.reduce((m, wd) => m + summaries[wd].homeworkMinutes, 0) + cards.reduce((m, c) => m + c.total, 0))}
+                        </span>
+                      </div>
                       <Legend legend={legend} />
                     </>
                   )}

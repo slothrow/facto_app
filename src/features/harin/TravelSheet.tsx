@@ -1,11 +1,11 @@
-// 이동 블록을 눌렀을 때: 이 블록만 이동 시간 바꾸기 / 이번만 이동 없음 / 기본값으로
+// 이동 블록을 눌렀을 때: 이 블록만 이동 시간 바꾸기 / 이번만 이동 없음 / 기본값으로. 설정 화면과 같은 토큰(harinTheme).
 import { useState } from 'react';
-import { BottomSheet, Button } from '../../components/ui.tsx';
 import { shortTime } from '../../engine/classTime.ts';
-import { travelOf, type TravelBlock } from '../../engine/harin/index.ts';
+import { baseTravel, travelOf, type TravelBlock } from '../../engine/harin/index.ts';
 import type { KidActivityRow, KidBlockRow } from '../../storage/rosterTypes.ts';
+import { HARIN_COLORS as C } from './harinTheme.ts';
+import { Stepper } from './settings/SettingsUI.tsx';
 
-/** 이동 블록 탭: 이 블록만 이동 시간 바꾸기 / 이번만 이동 없음 / 기본값으로 */
 export function TravelSheet({
   travel,
   owner,
@@ -19,41 +19,44 @@ export function TravelSheet({
   onSet: (minutes: number | null) => void;
   onClose: () => void;
 }) {
-  const base = activity && !activity.isHome ? activity.travelMinutes : 0;
+  const base = baseTravel(activity, travel.side);
   const current = travelOf(owner, activity, travel.side);
   const overridden = (travel.side === 'before' ? owner.travelBeforeOverride : owner.travelAfterOverride) !== null;
   const [minutes, setMinutes] = useState(current);
-  const sideText = travel.fromId ? '두 학원 사이 이동' : travel.side === 'before' ? `${activity?.name ?? '학원'} 가는 길` : `${activity?.name ?? '학원'} 끝나고 오는 길`;
+  const name = activity?.name ?? '학원';
+  const sideText = travel.fromId ? '두 학원 사이 이동' : travel.side === 'before' ? `${name} 가는 길` : `${name} 끝나고 오는 길`;
+  const btn = 'h-12 w-full rounded-2xl text-[15px] font-bold';
   return (
-    <BottomSheet title={`🚶 ${sideText}`} onClose={onClose}>
-      <div className="space-y-4">
-        <p className="text-base text-stone-600">
-          {shortTime(travel.startTime)}~{shortTime(travel.endTime)} · {travel.minutes}분
-          {overridden ? ' (이 블록만 바꾼 값)' : ` (학원 기본값 ${base}분)`}
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(30,25,20,.35)]" onClick={onClose}>
+      <div role="dialog" aria-modal="true" aria-label={sideText} className="max-h-[80vh] w-full max-w-[480px] overflow-y-auto rounded-t-[22px] bg-white px-4 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] font-sans shadow-[0_-6px_20px_rgba(0,0,0,.12)]" style={{ color: C.ink }} onClick={(e) => e.stopPropagation()}>
+        <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-[#DDD]" />
+        <h3 className="mb-1 text-[17px] font-bold">{sideText}</h3>
+        <p className="mb-3 text-[13px]" style={{ color: C.ink2 }}>
+          {shortTime(travel.startTime)}~{shortTime(travel.endTime)} · {travel.minutes}분{overridden ? ' (이 블록만 바꾼 값)' : ` (학원·장소 기본값 ${base}분)`}
         </p>
-        {travel.warnings.length > 0 && <p className="rounded-xl bg-amber-50 px-3 py-2 text-base text-amber-800">⚠️ {travel.warnings.join(', ')}</p>}
-        <div className="flex items-center justify-center gap-3">
-          <Button className="w-14 text-2xl" onClick={() => setMinutes((m) => Math.max(5, m - 5))} aria-label="5분 줄이기">
-            −
-          </Button>
-          <span className="w-24 text-center text-3xl font-bold">{minutes}분</span>
-          <Button className="w-14 text-2xl" onClick={() => setMinutes((m) => Math.min(120, m + 5))} aria-label="5분 늘리기">
-            +
-          </Button>
+        {travel.warnings.length > 0 && (
+          <p className="mb-3 rounded-xl px-3 py-2 text-[13px]" style={{ background: '#FFF3D6', color: '#7A5A00' }}>
+            {travel.warnings.join(', ')}
+          </p>
+        )}
+        <div className="mb-3 flex justify-center">
+          <Stepper label="이동 시간" value={`${minutes}분`} onMinus={() => setMinutes((m) => Math.max(5, m - 5))} onPlus={() => setMinutes((m) => Math.min(120, m + 5))} minusDisabled={minutes <= 5} plusDisabled={minutes >= 120} />
         </div>
-        <Button variant="primary" className="w-full !bg-[#E0607E]" onClick={() => onSet(minutes)}>
+        <button type="button" className={`${btn} text-white`} style={{ background: C.accent }} onClick={() => onSet(minutes)}>
           이 블록만 {minutes}분으로
-        </Button>
-        <div className="flex gap-2">
-          <Button className="flex-1" onClick={() => onSet(0)}>
+        </button>
+        <div className="mt-2 flex gap-2">
+          <button type="button" className={`${btn} border`} style={{ borderColor: C.line }} onClick={() => onSet(0)}>
             이번만 이동 없음
-          </Button>
-          <Button className="flex-1" disabled={!overridden} onClick={() => onSet(null)}>
+          </button>
+          <button type="button" className={`${btn} border disabled:opacity-40`} style={{ borderColor: C.line }} disabled={!overridden} onClick={() => onSet(null)}>
             기본값으로
-          </Button>
+          </button>
         </div>
-        <p className="text-sm text-stone-500">학원 자체의 이동 시간은 [관리 → 학원]에서 바꿔요. 바꾸면 모든 시간표에 적용돼요.</p>
+        <p className="mt-3 text-[12.5px]" style={{ color: C.ink3 }}>
+          학원·장소 자체의 이동 시간은 [설정 → 학원·장소]에서 바꿔요. 바꾸면 모든 시간표에 적용돼요.
+        </p>
       </div>
-    </BottomSheet>
+    </div>
   );
 }

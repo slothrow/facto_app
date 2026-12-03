@@ -9,3 +9,4 @@ export * from './names.ts';
 export * from './summary.ts';
 export * from './blockLayout.ts';
 export * from './posterFit.ts';
+export * from './printFit.ts';

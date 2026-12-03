@@ -2,23 +2,24 @@
 // 앱 화면과 달리: 칸 아이콘 36px·투명도 없음(오른쪽 위), 숙제 줄은 `이름 …… N분`(단위까지, 줄마다 흰 바탕), 글자 크게·굵게.
 // 이름이 아이콘과 겹치면 숨기지 않고 이름 쪽을 줄인다. 짧은 블록도 한 줄(이름 + 시작 시각 + 아이콘).
 import { useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
-import { POSTER_FONT as F, blockNeed, oneLineNeed, posterVisibleItems, timeParts } from '../../engine/harin/index.ts';
+import { IMAGE_METRICS, blockNeedM, oneLineNeedM, timeParts, visibleItemsM, type PosterMetrics } from '../../engine/harin/index.ts';
 import { Fit, type GridBlockBase } from './BlockBox.tsx';
 
 /** 이미지 블록 바깥 상자(반지름 14, 테두리 2px ink 25%, 안쪽 여백 5px 9px) */
-export const posterSurface = (g: GridBlockBase): CSSProperties => ({
+export const posterSurface = (g: GridBlockBase, m: PosterMetrics = IMAGE_METRICS): CSSProperties => ({
   background: g.palette.bg,
   color: g.palette.inkStrong,
-  border: `2px solid color-mix(in srgb, ${g.palette.ink} 25%, transparent)`,
-  borderRadius: 14,
-  padding: '5px 9px',
+  border: `${m.border}px solid color-mix(in srgb, ${g.palette.ink} 25%, transparent)`,
+  borderRadius: m.radius,
+  padding: `${m.padY}px ${m.padX}px`,
   boxSizing: 'border-box',
   overflow: 'hidden',
   lineHeight: 1.2,
 });
 
 /** 숙제 한 줄: 이름 왼쪽 + "N분" 오른쪽. 칸 폭보다 길면 그 줄만 살짝 줄인다(최소 75%) */
-function PosterItem({ name, minutes }: { name: string; minutes: number | null }) {
+function PosterItem({ name, minutes, m }: { name: string; minutes: number | null; m: PosterMetrics }) {
+  const F = m.font;
   const box = useRef<HTMLLIElement | null>(null);
   const a = useRef<HTMLSpanElement | null>(null);
   const b = useRef<HTMLSpanElement | null>(null);
@@ -28,7 +29,7 @@ function PosterItem({ name, minutes }: { name: string; minutes: number | null })
     if (!el || !a.current) return;
     const run = () => {
       const natural = (a.current!.offsetWidth + (b.current?.offsetWidth ?? 0)) / k + 8;
-      const avail = el.clientWidth - 14;
+      const avail = el.clientWidth - m.itemPadX * 2;
       const next = natural > avail ? Math.max(0.75, avail / natural) : 1;
       if (Math.abs(next - k) > 0.005) setK(next);
     };
@@ -39,7 +40,7 @@ function PosterItem({ name, minutes }: { name: string; minutes: number | null })
     <li
       ref={box}
       data-line="item"
-      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, whiteSpace: 'nowrap', overflow: 'hidden', marginTop: 2, padding: '0 7px', background: 'rgba(255,255,255,.6)', borderRadius: 8, lineHeight: 1.25, fontWeight: 700, letterSpacing: '-0.03em', fontSize: F.item * k }}
+      style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 8, whiteSpace: 'nowrap', overflow: 'hidden', marginTop: m.itemGap, padding: `0 ${m.itemPadX}px`, background: 'rgba(255,255,255,.6)', borderRadius: m.itemRadius, lineHeight: 1.25, fontWeight: 700, letterSpacing: '-0.03em', fontSize: F.item * k }}
     >
       <span ref={a} style={{ flex: 'none' }}>
         {name}
@@ -54,7 +55,8 @@ function PosterItem({ name, minutes }: { name: string; minutes: number | null })
 }
 
 /** 짧은 블록 한 줄: 이름 + 시작 시각 …… 아이콘(28px). 폭을 재서 안 들어가면 이름을 줄이고, 그래도 안 되면 아이콘 → 시각 순으로 뺀다 */
-function PosterOneLine({ g }: { g: GridBlockBase }) {
+function PosterOneLine({ g, m }: { g: GridBlockBase; m: PosterMetrics }) {
+  const F = m.font;
   const time = timeParts(g.startTime, g.startTime).short.replace('~', '');
   const box = useRef<HTMLDivElement | null>(null);
   const pn = useRef<HTMLSpanElement | null>(null);
@@ -93,21 +95,22 @@ function PosterOneLine({ g }: { g: GridBlockBase }) {
 }
 
 /** 이미지 블록. height = 칸 높이(px). hideOverflow = 2400을 넘겨 줄인 이미지(그때만 "+N개 더") */
-export function PosterBlock({ g, height, hideOverflow }: { g: GridBlockBase; height: number; hideOverflow: boolean }) {
-  const full = height >= blockNeed(0);
-  const one = !full && height >= oneLineNeed();
+export function PosterBlock({ g, height, hideOverflow, m = IMAGE_METRICS }: { g: GridBlockBase; height: number; hideOverflow: boolean; m?: PosterMetrics }) {
+  const F = m.font;
+  const full = height >= blockNeedM(m, 0);
+  const one = !full && height >= oneLineNeedM(m);
   const { full: timeFull } = timeParts(g.startTime, g.endTime);
-  const vis = hideOverflow && full ? posterVisibleItems(height, g.items.length) : { shown: g.items.length, more: 0 };
+  const vis = hideOverflow && full ? visibleItemsM(m, height, g.items.length) : { shown: g.items.length, more: 0 };
   const shown = g.items.slice(0, vis.shown);
   const more = vis.more;
   return (
-    <div data-poster-block={g.id} style={{ ...posterSurface(g), position: 'relative', height: '100%' }}>
+    <div data-poster-block={g.id} style={{ ...posterSurface(g, m), position: 'relative', height: '100%' }}>
       {one ? (
-        <PosterOneLine g={g} />
+        <PosterOneLine g={g} m={m} />
       ) : full ? (
         <>
           {g.icon && (
-            <span aria-hidden style={{ position: 'absolute', right: 7, top: 6, fontSize: F.icon, lineHeight: 1 }}>
+            <span aria-hidden style={{ position: 'absolute', right: m.iconRight, top: m.iconTop, fontSize: F.icon, lineHeight: 1 }}>
               {g.icon}
             </span>
           )}
@@ -118,9 +121,9 @@ export function PosterBlock({ g, height, hideOverflow }: { g: GridBlockBase; hei
             {timeFull}
           </Fit>
           {shown.length > 0 && (
-            <ul style={{ listStyle: 'none', margin: '4px 0 0', padding: 0 }}>
+            <ul style={{ listStyle: 'none', margin: `${m.ulMargin}px 0 0`, padding: 0 }}>
               {shown.map((it) => (
-                <PosterItem key={it.id} name={it.name} minutes={it.minutes} />
+                <PosterItem key={it.id} name={it.name} minutes={it.minutes} m={m} />
               ))}
             </ul>
           )}

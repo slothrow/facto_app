@@ -111,7 +111,7 @@ function Home({ currentId, nav, onOpenTimetable, onClose }: { currentId: string 
 
       <Group>목록 — 한 번 등록해 두고 시간표에서 골라 써요</Group>
       <Card>
-        <Row lead={<Tile bg={acts[0] ? academyPalette(acts[0].color, 0).bg : '#D7E8F8'}>{acts[0]?.emoji ?? '🎹'}</Tile>} title="학원" sub={names(acts) || '아직 없어요'} value={acts.length} onClick={() => nav.go({ k: 'acts' })} />
+        <Row lead={<Tile bg={acts[0] ? academyPalette(acts[0].color, 0).bg : '#D7E8F8'}>{acts[0]?.emoji ?? '🎹'}</Tile>} title="학원·장소" sub={names(acts) || '아직 없어요'} value={acts.length} onClick={() => nav.go({ k: 'acts' })} />
         <Row lead={<Tile bg="#FFF0C4">✏️</Tile>} title="숙제" sub={names(hws) || '아직 없어요'} value={hws.length} onClick={() => nav.go({ k: 'hws' })} />
         <Row lead={<Tile bg="#F1EEE8">🗂️</Tile>} title="종류" sub={names(cats)} value={cats.length} onClick={() => nav.go({ k: 'cats' })} />
       </Card>

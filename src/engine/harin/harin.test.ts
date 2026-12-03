@@ -193,3 +193,37 @@ describe('visibleRange / mainTimetable / timeRange', () => {
     expect(dropStart(1370, 0, 50, 840, 1380)).toBe(1330);
   });
 });
+
+describe('학원 이동 방향(travelMode)', () => {
+  const span2 = (t: { startTime: string; endTime: string }) => `${t.startTime}~${t.endTime}`;
+  const one = (mode: 'both' | 'before' | 'after') => buildTravelBlocks([blk(1, '15:00', '15:50', { activityId: 'piano' })], [act('piano', { travelMode: mode })]);
+  it('가고 오기(기본): 앞뒤 둘 다', () => {
+    expect(one('both').map(span2)).toEqual(['14:40~15:00', '15:50~16:10']);
+    expect(buildTravelBlocks([blk(1, '15:00', '15:50', { activityId: 'piano' })], [act('piano')]).map(span2)).toEqual(['14:40~15:00', '15:50~16:10']);
+  });
+  it('가는 길만: 앞 이동만', () => {
+    expect(one('before').map(span2)).toEqual(['14:40~15:00']);
+  });
+  it('오는 길만: 뒤 이동만', () => {
+    expect(one('after').map(span2)).toEqual(['15:50~16:10']);
+  });
+  it('집 수업이면 방향과 상관없이 이동 없음', () => {
+    expect(buildTravelBlocks([blk(1, '15:00', '15:50', { activityId: 'piano' })], [act('piano', { isHome: true, travelMode: 'before' })])).toEqual([]);
+  });
+  it('블록별 덮어쓰기(이번만 이동 없음)는 그대로', () => {
+    const b = blk(1, '15:00', '15:50', { activityId: 'piano', travelBeforeOverride: 0 });
+    expect(buildTravelBlocks([b], [act('piano')]).map(span2)).toEqual(['15:50~16:10']);
+  });
+  it('연속 두 학원: 둘 다 가고 오기면 사이 이동 하나로 합친다', () => {
+    const t = buildTravelBlocks([blk(2, '15:00', '15:50', { activityId: 'A' }), blk(2, '16:20', '17:10', { activityId: 'B' })], [act('A'), act('B')]);
+    expect(t.map(span2)).toEqual(['14:40~15:00', '15:50~16:10', '17:10~17:30']);
+  });
+  it('연속 두 학원: A가 가는 길만이면 A 뒤 이동이 없으니 합치지 않고 B 앞 이동만', () => {
+    const t = buildTravelBlocks([blk(2, '15:00', '15:50', { activityId: 'A' }), blk(2, '16:20', '17:10', { activityId: 'B' })], [act('A', { travelMode: 'before' }), act('B')]);
+    expect(t.map(span2)).toEqual(['14:40~15:00', '16:00~16:20', '17:10~17:30']);
+  });
+  it('연속 두 학원: B가 오는 길만이면 B 앞 이동이 없으니 A 뒤 이동은 그대로', () => {
+    const t = buildTravelBlocks([blk(2, '15:00', '15:50', { activityId: 'A' }), blk(2, '16:20', '17:10', { activityId: 'B' })], [act('A'), act('B', { travelMode: 'after' })]);
+    expect(t.map(span2)).toEqual(['14:40~15:00', '15:50~16:10', '17:10~17:30']);
+  });
+});
