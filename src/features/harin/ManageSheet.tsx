@@ -6,6 +6,7 @@ import { shortTime } from '../../engine/classTime.ts';
 import { BLOCK_SHORT_MAX, DEFAULT_TRAVEL, KID_PALETTE, VIEW_END, VIEW_START, charCount, clipChars } from '../../engine/harin/index.ts';
 import { newId, type KidActivityRow, type KidCategoryRow, type KidTimetableRow } from '../../storage/rosterTypes.ts';
 import { ColorField, EmojiField } from './KidFields.tsx';
+import { ACADEMY_PALETTE, academyPalette } from './harinTheme.ts';
 import { HomeworksTab } from './HomeworkManage.tsx';
 import {
   activityUseCount,
@@ -186,7 +187,7 @@ function ActivitiesTab() {
     id: newId(),
     name: '',
     emoji: '🎹',
-    color: KID_PALETTE[list.length % KID_PALETTE.length],
+    color: ACADEMY_PALETTE[list.length % ACADEMY_PALETTE.length].bg,
     place: null,
     memo: null,
     travelMinutes: DEFAULT_TRAVEL,
@@ -205,7 +206,7 @@ function ActivitiesTab() {
           <input className={inputClass} value={edit.shortName ?? ''} maxLength={BLOCK_SHORT_MAX} placeholder={`비우면 이름 앞 ${BLOCK_SHORT_MAX}자`} onChange={(e) => setEdit({ ...edit, shortName: clipChars(e.target.value, BLOCK_SHORT_MAX) || null })} />
         </Field>
         <EmojiField value={edit.emoji} onChange={(emoji) => setEdit({ ...edit, emoji })} />
-        <ColorField value={edit.color} onChange={(color) => setEdit({ ...edit, color })} />
+        <AcademyColorField value={academyPalette(edit.color, list.findIndex((a) => a.id === edit.id) < 0 ? list.length : list.findIndex((a) => a.id === edit.id)).bg} onChange={(color) => setEdit({ ...edit, color })} />
         <Field label="장소(선택)">
           <input className={inputClass} value={edit.place ?? ''} maxLength={60} placeholder="예: 해솔음악학원" onChange={(e) => setEdit({ ...edit, place: e.target.value || null })} />
         </Field>
@@ -486,5 +487,29 @@ function SmallButton({ onClick, danger, disabled, title, narrow, children }: { o
     >
       {children}
     </button>
+  );
+}
+
+/** 학원 색 고르기: 팔레트 6가지(바탕 + 글자색 미리보기) */
+function AcademyColorField({ value, onChange }: { value: string; onChange: (c: string) => void }) {
+  return (
+    <div>
+      <span className="mb-1 block text-sm font-medium text-stone-600">시간표에서 보이는 색</span>
+      <div className="flex flex-wrap gap-2">
+        {ACADEMY_PALETTE.map((p) => (
+          <button
+            key={p.bg}
+            type="button"
+            aria-label={`색 ${p.name}`}
+            aria-pressed={value.toLowerCase() === p.bg.toLowerCase()}
+            onClick={() => onChange(p.bg)}
+            className={`flex h-11 min-w-16 items-center justify-center rounded-xl px-3 text-sm font-bold ${value.toLowerCase() === p.bg.toLowerCase() ? 'ring-4 ring-rose-400' : ''}`}
+            style={{ background: p.bg, color: p.ink, border: `1px solid ${p.ink}4D` }}
+          >
+            {p.name}
+          </button>
+        ))}
+      </div>
+    </div>
   );
 }

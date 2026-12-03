@@ -488,6 +488,8 @@ export interface KidBlockItemRow {
   /** 예상 시간(분) */
   minutes: number | null;
   sort: number;
+  /** 이 칸에서의 짧은 메모(예: 1~10쪽). 최대 60자 */
+  memo?: string | null;
 }
 
 /** 하린 시간표의 토·일 칸 항목(SPEC_harin 22장). 시간표 버전마다 따로 저장 */

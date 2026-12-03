@@ -2,8 +2,8 @@
 // 줄마다 한 줄(nowrap): 이름(5자) → 시간 → 숙제(짧은 이름 4자 + 분). 글자 앞 아이콘 없음. 칸 아이콘은 오른쪽 아래에 은은하게.
 // 높이에 안 들어가는 숙제는 "+N개 더". 글자가 칸 폭보다 길면 그 줄만 살짝 줄여서 한 줄을 지킨다.
 import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { BLOCK_PAD_Y, ICON_MIN_HEIGHT, LINE_RATIO, planBlockText, timeLabel, type BlockFont, type BlockLook } from '../../engine/harin/index.ts';
-import type { Palette } from './harinTheme.ts';
+import { BLOCK_PAD_Y, ICON_MIN_HEIGHT, LINE_RATIO, planBlockText, timeParts, type BlockFont, type BlockLook } from '../../engine/harin/index.ts';
+import { blockBorder, type Palette } from './harinTheme.ts';
 
 export interface GridItem {
   id: string;
@@ -57,7 +57,6 @@ function Fit({ size, weight, className, children, line }: { size: number; weight
 export function BlockBox({
   g,
   height,
-  width,
   font,
   iconPx,
   iconMinH = ICON_MIN_HEIGHT,
@@ -66,8 +65,6 @@ export function BlockBox({
   g: GridBlockBase;
   /** 블록 높이(px) */
   height: number;
-  /** 블록 폭(px) — 시간 줄을 줄일지 정하는 데 쓴다 */
-  width: number;
   font: BlockFont;
   iconPx: number;
   /** 이 높이(px)보다 낮은 블록은 칸 아이콘을 숨긴다 */
@@ -79,7 +76,6 @@ export function BlockBox({
   const shown = g.items.slice(0, plan.fit);
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [iconOn, setIconOn] = useState(false);
-  const inner = Math.max(0, width - 8);
 
   // 칸 아이콘: 높이가 모자라거나 글자와 겹치면 숨긴다(실제 글자 위치를 재서 판단)
   useLayoutEffect(() => {
@@ -110,9 +106,7 @@ export function BlockBox({
         {g.look.shortName}
       </Fit>
       {plan.showTime && (
-        <Fit line="time" size={font.time} className="tabular-nums opacity-80">
-          {timeLabel(g.startTime, g.endTime, font.time, inner)}
-        </Fit>
+        <TimeLine start={g.startTime} end={g.endTime} size={font.time} />
       )}
       {shown.length > 0 && (
         <ul style={{ listStyle: 'none', margin: '2px 0 0', padding: 0 }}>
@@ -146,7 +140,35 @@ export function BlockBox({
 export const blockSurface = (p: Palette, radius: number, padX: number): CSSProperties => ({
   background: p.bg,
   color: p.ink,
+  border: blockBorder(p),
   borderRadius: radius,
   padding: `${BLOCK_PAD_Y}px ${padX}px`,
   boxSizing: 'border-box',
 });
+
+/** 시간 줄: 칸 폭에 "2:20~3:10"이 다 들어가면 전체, 실제로 넘칠 때만 "10:00~"(글자 폭을 재서 판단) */
+function TimeLine({ start, end, size }: { start: string; end: string; size: number }) {
+  const { full, short } = timeParts(start, end);
+  const box = useRef<HTMLDivElement | null>(null);
+  const probe = useRef<HTMLSpanElement | null>(null);
+  const [fits, setFits] = useState(true);
+  useLayoutEffect(() => {
+    const b = box.current;
+    const p = probe.current;
+    if (!b || !p) return;
+    const run = () => setFits(p.offsetWidth <= b.clientWidth);
+    run();
+    const ro = new ResizeObserver(run);
+    ro.observe(b);
+    void document.fonts?.ready.then(run);
+    return () => ro.disconnect();
+  }, [full, size]);
+  return (
+    <div ref={box} data-line="time" className="tabular-nums opacity-80" style={{ ...oneLine, fontSize: size, position: 'relative' }}>
+      <span>{fits ? full : short}</span>
+      <span ref={probe} aria-hidden style={{ position: 'absolute', visibility: 'hidden', whiteSpace: 'nowrap', left: 0, top: 0 }}>
+        {full}
+      </span>
+    </div>
+  );
+}

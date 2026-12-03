@@ -1,6 +1,6 @@
-// 주말 숙제 칸(토 | 일)의 칩 목록(PROMPTS_12 4장). 숙제만 보인다. 화면(WeekendBoard)과 이미지(HarinPoster)가 같은 목록을 쓴다.
+// 주말 숙제 칸(토 | 일)의 칩 목록(PROMPTS_12 4장, PROMPTS_13: 하는 날 자동 표시 없이 직접 넣은 것만). 숙제만 보인다. 화면(WeekendBoard)과 이미지(HarinPoster)가 같은 목록을 쓴다.
 // 숙제가 아닌 예전 주말 항목은 지우지 않고 숨긴다(hiddenCount로 개수만 알려 준다).
-import { homeworkAppliesOn, homeworkShort, weekendItemsOf } from '../../engine/harin/index.ts';
+import { homeworkShort, weekendItemsOf } from '../../engine/harin/index.ts';
 import type { KidHomeworkRow, KidWeekendItemRow } from '../../storage/rosterTypes.ts';
 
 export interface WeekendChip {
@@ -9,8 +9,8 @@ export interface WeekendChip {
   /** 칸에 보이는 짧은 이름 */
   name: string;
   minutes: number | null;
-  /** 시간표에서 직접 골라 넣은 항목(빼기 가능). 없으면 "하는 날"로 자동 */
-  item?: KidWeekendItemRow;
+  /** 토·일 칸에서 직접 골라 넣은 항목(빼기 가능) */
+  item: KidWeekendItemRow;
 }
 
 export interface WeekendCard {
@@ -32,11 +32,6 @@ export function weekendCards(opts: { timetableId: string; satDate: string; sunDa
       if (!h || seen.has(h.id)) continue;
       seen.add(h.id);
       chips.push({ key: i.id, homework: h, name: homeworkShort(h), minutes: i.minutes ?? h.minutes, item: i });
-    }
-    for (const h of [...homeworks].filter((x) => x.active).sort((a, b) => a.sort - b.sort)) {
-      if (seen.has(h.id) || !homeworkAppliesOn(h, dates[day])) continue;
-      seen.add(h.id);
-      chips.push({ key: `hw-${day}-${h.id}`, homework: h, name: homeworkShort(h), minutes: h.minutes });
     }
     return { day, date: dates[day], chips, total: chips.reduce((m, c) => m + (c.minutes ?? 0), 0) };
   });

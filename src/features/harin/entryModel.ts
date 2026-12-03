@@ -13,6 +13,8 @@ export interface EntryForm {
   shortName: string;
   /** 이 일정에 넣을 숙제 id */
   homeworkIds: string[];
+  /** 숙제별 메모(숙제 id → 글). 비면 메모 없음 */
+  memos?: Record<string, string>;
   /** 넣을 요일(여러 개) */
   days: number[];
   start: string;
@@ -40,10 +42,10 @@ export function lengthForHomeworks(homeworks: KidHomeworkRow[], fallback: number
   return sum > 0 ? Math.min(120, Math.max(30, Math.ceil(sum / 10) * 10)) : fallback;
 }
 
-const itemsFor = (blockId: string, homeworks: KidHomeworkRow[], base: KidBlockItemRow[] = []) => {
+const itemsFor = (blockId: string, homeworks: KidHomeworkRow[], base: KidBlockItemRow[] = [], memos: Record<string, string> = {}) => {
   const made = [...base];
   for (const h of homeworks) {
-    const it = makeItem(blockId, made, { title: h.name, minutes: h.minutes, homeworkId: h.id });
+    const it = makeItem(blockId, made, { title: h.name, minutes: h.minutes, homeworkId: h.id, memo: memos[h.id] });
     if (it) made.push(it);
   }
   return made.slice(base.length);
@@ -66,7 +68,7 @@ export function applyNewEntry(opts: { timetableId: string; blocks: KidBlockRow[]
       continue;
     }
     blocks = [...blocks, b];
-    items = [...items, ...itemsFor(b.id, chosen)];
+    items = [...items, ...itemsFor(b.id, chosen, [], form.memos)];
     added.push(day);
   }
   return { blocks, items, added, skipped };
@@ -93,8 +95,9 @@ export function applyEditEntry(opts: { block: KidBlockRow; blocks: KidBlockRow[]
   // 숙제 연결 할 일은 고른 숙제와 맞추고, 직접 적은 할 일은 그대로 둔다
   const keep = mine.filter((i) => !i.homeworkId || form.homeworkIds.includes(i.homeworkId));
   const have = new Set(keep.map((i) => i.homeworkId).filter(Boolean));
-  const add = itemsFor(block.id, chosen.filter((h) => !have.has(h.id)), keep);
-  const mineNext = [...keep, ...add].map((i, k) => ({ ...i, sort: k + 1 }));
+  const add = itemsFor(block.id, chosen.filter((h) => !have.has(h.id)), keep, form.memos);
+  const memoOf = (i: KidBlockItemRow) => (i.homeworkId && form.memos && i.homeworkId in form.memos ? form.memos[i.homeworkId].trim().slice(0, 60) || null : (i.memo ?? null));
+  const mineNext = [...keep, ...add].map((i, k) => ({ ...i, sort: k + 1, memo: memoOf(i) }));
   let blocks = opts.blocks.map((b) => (b.id === block.id ? next : b));
   let items = [...opts.items.filter((i) => i.blockId !== block.id), ...mineNext];
   const copied: number[] = [];

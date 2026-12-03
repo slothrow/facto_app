@@ -3,14 +3,13 @@ import { DndContext, MouseSensor, TouchSensor, closestCenter, useDraggable, useD
 import { useRef, useState } from 'react';
 import { useRoster } from '../../app/RosterContext.tsx';
 import { Button, ConfirmDialog, Field, inputClass } from '../../components/ui.tsx';
-import { HOMEWORK_SHORT_MAX, HOMEWORK_SUBJECTS, charCount, clipChars, homeworkShort, repeatLabel, subjectOf } from '../../engine/harin/index.ts';
+import { HOMEWORK_SHORT_MAX, HOMEWORK_SUBJECTS, charCount, clipChars, homeworkShort, mainTimetable, subjectOf } from '../../engine/harin/index.ts';
 import { newId, type KidHomeworkRow, type KidSubject } from '../../storage/rosterTypes.ts';
 import { EmojiField } from './KidFields.tsx';
+import { homeworkPlaces } from './harinModel.ts';
 
 /** 예상 시간 빠른 선택 칩(분) */
 const QUICK_MINUTES = [10, 20, 30, 40, 60];
-const DAY_NAME = ['', '월', '화', '수', '목', '금', '토', '일'];
-const mdOf = (d: string) => `${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`;
 
 export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?: string | null; onEditDone?: () => void }) {
   const { roster, mutate } = useRoster();
@@ -25,8 +24,10 @@ export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?:
     if (h === null && onEditDone) onEditDone();
   };
   const [del, setDel] = useState<KidHomeworkRow | null>(null);
-  const [newDate, setNewDate] = useState('');
   const startedNew = useRef(false);
+  const mainId = mainTimetable(roster.kidTimetables)?.id ?? null;
+  const placesOf = (homeworkId: string) =>
+    homeworkPlaces({ homeworkId, timetableId: mainId, blocks: roster.kidBlocks, items: roster.kidBlockItems, activities: roster.kidActivities, categories: roster.kidCategories, weekend: roster.kidWeekendItems });
 
   const blank = (): KidHomeworkRow => ({
     id: newId(),
@@ -66,25 +67,11 @@ export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?:
 
   if (edit) {
     const isNew = !list.some((h) => h.id === edit.id);
-    const days = edit.weekdays ?? [];
-    const dates = [...edit.specificDates].sort();
-    const valid = edit.name.trim().length > 0 && (days.length > 0 || dates.length > 0);
+    const valid = edit.name.trim().length > 0;
     const pickSubject = (subject: KidSubject) => {
       // 이모지를 직접 바꾸지 않았다면(지금 과목의 기본 이모지) 새 과목의 기본 이모지로 따라간다
       const follow = !edit.emoji || edit.emoji === subjectOf(edit.subject).emoji;
       setEdit({ ...edit, subject, emoji: follow ? subjectOf(subject).emoji : edit.emoji });
-    };
-    const toggleDay = (wd: number) => setEdit({ ...edit, weekdays: days.includes(wd) ? days.filter((d) => d !== wd) : [...days, wd].sort((a, b) => a - b) });
-    const addDate = () => {
-      if (!newDate || edit.specificDates.includes(newDate)) return;
-      setEdit({ ...edit, specificDates: [...edit.specificDates, newDate] });
-      setNewDate('');
-    };
-    const setMemo = (key: string, text: string) => setEdit({ ...edit, dayMemos: { ...edit.dayMemos, [key]: text.slice(0, 30) } });
-    // 하는 날에서 빠진 요일·날짜의 메모는 저장하지 않는다
-    const cleanMemos = () => {
-      const keep = new Set([...days.map(String), ...edit.specificDates]);
-      return Object.fromEntries(Object.entries(edit.dayMemos).filter(([k, v]) => keep.has(k) && v.trim()).map(([k, v]) => [k, v.trim()]));
     };
     return (
       <div className="space-y-3">
@@ -133,65 +120,7 @@ export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?:
         <EmojiField value={edit.emoji} onChange={(emoji) => setEdit({ ...edit, emoji })} />
         <MinutesField value={edit.minutes} onChange={(minutes) => setEdit({ ...edit, minutes })} />
 
-        <div className="space-y-3 rounded-2xl bg-sky-50 p-3">
-          <p className="text-base font-semibold text-sky-800">📅 하는 날 (직접 골라요)</p>
-          <div>
-            <span className="mb-1 block text-sm font-medium text-stone-600">매주 반복 — 요일을 여러 개 골라요</span>
-            <div className="grid grid-cols-7 gap-1">
-              {[1, 2, 3, 4, 5, 6, 7].map((wd) => (
-                <button
-                  key={wd}
-                  type="button"
-                  aria-pressed={days.includes(wd)}
-                  onClick={() => toggleDay(wd)}
-                  className={`min-h-11 rounded-full border-2 text-base font-semibold ${days.includes(wd) ? 'border-rose-400 bg-rose-400 text-white' : 'border-stone-200 bg-white text-stone-600 active:bg-stone-50'}`}
-                >
-                  {DAY_NAME[wd]}
-                </button>
-              ))}
-            </div>
-          </div>
-          <div>
-            <span className="mb-1 block text-sm font-medium text-stone-600">특정 날짜 — 한 번만, 또는 이번 주만 다르게</span>
-            {dates.length > 0 && (
-              <div className="mb-1.5 flex flex-wrap gap-1.5">
-                {dates.map((d) => (
-                  <button
-                    key={d}
-                    type="button"
-                    aria-label={`${mdOf(d)} 빼기`}
-                    onClick={() => setEdit({ ...edit, specificDates: edit.specificDates.filter((x) => x !== d) })}
-                    className="min-h-11 rounded-full border-2 border-rose-300 bg-white px-3 text-base font-semibold text-rose-700 active:bg-rose-50"
-                  >
-                    {mdOf(d)} ✕
-                  </button>
-                ))}
-              </div>
-            )}
-            <div className="flex gap-2">
-              <input type="date" aria-label="날짜 고르기" className={inputClass} value={newDate} onChange={(e) => setNewDate(e.target.value)} />
-              <Button className="shrink-0" disabled={!newDate} onClick={addDate}>
-                날짜 추가
-              </Button>
-            </div>
-          </div>
-          {(days.length > 0 || dates.length > 0) && (
-            <div>
-              <span className="mb-1 block text-sm font-medium text-stone-600">요일·날짜마다 짧은 메모 (선택) — 예: 1~10쪽</span>
-              <div className="space-y-1.5">
-                {days.map((wd) => (
-                  <MemoRow key={wd} label={`${DAY_NAME[wd]}요일`} value={edit.dayMemos[String(wd)] ?? ''} onChange={(t) => setMemo(String(wd), t)} />
-                ))}
-                {dates.map((d) => (
-                  <MemoRow key={d} label={mdOf(d)} value={edit.dayMemos[d] ?? ''} onChange={(t) => setMemo(d, t)} />
-                ))}
-              </div>
-            </div>
-          )}
-          {!valid && edit.name.trim() && <p className="text-sm text-amber-700">요일이나 날짜를 하나 이상 골라 주세요.</p>}
-        </div>
-
-        <Field label="어느 학원 숙제인가요? (선택 — 표시·색깔용, 날짜 계산엔 안 써요)">
+        <Field label="어느 학원 숙제인가요? (선택)">
           <select className={inputClass} value={edit.activityId ?? ''} onChange={(e) => setEdit({ ...edit, activityId: e.target.value || null })}>
             <option value="">연결 안 함</option>
             {acts.map((a) => (
@@ -220,7 +149,7 @@ export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?:
             className="flex-1 !bg-rose-500 disabled:!bg-stone-300"
             disabled={!valid}
             onClick={() => {
-              void mutate({ upsert: { kidHomeworks: [{ ...edit, name: edit.name.trim(), weekdays: days, specificDates: dates, dayMemos: cleanMemos() }] } }, isNew ? '숙제를 넣었어요' : '저장했어요');
+              void mutate({ upsert: { kidHomeworks: [{ ...edit, name: edit.name.trim() }] } }, isNew ? '숙제를 넣었어요' : '저장했어요');
               setEdit(null);
             }}
           >
@@ -237,14 +166,14 @@ export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?:
       <DndContext sensors={sensors} collisionDetection={closestCenter} onDragStart={(e) => setDragId(String(e.active.id))} onDragEnd={onDragEnd} onDragCancel={() => setDragId(null)}>
         <ul className="space-y-2">
           {list.map((h) => (
-            <HwRow key={h.id} h={h} act={h.activityId ? acts.find((a) => a.id === h.activityId) : undefined} dragging={dragId === h.id} onEdit={() => setEdit(h)} onDelete={() => setDel(h)} />
+            <HwRow key={h.id} h={h} where={placesOf(h.id)} act={h.activityId ? acts.find((a) => a.id === h.activityId) : undefined} dragging={dragId === h.id} onEdit={() => setEdit(h)} onDelete={() => setDel(h)} />
           ))}
         </ul>
       </DndContext>
       <Button className="w-full" onClick={() => setEdit(blank())}>
         + 숙제 추가
       </Button>
-      <p className="text-sm text-stone-500">하는 날은 요일(매주)이나 날짜로 직접 골라요. 토·일 숙제는 시간표 맨 아래 "주말(토/일)" 칸에 떠요. 순서는 줄 왼쪽 ☰를 끌어서 바꿔요. 시간표의 일정을 눌러 숙제를 골라 넣고 체크해요.</p>
+      <p className="text-sm text-stone-500">숙제는 시간표의 일정(블록)을 눌러 골라 넣어요. 토·일 숙제는 맨 아래 "주말 숙제" 칸에서 넣어요. 순서는 줄 왼쪽 ☰를 끌어서 바꿔요.</p>
       {del && (
         <ConfirmDialog
           title={`"${del.name}"을 지울까요?`}
@@ -259,15 +188,6 @@ export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?:
         />
       )}
     </div>
-  );
-}
-
-function MemoRow({ label, value, onChange }: { label: string; value: string; onChange: (t: string) => void }) {
-  return (
-    <label className="flex items-center gap-2">
-      <span className="w-14 shrink-0 text-base text-stone-600">{label}</span>
-      <input className={inputClass} value={value} maxLength={30} placeholder="예: 1~10쪽" onChange={(e) => onChange(e.target.value)} />
-    </label>
   );
 }
 
@@ -319,14 +239,11 @@ function Chip({ on, onClick, wide, children }: { on: boolean; onClick: () => voi
   );
 }
 
-const DAY_PILLS = [1, 2, 3, 4, 5, 6, 7];
-
 /** 숙제 목록의 한 줄: 끌기 손잡이(☰) + 요일 표시(월~일) + 고치기 + 삭제. 줄을 끌어 다른 줄 위에 놓으면 순서가 바뀐다 */
-function HwRow({ h, act, dragging, onEdit, onDelete }: { h: KidHomeworkRow; act: { emoji: string; name: string } | undefined; dragging: boolean; onEdit: () => void; onDelete: () => void }) {
+function HwRow({ h, act, where, dragging, onEdit, onDelete }: { h: KidHomeworkRow; where: string; act: { emoji: string; name: string } | undefined; dragging: boolean; onEdit: () => void; onDelete: () => void }) {
   const drag = useDraggable({ id: h.id });
   const drop = useDroppable({ id: h.id });
   const t = drag.transform;
-  const days = h.weekdays ?? [];
   return (
     <li
       ref={(el) => {
@@ -361,14 +278,7 @@ function HwRow({ h, act, dragging, onEdit, onDelete }: { h: KidHomeworkRow; act:
         삭제
       </button>
       <button type="button" onClick={onEdit} tabIndex={-1} aria-hidden className="absolute right-3 bottom-2 left-14 flex flex-wrap items-center gap-1 text-left">
-          <span className="flex flex-wrap items-center gap-1" aria-label={repeatLabel(h)}>
-            {DAY_PILLS.map((d) => (
-              <span key={d} className={`flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold ${days.includes(d) ? 'bg-rose-400 text-white' : 'bg-stone-100 text-stone-300'}`}>
-                {DAY_NAME[d]}
-              </span>
-            ))}
-            {h.specificDates.length > 0 && <span className="ml-1 rounded-full bg-amber-100 px-1.5 text-xs font-semibold text-amber-700">날짜 {h.specificDates.length}</span>}
-          </span>
+          <span className="block truncate text-[12.5px] text-[#9A9088]">{where}</span>
       </button>
     </li>
   );

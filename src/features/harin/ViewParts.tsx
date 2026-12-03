@@ -81,7 +81,7 @@ export interface DayRow {
   name: string;
   place: string | null;
   /** 이 일정에 들어간 숙제(원래 이름 + 분) */
-  homeworks: { name: string; minutes: number | null }[];
+  homeworks: { name: string; minutes: number | null; memo?: string | null }[];
 }
 
 /** 하루 보기의 시간순 목록. 체크는 없다 */
@@ -114,6 +114,7 @@ export function DayList({ rows, weekday, isToday }: { rows: DayRow[]; weekday: n
                     <span key={i} className="block text-[13.5px]" style={{ color: HARIN_COLORS.ink2 }}>
                       · {h.name}
                       {h.minutes ? ` ${h.minutes}분` : ''}
+                      {h.memo ? ` · ${h.memo}` : ''}
                     </span>
                   ))}
                 </span>

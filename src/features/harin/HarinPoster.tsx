@@ -35,7 +35,7 @@ const GAP = 12;
 export const POSTER_FONT = { name: 30, time: 23, item: 26, min: 22 };
 const ICON = 58;
 const TITLE_H = 140;
-const DAYHEAD_H = 100;
+const DAYHEAD_H = 116;
 const WEEKEND_H = 330;
 const LEGEND_H = 100;
 
@@ -86,7 +86,6 @@ export const HarinPoster = forwardRef<
     onHeight?: (h: number) => void;
   }
 >(function HarinPoster({ name, memo, range, blocks, travel, legend, summaries, weekend, onHeight }, ref) {
-  const colW = (POSTER_WIDTH - PAD_X * 2 - AXIS_W - GAP * 5) / 5;
   const ppm = posterPpm(range, blocks);
   const gridH = (range.end - range.start) * ppm;
   const y = (m: number) => yOfMinute(m, range.start, ppm);
@@ -173,7 +172,7 @@ export const HarinPoster = forwardRef<
                 const h = y(toMinutes(g.endTime)) - top - 2;
                 return (
                   <div key={g.id} data-poster-block={g.id} style={{ position: 'absolute', left: 4, right: 4, top: top + 1, height: h, overflow: 'hidden', ...blockSurface(g.palette, 14, 8) }}>
-                    <BlockBox g={g} height={h} width={colW - 8} font={POSTER_FONT} iconPx={ICON} iconMinH={110} narrow />
+                    <BlockBox g={g} height={h} font={POSTER_FONT} iconPx={ICON} iconMinH={110} narrow />
                   </div>
                 );
               })}

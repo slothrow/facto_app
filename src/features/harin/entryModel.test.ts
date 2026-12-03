@@ -60,6 +60,16 @@ describe('일정 고치기', () => {
   });
 });
 
+describe('숙제 메모', () => {
+  it('새 일정·고치기에서 메모가 칸(할 일)에 저장된다', () => {
+    const n = applyNewEntry({ timetableId: 't', blocks: [], items: [], form: form({ homeworkIds: ['a'], memos: { a: ' 1~10쪽 ' } }), homeworks: [hw('a', 20)], limit });
+    expect(n.items[0].memo).toBe('1~10쪽');
+    const b = n.blocks[0];
+    const r = applyEditEntry({ block: b, blocks: n.blocks, items: n.items, form: form({ days: [3], homeworkIds: ['a'], memos: { a: '' } }), homeworks: [hw('a', 20)], limit });
+    expect(r.ok && r.items[0].memo).toBeNull();
+  });
+});
+
 describe('기본 길이', () => {
   it('숙제 합계(10분 올림, 30~120분)', () => {
     expect(lengthForHomeworks([hw('a', 15), hw('b', 20)], 50)).toBe(40);

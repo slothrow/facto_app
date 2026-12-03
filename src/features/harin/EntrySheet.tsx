@@ -1,12 +1,12 @@
 // 일정 넣기·고치기 시트 하나(docs/harin/DESIGN.md "넣기·고치기", 시안 ②).
 // 빈 칸 탭 → "새 일정", 블록 탭 → "고치기"(같은 칸 + [삭제]). 종류 → 학원/숙제/이름 → 요일 여러 개 → 시간 → 요약 → 저장.
 // 폰: 바텀시트(최대 높이 75%, 안쪽 스크롤). PC: 오른쪽 칸(variant="panel").
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { fromMinutes, shortTime, toMinutes } from '../../engine/classTime.ts';
-import { BLOCK_SHORT_MAX, DEFAULT_TRAVEL, KID_PALETTE, charCount, clipChars, findKidCategory, homeworkAppliesOn, itemsOfBlock } from '../../engine/harin/index.ts';
+import { BLOCK_SHORT_MAX, DEFAULT_TRAVEL, charCount, clipChars, findKidCategory, homeworkAppliesOn, itemsOfBlock } from '../../engine/harin/index.ts';
 import { newId, type KidActivityRow, type KidBlockItemRow, type KidBlockRow, type KidCategoryRow, type KidHomeworkRow } from '../../storage/rosterTypes.ts';
 import { applyEditEntry, applyNewEntry, checkDays, lengthForHomeworks, shiftEnd, type EntryForm } from './entryModel.ts';
-import { HARIN_COLORS, paletteOf } from './harinTheme.ts';
+import { ACADEMY_PALETTE, HARIN_COLORS, paletteOf } from './harinTheme.ts';
 import { WEEKDAY_LABEL } from './harinModel.ts';
 
 export type EntryMode =
@@ -18,6 +18,8 @@ export interface EntryResult {
   items: KidBlockItemRow[];
   message: string;
 }
+
+const WEEKEND_ONLY = ['자체수업', '체험학습'];
 
 const chip = (on: boolean) =>
   `inline-flex min-h-[38px] items-center gap-1 rounded-full border px-3 text-[14px] font-semibold ${on ? 'border-[#2B2622] bg-[#2B2622] text-white' : 'border-[#EDE7DD] bg-white text-[#6E655D]'}`;
@@ -46,7 +48,8 @@ export function EntrySheet({
 }) {
   const edit = mode.kind === 'edit' ? mode.block : null;
   const studyCat = findKidCategory(categories, '숙제');
-  const kinds = categories.filter((c) => !c.isTravel).sort((a, b) => a.sort - b.sort);
+  // 평일 시트의 종류: 학교/학원/숙제/식사/휴식/기타 + 직접 만든 종류(자체수업·체험학습은 평일에 안 씀. 이미 그 종류인 일정을 고칠 때만 보임)
+  const kinds = categories.filter((c) => !c.isTravel && (!WEEKEND_ONLY.includes(c.name) || c.id === edit?.categoryId)).sort((a, b) => a.sort - b.sort);
   const initialCat = edit ? categories.find((c) => c.id === edit.categoryId) : (mode.kind === 'new' && mode.homeworkIds?.length ? studyCat : undefined) ?? studyCat ?? kinds[0];
   const [cat, setCat] = useState<KidCategoryRow | undefined>(initialCat);
   const [activityId, setActivityId] = useState<string | null>(edit?.activityId ?? null);
@@ -54,6 +57,10 @@ export function EntrySheet({
   const [shortName, setShortName] = useState(edit?.shortName ?? '');
   const initialHw = edit ? itemsOfBlock(items, edit.id).map((i) => i.homeworkId).filter((x): x is string => Boolean(x)) : mode.kind === 'new' ? (mode.homeworkIds ?? []) : [];
   const [hwIds, setHwIds] = useState<string[]>(initialHw);
+  const [memos, setMemos] = useState<Record<string, string>>(() => Object.fromEntries((edit ? itemsOfBlock(items, edit.id) : []).filter((i) => i.homeworkId && i.memo).map((i) => [i.homeworkId as string, i.memo as string])));
+  const [memoFor, setMemoFor] = useState<string | null>(null);
+  const pressTimer = useRef<number | null>(null);
+  const longPressed = useRef(false);
   const baseDay = edit ? edit.weekday : mode.kind === 'new' ? mode.weekday : 1;
   const [days, setDays] = useState<number[]>([baseDay]);
   const startInit = edit ? toMinutes(edit.startTime) : mode.kind === 'new' ? toMinutes(mode.start) : range.start;
@@ -98,7 +105,7 @@ export function EntrySheet({
     setDays((cur) => (cur.includes(d) ? cur.filter((x) => x !== d) : [...cur, d]));
   };
 
-  const form: EntryForm | null = cat ? { category: cat, activityId: cat.isActivity ? activityId : null, title, shortName, homeworkIds: isStudy ? hwIds : [], days, start: startS, end: endStr } : null;
+  const form: EntryForm | null = cat ? { category: cat, activityId: cat.isActivity ? activityId : null, title, shortName, homeworkIds: isStudy ? hwIds : [], memos, days, start: startS, end: endStr } : null;
   const checks = useMemo(
     () => (form ? checkDays({ blocks, ignoreId: edit?.id, days, start: startS, end: endStr, limit: range }) : []),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -130,7 +137,8 @@ export function EntrySheet({
     .sort((a, b) => Number(due.has(b.id)) - Number(due.has(a.id)) || a.sort - b.sort);
   const freeItems = edit ? itemsOfBlock(items, edit.id).filter((i) => !i.homeworkId) : [];
 
-  const pal = paletteOf(cat, activities.find((a) => a.id === activityId));
+  const rank = [...activities].sort((a, b) => a.sort - b.sort).findIndex((a) => a.id === activityId);
+  const pal = paletteOf(cat, activities.find((a) => a.id === activityId), Math.max(0, rank));
   const shownName = (() => {
     const t = title.trim();
     if (t) return charCount(t) > BLOCK_SHORT_MAX ? clipChars(shortName || t, BLOCK_SHORT_MAX) : t;
@@ -172,7 +180,7 @@ export function EntrySheet({
                   disabled={!newAcademy.trim()}
                   onClick={() => {
                     const name = newAcademy.trim();
-                    const a: KidActivityRow = { id: newId(), name, emoji: '📚', color: KID_PALETTE[activities.length % KID_PALETTE.length], place: null, memo: null, travelMinutes: DEFAULT_TRAVEL, isHome: false, sort: activities.reduce((m, x) => Math.max(m, x.sort), 0) + 1, shortName: charCount(name) > 5 ? clipChars(name, 5) : null };
+                    const a: KidActivityRow = { id: newId(), name, emoji: '📚', color: ACADEMY_PALETTE[activities.length % ACADEMY_PALETTE.length].bg, place: null, memo: null, travelMinutes: DEFAULT_TRAVEL, isHome: false, sort: activities.reduce((m, x) => Math.max(m, x.sort), 0) + 1, shortName: charCount(name) > 5 ? clipChars(name, 5) : null };
                     onCreateActivity(a);
                     setActivityId(a.id);
                     setNewAcademy(null);
@@ -197,9 +205,35 @@ export function EntrySheet({
             {hwList.map((h) => {
               const on = hwIds.includes(h.id);
               return (
-                <button key={h.id} type="button" aria-pressed={on} onClick={() => pickHw(h.id)} className={`${chip(false)} ${on ? '!border-[#E7C969] !bg-[#FFF0C4] !text-[#7A5A00]' : ''}`}>
+                <button
+                  key={h.id}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={`${h.name}${memos[h.id] ? ` 메모 ${memos[h.id]}` : ''} (길게 누르면 메모)`}
+                  onClick={() => {
+                    if (longPressed.current) return void (longPressed.current = false);
+                    pickHw(h.id);
+                  }}
+                  onPointerDown={() => {
+                    longPressed.current = false;
+                    pressTimer.current = window.setTimeout(() => {
+                      longPressed.current = true;
+                      if (!hwIds.includes(h.id)) pickHw(h.id);
+                      setMemoFor(h.id);
+                    }, 500);
+                  }}
+                  onPointerUp={() => pressTimer.current && window.clearTimeout(pressTimer.current)}
+                  onPointerLeave={() => pressTimer.current && window.clearTimeout(pressTimer.current)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    if (!hwIds.includes(h.id)) pickHw(h.id);
+                    setMemoFor(h.id);
+                  }}
+                  className={`${chip(false)} select-none [-webkit-touch-callout:none] ${on ? '!border-[#E7C969] !bg-[#FFF0C4] !text-[#7A5A00]' : ''}`}
+                >
                   {h.name}
                   {h.minutes ? <span className="text-[11.5px] font-medium opacity-75">{h.minutes}분</span> : null}
+                  {memos[h.id] ? <span className="text-[11.5px] font-medium opacity-75">· {memos[h.id]}</span> : null}
                 </button>
               );
             })}
@@ -207,6 +241,14 @@ export function EntrySheet({
               ＋ 새 숙제
             </button>
           </div>
+          {memoFor && homeworks.find((h) => h.id === memoFor) && (
+            <div className="mt-2 flex items-center gap-1.5 rounded-xl bg-[#FFF8E0] p-2">
+              <span className="shrink-0 text-[12.5px] font-bold text-[#7A5A00]">{homeworks.find((h) => h.id === memoFor)?.name} 메모</span>
+              <input autoFocus value={memos[memoFor] ?? ''} maxLength={60} onChange={(e) => setMemos({ ...memos, [memoFor]: e.target.value })} placeholder="예: 1~10쪽" className="h-9 min-w-0 flex-1 rounded-lg border border-[#EDE7DD] bg-white px-2 text-[14px]" />
+              <button type="button" onClick={() => setMemoFor(null)} className="h-9 shrink-0 rounded-lg bg-[#2B2622] px-3 text-[13px] font-bold text-white">확인</button>
+            </div>
+          )}
+          {hwIds.length > 0 && !memoFor && <p className="mt-1.5 text-[12px] text-[#9A9088]">숙제 칩을 길게 누르면 메모(예: 1~10쪽)를 적을 수 있어요.</p>}
           {freeItems.length > 0 && <p className="mt-1.5 text-[12px] text-[#9A9088]">직접 적은 할 일: {freeItems.map((i) => i.title).join(', ')} (그대로 둬요)</p>}
         </>
       )}
@@ -247,7 +289,7 @@ export function EntrySheet({
       </div>
 
       <Label>시간 (10분 단위)</Label>
-      <div className="grid grid-cols-[1fr_auto_1fr] items-center gap-2">
+      <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-1.5">
         <Stepper value={shortTime(startS)} onMinus={() => stepStart(-10)} onPlus={() => stepStart(10)} label="시작" />
         <span className="text-[#9A9088]">~</span>
         <Stepper value={shortTime(endStr)} onMinus={() => stepEnd(-10)} onPlus={() => stepEnd(10)} label="끝" />
@@ -310,12 +352,12 @@ function Label({ children }: { children: ReactNode }) {
 
 function Stepper({ value, onMinus, onPlus, label }: { value: string; onMinus: () => void; onPlus: () => void; label: string }) {
   return (
-    <div className="flex h-11 items-center justify-between rounded-xl border border-[#EDE7DD] px-1.5">
-      <button type="button" aria-label={`${label} 10분 빠르게`} onClick={onMinus} className="h-8 w-8 rounded-[10px] bg-[#F4F1EC] text-lg text-[#6E655D]">
+    <div className="flex h-11 min-w-0 items-center justify-between rounded-xl border border-[#EDE7DD] px-1">
+      <button type="button" aria-label={`${label} 10분 빠르게`} onClick={onMinus} className="h-8 w-7 shrink-0 rounded-[10px] bg-[#F4F1EC] text-lg text-[#6E655D]">
         −
       </button>
-      <b className="text-[17px] tabular-nums">{value}</b>
-      <button type="button" aria-label={`${label} 10분 늦게`} onClick={onPlus} className="h-8 w-8 rounded-[10px] bg-[#F4F1EC] text-lg text-[#6E655D]">
+      <b className="text-[16px] tabular-nums">{value}</b>
+      <button type="button" aria-label={`${label} 10분 늦게`} onClick={onPlus} className="h-8 w-7 shrink-0 rounded-[10px] bg-[#F4F1EC] text-lg text-[#6E655D]">
         ＋
       </button>
     </div>

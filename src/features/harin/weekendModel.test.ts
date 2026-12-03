@@ -11,15 +11,15 @@ const wi = (id: string, day: 6 | 7, homeworkId: string | null, minutes: number |
 const base = { timetableId: 't', satDate: '2026-12-05', sunDate: '2026-12-06' };
 
 describe('주말 숙제 칸', () => {
-  it('하는 날이 토·일인 숙제와 직접 넣은 숙제를 칩으로 보인다(중복 없이)', () => {
+  it('토·일 칸에서 직접 넣은 숙제만 칩으로 보인다(하는 날로는 자동 표시 안 함)', () => {
     const hws = [hw('a', [6]), hw('b', [6, 7]), hw('c', [])];
-    const [sat, sun] = weekendCards({ ...base, items: [wi('x', 6, 'b'), wi('y', 7, 'c')], homeworks: hws });
-    expect(sat.chips.map((c) => c.homework.id)).toEqual(['b', 'a']);
-    expect(sun.chips.map((c) => c.homework.id)).toEqual(['c', 'b']);
-    expect(sat.total).toBe(40);
+    const [sat, sun] = weekendCards({ ...base, items: [wi('x', 6, 'b'), wi('y', 7, 'c'), wi('z', 7, 'c')], homeworks: hws });
+    expect(sat.chips.map((c) => c.homework.id)).toEqual(['b']);
+    expect(sun.chips.map((c) => c.homework.id)).toEqual(['c']);
+    expect(sat.total).toBe(20);
   });
   it('이름은 짧은 이름(없으면 앞 4자)', () => {
-    const [sat] = weekendCards({ ...base, items: [], homeworks: [hw('a', [6], 20, '수학'), hw('b', [6])] });
+    const [sat] = weekendCards({ ...base, items: [wi('x', 6, 'a'), wi('y', 6, 'b')], homeworks: [hw('a', [], 20, '수학'), hw('b', [])] });
     expect(sat.chips.map((c) => c.name)).toEqual(['수학', '숙제이름']);
   });
   it('숙제가 아닌 예전 항목은 숨기고 개수만 센다', () => {

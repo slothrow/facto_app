@@ -62,11 +62,29 @@ export function inkOf(hex: string): string {
   return `hsl(${h} ${Math.max(s, 25)}% 26%)`;
 }
 
-/** 블록(종류·학원)의 바탕·글자색 */
-export function paletteOf(category: Pick<KidCategoryRow, 'name' | 'color' | 'isActivity' | 'isTravel'> | undefined, activity?: Pick<KidActivityRow, 'isHome'>): Palette {
+/** 학원 색 팔레트(바탕/글자). 학원마다 하나씩 고른다 */
+export const ACADEMY_PALETTE: (Palette & { name: string })[] = [
+  { name: '하늘', bg: '#D7E8F8', ink: '#24527F' },
+  { name: '민트', bg: '#CDEDE6', ink: '#1F6658' },
+  { name: '라일락', bg: '#E2DDF7', ink: '#4B3F8F' },
+  { name: '복숭아', bg: '#FBDCD6', ink: '#8A3A2E' },
+  { name: '연두', bg: '#E3F0CF', ink: '#4A6A1F' },
+  { name: '모래', bg: '#F1E6CF', ink: '#6E5520' },
+];
+
+/** 학원의 색: 저장된 색이 팔레트에 있으면 그것, 아니면(예전 색) 만든 순서(rank)대로 팔레트를 하나씩 */
+export function academyPalette(color: string | undefined, rank: number): Palette {
+  const hit = ACADEMY_PALETTE.find((p) => p.bg.toLowerCase() === (color ?? '').toLowerCase());
+  return hit ?? ACADEMY_PALETTE[((rank % ACADEMY_PALETTE.length) + ACADEMY_PALETTE.length) % ACADEMY_PALETTE.length];
+}
+
+/** 블록 테두리 1px(같은 계열 진한 색 30%) — 다른 종류 색과 겹쳐 보이지 않게 */
+export const blockBorder = (p: Palette) => `1px solid color-mix(in srgb, ${p.ink} 30%, transparent)`;
+
+/** 블록(종류·학원)의 바탕·글자색. academyRank = 학원을 만든 순서(0부터) */
+export function paletteOf(category: Pick<KidCategoryRow, 'name' | 'color' | 'isActivity' | 'isTravel'> | undefined, activity?: Pick<KidActivityRow, 'color'>, academyRank = 0): Palette {
   if (!category) return { bg: '#E3E7EE', ink: KIND_PALETTE.sleep.ink };
-  if (activity?.isHome) return KIND_PALETTE.home;
-  if (category.isActivity) return KIND_PALETTE.academy;
+  if (category.isActivity || activity) return academyPalette(activity?.color, academyRank);
   const kind = KIND_OF_NAME[category.name];
   const seed = OLD_SEED_COLOR[category.name];
   if (kind && (!seed || category.color.toLowerCase() === seed)) return KIND_PALETTE[kind];

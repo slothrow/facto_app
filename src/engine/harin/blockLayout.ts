@@ -40,13 +40,18 @@ export function planBlockText(o: { heightPx: number; font: BlockFont; itemCount:
 }
 
 /** 시간 줄: 칸 폭에 안 들어가면 시작 시각만 "10:00~" (글자 폭은 숫자 약 0.56em로 어림) */
-export function timeLabel(start: string, end: string, timePx: number, availPx: number): string {
+export function timeParts(start: string, end: string): { full: string; short: string } {
   const h12 = (t: string) => {
     const [h, m] = t.split(':').map(Number);
     return `${h > 12 ? h - 12 : h}:${String(m).padStart(2, '0')}`;
   };
-  const full = `${h12(start)}~${h12(end)}`;
-  return full.length * timePx * 0.56 <= availPx ? full : `${h12(start)}~`;
+  return { full: `${h12(start)}~${h12(end)}`, short: `${h12(start)}~` };
+}
+
+/** 어림 판단(테스트·서버용). 화면은 실제 글자 폭을 재서 정한다(BlockBox의 TimeLine) */
+export function timeLabel(start: string, end: string, timePx: number, availPx: number): string {
+  const { full, short } = timeParts(start, end);
+  return full.length * timePx * 0.56 <= availPx ? full : short;
 }
 
 /** 시간 축: 분 → 위에서부터의 높이(px). 항상 일정 비율(선형) */

@@ -7,7 +7,6 @@ import {
   MouseSensor,
   TouchSensor,
   pointerWithin,
-  useDraggable,
   useSensor,
   useSensors,
   type CollisionDetection,
@@ -32,7 +31,6 @@ import {
   currentWeekDates,
   durationOf,
   findKidCategory,
-  firstFreeStart,
   freeMinutes,
   homeworkMinutes,
   homeworkShort,
@@ -40,7 +38,6 @@ import {
   makeWeekendItem,
   mainTimetable,
   minutesLong,
-  unplacedHomeworks,
   visibleRange,
   type TravelBlock,
 } from '../../engine/harin/index.ts';
@@ -48,7 +45,7 @@ import { dropStart, grabOffset, snapMinutes } from '../../engine/timeRange.ts';
 import type { KidActivityRow, KidBlockRow, KidHomeworkRow, KidTimetableRow } from '../../storage/rosterTypes.ts';
 import { EntrySheet, type EntryMode, type EntryResult } from './EntrySheet.tsx';
 import { HarinGrid, type GridBlock, type GridPreview } from './HarinGrid.tsx';
-import { NameSheet, UnplacedSheet, WeekendSheet } from './HarinSheets.tsx';
+import { NameSheet, WeekendSheet } from './HarinSheets.tsx';
 import { ImageSheet } from './ImageSheet.tsx';
 import { ManageSheet, type ManageTab } from './ManageSheet.tsx';
 import type { DaySummary, LegendItem } from './HarinPoster.tsx';
@@ -90,7 +87,6 @@ export function HarinPage() {
   const [manageHw, setManageHw] = useState<string | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
   const [weekendOpen, setWeekendOpen] = useState(false);
-  const [unplacedDay, setUnplacedDay] = useState<number | null>(null);
   const [nameSheet, setNameSheet] = useState<'new' | 'rename' | null>(null);
   const [menuOpen, setMenuOpen] = useState(false);
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -112,6 +108,9 @@ export function HarinPage() {
   const limit = { start: range.start, end: Math.min(range.end, 23 * 60 + 50) };
   const gridScale: HarinScale = view === 'day' ? { ...scaleFor(1280), ppm: Math.max(1.5, scale.ppm) } : scale;
 
+  /** 학원을 만든 순서(색 배정용) */
+  const sortedActs = [...acts].sort((a, b) => a.sort - b.sort);
+  const rankOf = (id: string | null) => Math.max(0, sortedActs.findIndex((a) => a.id === id));
   const gridBlocks: GridBlock[] = blocks.map((b) => {
     const look = blockLook(b, acts, cats);
     const cat = cats.find((c) => c.id === b.categoryId);
@@ -122,7 +121,7 @@ export function HarinPage() {
       startTime: b.startTime,
       endTime: b.endTime,
       look,
-      palette: paletteOf(cat, act),
+      palette: paletteOf(cat, act, rankOf(b.activityId)),
       icon: act?.emoji ?? cat?.emoji ?? '',
       items: itemsOfBlock(items, b.id).map((i) => {
         const h = hwById(i.homeworkId);
@@ -137,10 +136,6 @@ export function HarinPage() {
     return { homeworkMinutes: homeworkMinutes(dayBlocks, items), freeMinutes: freeMinutes(dayBlocks, travel.filter((t) => t.weekday === wd)) };
   };
   const summaries = Object.fromEntries(KID_WEEKDAYS.map((wd) => [wd, summaryOf(wd)])) as Record<number, DaySummary>;
-  const unplaced = Object.fromEntries(
-    KID_WEEKDAYS.map((wd) => [wd, unplacedHomeworks({ weekday: wd, date: dateOf(wd), blocks, items, homeworks: roster.kidHomeworks })]),
-  ) as Record<number, KidHomeworkRow[]>;
-
   const satDate = addDays(weekDays[4], 1);
   const sunDate = addDays(satDate, 1);
   const cards = current ? weekendCards({ timetableId: current.id, satDate, sunDate, items: roster.kidWeekendItems, homeworks: roster.kidHomeworks }) : [];
@@ -152,7 +147,7 @@ export function HarinPage() {
       const b = blocks.find((x) => x.id === g.id)!;
       const cat = cats.find((c) => c.id === b.categoryId);
       const act = b.activityId ? acts.find((a) => a.id === b.activityId) : undefined;
-      const name = act?.isHome ? '집 수업' : cat?.isActivity ? '학원' : (cat?.name ?? '일정');
+      const name = act ? act.name : (cat?.name ?? '일정');
       if (!seen.has(name)) seen.set(name, { name, bg: g.palette.bg });
     }
     return [...seen.values(), ...(travel.length ? [{ name: '이동', bg: null }] : [])];
@@ -222,13 +217,6 @@ export function HarinPage() {
     setManageHw(id);
     setManage('homeworks');
   };
-  /** 시간 안 정한 숙제 → 그날 첫 빈 시간으로 새 일정 시트 */
-  const pickUnplaced = (h: KidHomeworkRow, weekday: number) => {
-    const dayBlocks = blocks.filter((b) => b.weekday === weekday);
-    const s = firstFreeStart(dayBlocks, travel.filter((t) => t.weekday === weekday), range, h.minutes ?? 20) ?? range.start;
-    setUnplacedDay(null);
-    setEntry({ kind: 'new', weekday, start: fromMinutes(s), homeworkIds: [h.id] });
-  };
   const toggleWeekendHomework = (h: KidHomeworkRow, d: 6 | 7) => {
     if (!current) return;
     const ex = roster.kidWeekendItems.find((i) => i.timetableId === current.id && i.day === d && i.homeworkId === h.id);
@@ -256,7 +244,6 @@ export function HarinPage() {
   };
   const onDragStart = (e: DragStartEvent) => {
     const id = String(e.active.id);
-    if (id.startsWith('hw:')) return;
     const [kind, bid] = id.split(':') as ['block' | 'resize', string];
     const b = blocks.find((x) => x.id === bid);
     if (!b) return;
@@ -295,17 +282,6 @@ export function HarinPage() {
     justDragged.current = Date.now();
   };
   const onDragEnd = (e: DragEndEvent) => {
-    const aid = String(e.active.id);
-    if (aid.startsWith('hw:')) {
-      // 시간 안 정한 숙제 칩을 빈 칸에 놓기 → 그 시간으로 새 일정 시트
-      const hid = aid.split(':')[1];
-      const over = e.over ? String(e.over.id) : '';
-      if (over.startsWith('cell:')) {
-        const [wd, t] = over.slice(5).split('|');
-        setEntry({ kind: 'new', weekday: Number(wd), start: t, homeworkIds: [hid] });
-      }
-      return;
-    }
     const cur = drag;
     endDrag();
     if (!cur) return;
@@ -327,7 +303,6 @@ export function HarinPage() {
   // ---------- 요일 머리글 ----------
   const header = (wd: number) => {
     const s = summaries[wd];
-    const u = unplaced[wd]?.length ?? 0;
     const fmt = (m: number) => (pc ? minutesLong(m) : `${m}분`);
     return (
       <div style={{ fontSize: scale.font.summary, color: HARIN_COLORS.ink3, lineHeight: 1.25, marginTop: 1 }}>
@@ -337,17 +312,6 @@ export function HarinPage() {
         <div>
           빈 <b style={{ color: HARIN_COLORS.freeInk }}>{fmt(s.freeMinutes)}</b>
         </div>
-        {u > 0 && !pc && (
-          <button
-            type="button"
-            onClick={() => setUnplacedDay(wd)}
-            aria-label={`${WEEKDAY_LABEL[wd]}요일 시간 안 정한 숙제 ${u}개`}
-            className="mt-0.5 min-h-[22px] rounded-full px-1.5 font-bold"
-            style={{ background: '#FFF0C4', color: HARIN_COLORS.studyInk, fontSize: scale.font.summary - 0.5 }}
-          >
-            미배치 {u}
-          </button>
-        )}
       </div>
     );
   };
@@ -363,13 +327,12 @@ export function HarinPage() {
         endTime: b.endTime,
         name: blockLook(b, acts, cats).name,
         place: blockLook(b, acts, cats).place,
-        homeworks: itemsOfBlock(items, b.id).map((i) => ({ name: i.title, minutes: i.minutes })),
+        homeworks: itemsOfBlock(items, b.id).map((i) => ({ name: i.title, minutes: i.minutes, memo: i.memo })),
       })),
     ...travel.filter((t) => t.weekday === day).map((t) => ({ key: `${t.ownerId}-${t.side}`, travel: true, startTime: t.startTime, endTime: t.endTime, name: '이동', place: null, homeworks: [] })),
   ].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
 
   const travelOwner = travelSheet ? blocks.find((b) => b.id === travelSheet.ownerId) : undefined;
-  const unplacedCount = KID_WEEKDAYS.reduce((n, wd) => n + unplaced[wd].length, 0);
 
   const entryForm = entry && current && (
     <EntrySheet
@@ -390,6 +353,17 @@ export function HarinPage() {
       onCreateActivity={(a: KidActivityRow) => void mutate({ upsert: { kidActivities: [a] } }, '학원을 만들었어요')}
       onClose={() => setEntry(null)}
     />
+  );
+
+  const HeaderButtons = () => (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <button type="button" aria-label="이미지 저장" title="이미지 저장" onClick={() => setImageOpen(true)} className={`flex h-9 items-center justify-center rounded-full border bg-white text-[15px] ${pc ? 'gap-1 px-3 text-[13px] font-semibold' : 'w-9'}`} style={{ borderColor: HARIN_COLORS.line, color: HARIN_COLORS.ink2 }}>
+        🖼️{pc ? ' 이미지 저장' : ''}
+      </button>
+      <button type="button" aria-label="설정(시간표·학원·숙제·시간 범위)" title="설정" onClick={() => setManage('timetables')} className="flex h-9 w-9 items-center justify-center rounded-full border bg-white text-[15px]" style={{ borderColor: HARIN_COLORS.line }}>
+        ⚙️
+      </button>
+    </div>
   );
 
   const menuItem = 'min-h-11 w-full rounded-xl px-3 text-left text-[15px]';
@@ -461,16 +435,7 @@ export function HarinPage() {
           ) : (
             <span className="flex-1" />
           )}
-          {current && (
-            <>
-              <button type="button" onClick={() => setImageOpen(true)} className="flex h-9 shrink-0 items-center rounded-full border bg-white px-2.5 text-[12.5px] font-semibold" style={{ borderColor: HARIN_COLORS.line, color: HARIN_COLORS.ink2 }}>
-                🖼️ 이미지 저장
-              </button>
-              <button type="button" aria-label="설정(시간표·학원·숙제·시간 범위)" onClick={() => setManage('timetables')} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border bg-white text-[15px]" style={{ borderColor: HARIN_COLORS.line }}>
-                ⚙️
-              </button>
-            </>
-          )}
+          {current && pc && <HeaderButtons />}
         </header>
 
         {!current ? (
@@ -494,9 +459,13 @@ export function HarinPage() {
                       ↷
                     </button>
                   </div>
-                  <span className="text-[12px]" style={{ color: HARIN_COLORS.ink3 }}>
-                    빈 칸을 눌러 일정 추가
-                  </span>
+                  {pc ? (
+                    <span className="text-[12px]" style={{ color: HARIN_COLORS.ink3 }}>
+                      빈 칸을 눌러 일정 추가
+                    </span>
+                  ) : (
+                    <HeaderButtons />
+                  )}
                 </div>
                 {view === 'day' && <DayChips day={day} todayWd={todayWd} onChange={setDay} />}
 
@@ -543,30 +512,6 @@ export function HarinPage() {
                           </span>
                         </div>
                       ))}
-                      <div className="mt-4">
-                        <h4 className="mb-2 text-[15px] font-bold">아직 시간 안 정한 숙제</h4>
-                        {unplacedCount === 0 ? (
-                          <p className="text-[13px]" style={{ color: HARIN_COLORS.ink3 }}>
-                            모두 시간표에 들어갔어요 ✓
-                          </p>
-                        ) : (
-                          KID_WEEKDAYS.filter((wd) => unplaced[wd].length > 0).map((wd) => (
-                            <div key={wd} className="mb-2">
-                              <div className="mb-1 text-[12px] font-bold" style={{ color: HARIN_COLORS.ink3 }}>
-                                {WEEKDAY_LABEL[wd]}요일
-                              </div>
-                              <div className="flex flex-wrap gap-1.5">
-                                {unplaced[wd].map((h) => (
-                                  <UnplacedChip key={h.id} h={h} weekday={wd} onClick={() => pickUnplaced(h, wd)} />
-                                ))}
-                              </div>
-                            </div>
-                          ))
-                        )}
-                        <p className="mt-2 text-[12.5px] leading-snug" style={{ color: HARIN_COLORS.ink3 }}>
-                          끌어서 시간표 빈 칸에 놓으면 그 시간에 넣는 칸이 열려요.
-                        </p>
-                      </div>
                       <Legend legend={legend} />
                     </>
                   )}
@@ -600,7 +545,6 @@ export function HarinPage() {
         <TravelSheet travel={travelSheet} owner={travelOwner} activity={acts.find((a) => a.id === travelOwner.activityId)} onSet={(m) => setTravelMinutes(travelSheet, m)} onClose={() => setTravelSheet(null)} />
       )}
       {weekendOpen && <WeekendSheet cards={cards} homeworks={activeHw} hiddenCount={hiddenCount} onToggle={toggleWeekendHomework} onNewHomework={() => openHomeworkEdit('new')} onClose={() => setWeekendOpen(false)} />}
-      {unplacedDay !== null && <UnplacedSheet weekday={unplacedDay} list={unplaced[unplacedDay] ?? []} onPick={(h) => pickUnplaced(h, unplacedDay)} onClose={() => setUnplacedDay(null)} />}
       {nameSheet && (
         <NameSheet
           title={nameSheet === 'new' ? '새 시간표' : '시간표 이름 고치기'}
@@ -660,33 +604,5 @@ function Legend({ legend }: { legend: LegendItem[] }) {
       ))}
       <span style={{ color: HARIN_COLORS.ink3 }}>숙제 옆 숫자 = 분</span>
     </div>
-  );
-}
-
-/** 시간 안 정한 숙제 칩: 누르면 시트, 끌어서 빈 칸에 놓으면 그 시간으로 시트 */
-function UnplacedChip({ h, weekday, onClick }: { h: KidHomeworkRow; weekday: number; onClick: () => void }) {
-  const d = useDraggable({ id: `hw:${h.id}:${weekday}` });
-  const t = d.transform;
-  return (
-    <button
-      ref={d.setNodeRef}
-      type="button"
-      onClick={onClick}
-      {...d.listeners}
-      {...d.attributes}
-      className="inline-flex min-h-8 items-center gap-1 rounded-full border px-3 text-[13px] font-semibold"
-      style={{
-        background: '#FFF0C4',
-        color: HARIN_COLORS.studyInk,
-        borderColor: '#E7C969',
-        transform: t ? `translate3d(${t.x}px, ${t.y}px, 0)` : undefined,
-        position: 'relative',
-        zIndex: t ? 60 : undefined,
-        touchAction: 'none',
-      }}
-    >
-      {h.name}
-      {h.minutes ? <span className="text-[11.5px] font-medium opacity-75">{h.minutes}분</span> : null}
-    </button>
   );
 }

@@ -14,12 +14,12 @@ describe('이미지 저장: 한 장(1080×1920)에 맞춤', () => {
     const ppm = posterPpm({ start: 8 * 60, end: 22 * 60 + 30 }, blocks);
     // 고정 영역(제목·머리글·주말·범례·여백) + 격자 ≤ 1920
     expect(ppm).toBeGreaterThanOrEqual(0.9);
-    expect(ppm * 870 + 100 + 140 + 100 + 330 + 100).toBeLessThanOrEqual(1920 + 1);
+    expect(ppm * 870 + 100 + 140 + 116 + 330 + 100).toBeLessThanOrEqual(1920 + 1);
   });
   it('13:00~23:00 범위도 한 장: 1분당 높이가 2.0을 넘지 않는다', () => {
     const ppm = posterPpm({ start: 13 * 60, end: 23 * 60 }, blocks);
     expect(ppm).toBeLessThanOrEqual(2.0);
-    expect(ppm * 600 + 770).toBeLessThanOrEqual(1920 + 1);
+    expect(ppm * 600 + 786).toBeLessThanOrEqual(1920 + 1);
   });
   it('글자 크기는 줄이지 않는다(블록 이름 26 이상, 숙제 22 이상)', () => {
     expect(POSTER_FONT.name).toBeGreaterThanOrEqual(26);

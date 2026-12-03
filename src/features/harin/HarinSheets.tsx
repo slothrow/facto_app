@@ -2,7 +2,6 @@
 import { useState } from 'react';
 import { BottomSheet, Button } from '../../components/ui.tsx';
 import type { KidHomeworkRow } from '../../storage/rosterTypes.ts';
-import { WEEKDAY_LABEL } from './harinModel.ts';
 import type { WeekendCard } from './weekendModel.ts';
 
 const chip = (on: boolean) =>
@@ -31,12 +30,10 @@ export function WeekendSheet({
             <div className="flex flex-wrap gap-1.5">
               {homeworks.map((h) => {
                 const found = c.chips.find((x) => x.homework.id === h.id);
-                const auto = Boolean(found && !found.item);
                 return (
-                  <button key={h.id} type="button" aria-pressed={Boolean(found)} disabled={auto} onClick={() => onToggle(h, c.day)} className={`${chip(Boolean(found))} ${auto ? 'opacity-70' : ''}`}>
+                  <button key={h.id} type="button" aria-pressed={Boolean(found)} onClick={() => onToggle(h, c.day)} className={`${chip(Boolean(found))}`}>
                     {h.name}
                     {h.minutes ? <span className="text-[11.5px] font-medium opacity-75">{h.minutes}분</span> : null}
-                    {auto ? <span className="text-[11px] font-medium">하는 날</span> : null}
                   </button>
                 );
               })}
@@ -50,31 +47,6 @@ export function WeekendSheet({
         <Button variant="primary" className="w-full !bg-[#E0607E]" onClick={onClose}>
           확인
         </Button>
-      </div>
-    </BottomSheet>
-  );
-}
-
-/** 시간 안 정한 숙제: 눌러서 시간표에 넣기 */
-export function UnplacedSheet({ weekday, list, onPick, onClose }: { weekday: number; list: KidHomeworkRow[]; onPick: (h: KidHomeworkRow) => void; onClose: () => void }) {
-  return (
-    <BottomSheet title={`${WEEKDAY_LABEL[weekday]}요일 · 아직 시간 안 정한 숙제`} onClose={onClose}>
-      <div className="font-sans">
-        {list.length === 0 ? (
-          <p className="text-[15px] text-[#6E655D]">모두 시간표에 들어갔어요 ✓</p>
-        ) : (
-          <>
-            <div className="flex flex-wrap gap-1.5">
-              {list.map((h) => (
-                <button key={h.id} type="button" onClick={() => onPick(h)} className={chip(false)}>
-                  {h.name}
-                  {h.minutes ? <span className="text-[11.5px] font-medium opacity-75">{h.minutes}분</span> : null}
-                </button>
-              ))}
-            </div>
-            <p className="mt-3 text-[13px] text-[#9A9088]">숙제를 누르면 그날 빈 시간에 넣는 시트가 열려요.</p>
-          </>
-        )}
       </div>
     </BottomSheet>
   );

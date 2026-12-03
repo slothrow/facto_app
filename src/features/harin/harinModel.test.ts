@@ -3,6 +3,7 @@ import { applyChange, emptyRoster, type KidBlockRow, type KidCategoryRow, type K
 import {
   blocksChange,
   copyToDays,
+  homeworkPlaces,
   defaultEnd,
   deleteTimetableChange,
   duplicateTimetable,
@@ -70,5 +71,20 @@ describe('시간표 버전', () => {
     const after = applyChange(r, deleteTimetableChange(r, 'a'));
     expect(after.kidTimetables.map((t) => [t.id, t.isMain])).toEqual([['c', false], ['b', true]]);
     expect(after.kidBlocks).toHaveLength(0);
+  });
+});
+
+describe('숙제가 어디에 들어 있는지', () => {
+  const cats = [{ id: 'study', name: '숙제', color: '#bae6fd', emoji: '', isTravel: false, isActivity: false, defaultMinutes: 50, sort: 1 }] as KidCategoryRow[];
+  const b = (id: string, wd: number, title: string): KidBlockRow => ({ id, timetableId: 't', weekday: wd, startTime: '16:00', endTime: '17:00', categoryId: 'study', activityId: null, title, memo: null, travelBeforeOverride: null, travelAfterOverride: null });
+  it('요일 순서로 나열, 없으면 시간표에 없음', () => {
+    const items = [
+      { id: 'i1', blockId: 'b3', homeworkId: 'h', title: 'x', minutes: 20, sort: 1 },
+      { id: 'i2', blockId: 'b1', homeworkId: 'h', title: 'x', minutes: 20, sort: 1 },
+    ];
+    const base = { homeworkId: 'h', timetableId: 't', blocks: [b('b1', 1, '도서관'), b('b3', 3, '도서관')], items, activities: [], categories: cats, weekend: [] };
+    expect(homeworkPlaces(base)).toBe('월 도서관 · 수 도서관');
+    expect(homeworkPlaces({ ...base, homeworkId: 'z' })).toBe('시간표에 없음');
+    expect(homeworkPlaces({ ...base, weekend: [{ id: 'w', timetableId: 't', day: 6, categoryId: 'c', title: '', startTime: null, minutes: null, memo: null, sort: 1, homeworkId: 'h' }] })).toBe('월 도서관 · 수 도서관 · 토 주말');
   });
 });

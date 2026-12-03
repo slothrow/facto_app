@@ -36,11 +36,11 @@ export const nextItemSort = (items: Pick<KidBlockItemRow, 'sort'>[]) => items.re
 export function makeItem(
   blockId: string,
   existing: Pick<KidBlockItemRow, 'sort'>[],
-  input: { title: string; minutes: number | null; homeworkId?: string | null },
+  input: { title: string; minutes: number | null; homeworkId?: string | null; memo?: string | null },
 ): KidBlockItemRow | null {
   const title = input.title.trim().slice(0, 60);
   if (!title) return null;
-  return { id: newId(), blockId, homeworkId: input.homeworkId ?? null, title, minutes: input.minutes, sort: nextItemSort(existing) };
+  return { id: newId(), blockId, homeworkId: input.homeworkId ?? null, title, minutes: input.minutes, sort: nextItemSort(existing), memo: input.memo?.trim().slice(0, 60) || null };
 }
 
 /** 두 블록이 "같은 블록"인지: 같은 시간·종류·학원·이름(요일만 다름) */

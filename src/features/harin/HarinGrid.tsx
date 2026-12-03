@@ -1,7 +1,7 @@
 // 하린 시간표 격자(docs/harin/DESIGN.md, 시안 harin_redesign_v3). 열 = 요일(월~금), 시간 축은 항상 선형(1분 = 정해진 px).
 // 편집: 블록 = 끌기(block:id), 선택한 블록 아래 손잡이 = 길이(resize:id), 10분 칸 = 놓는 곳(cell:요일|HH:MM). DndContext 안에서 쓴다.
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { type ReactNode } from 'react';
 import { fromMinutes, toMinutes } from '../../engine/classTime.ts';
 import { hourLabel, hourMarks, yOfMinute, type TravelBlock } from '../../engine/harin/index.ts';
 import { BlockBox, blockSurface, type GridBlockBase } from './BlockBox.tsx';
@@ -55,28 +55,13 @@ export function HarinGrid({
   const ppm = scale.ppm;
   const height = (range.end - range.start) * ppm;
   const y = (m: number) => yOfMinute(m, range.start, ppm);
-  const rootRef = useRef<HTMLDivElement | null>(null);
-  const [colW, setColW] = useState(0);
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    if (!root) return;
-    const update = () => {
-      const col = root.querySelector<HTMLElement>('[data-harin-day]');
-      if (col) setColW(col.getBoundingClientRect().width);
-    };
-    update();
-    const ro = new ResizeObserver(update);
-    ro.observe(root);
-    return () => ro.disconnect();
-  }, [days.length]);
-
   const slots: number[] = [];
   for (let m = range.start; m < range.end; m += 10) slots.push(m);
   const hours = hourMarks(range.start, range.end);
   const pad = scale.size === 'phone' ? 3 : 5;
 
   return (
-    <div ref={rootRef}>
+    <div>
       <div className="sticky top-0 z-30 pb-1.5" style={{ background: HARIN_COLORS.bg, display: 'flex', gap: scale.gap }}>
         <div style={{ width: scale.axisW, flexShrink: 0 }} />
         {days.map((wd) => (
@@ -150,7 +135,7 @@ export function HarinGrid({
                   g={g}
                   top={y(toMinutes(g.startTime))}
                   height={y(toMinutes(g.endTime)) - y(toMinutes(g.startTime))}
-                  width={colW - 4}
+                 
                   scale={scale}
                   pad={pad}
                   editable={editable}
@@ -168,12 +153,11 @@ export function HarinGrid({
 }
 
 function BlockView({
-  g, top, height, width, scale, pad, editable, selected, dim, dragging, onTap,
+  g, top, height, scale, pad, editable, selected, dim, dragging, onTap,
 }: {
   g: GridBlock;
   top: number;
   height: number;
-  width: number;
   scale: HarinScale;
   pad: number;
   editable: boolean;
@@ -202,7 +186,7 @@ function BlockView({
           boxShadow: selected ? `0 0 0 3px ${HARIN_COLORS.accent}` : dragging ? '0 8px 20px rgba(0,0,0,.25)' : undefined,
         }}
       >
-        <BlockBox g={g} height={height - 2} width={width} font={{ name: scale.font.name, time: scale.font.time, item: scale.font.item, min: scale.font.min }} iconPx={scale.icon} narrow={narrow} />
+        <BlockBox g={g} height={height - 2} font={{ name: scale.font.name, time: scale.font.time, item: scale.font.item, min: scale.font.min }} iconPx={scale.icon} narrow={narrow} />
       </button>
       {editable && selected && <ResizeHandle id={g.id} />}
     </div>

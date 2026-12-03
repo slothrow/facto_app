@@ -260,7 +260,7 @@
 - DB(20261203090000): `kid_timetables.view_start/view_end`(기본 13:00/23:00), `kid_homeworks.short_name`(≤4), `kid_activities.short_name`·`kid_blocks.short_name`(≤5). 긴 이름은 앞 4·5자를 미리 채움. 삭제 없음.
 - 시간 축 선형(폰 1분=1.0px, PC 1.12px). 보이는 범위·입력 범위 = 시간표의 view_start~view_end(블록 끝은 DB 제약상 23:50까지).
 - 블록: 이름(5자)·시간·숙제 한 줄씩(nowrap), 글자 앞 이모지 없음, 칸 아이콘(오른쪽 아래), 안 들어가면 "+N개 더". 순수 계산 `engine/harin/blockLayout.ts`.
-- 숙제는 블록 안 `kid_block_items`로만 들어간다. 하는 날이지만 어느 블록에도 없는 숙제 = "시간 안 정한 숙제"(`engine/harin/summary.ts`). 자동 붙기(autoHomework)는 화면에서 쓰지 않는다.
+- 숙제는 블록 안 `kid_block_items`로만 들어간다. 미배치 개념은 없다(PROMPTS_13): 숙제의 "하는 날" 입력과 자동 붙기(autoHomework)는 화면에서 쓰지 않고 데이터만 남긴다. 숙제 메모는 `kid_block_items.memo`(블록 고치기 시트에서 숙제 칩을 길게 눌러 입력). 학원 색은 6색 팔레트(`ACADEMY_PALETTE`).
 - 요일 머리글: 숙제 N분 / 빈 N분(`freeMinutes`: 30분 이상 빈 구간 합).
 - 주말: "주말 숙제" 토|일 칩(숙제만). 숙제 아닌 예전 항목은 숨김(삭제 안 함).
 - 숙제 체크 없음(표 `kid_homework_checks`는 남김). 이미지는 세로 1080×1920 한 장(숨은 숙제가 많으면 최대 2400).

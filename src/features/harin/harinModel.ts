@@ -1,8 +1,10 @@
 // 하린이 시간표 화면용 순수 함수: 블록 조작, 시간표 버전 조작, 저장할 변경(RosterChange) 만들기.
 import { fromMinutes, toMinutes } from '../../engine/classTime.ts';
-import { INPUT_END, KID_WEEKDAYS, canPlaceKid, durationOf } from '../../engine/harin/index.ts';
+import { INPUT_END, KID_WEEKDAYS, blockLook, canPlaceKid, durationOf } from '../../engine/harin/index.ts';
 import {
   newId,
+  type KidActivityRow,
+  type KidWeekendItemRow,
   type KidBlockRow,
   type KidBlockItemRow,
   type KidCategoryRow,
@@ -178,3 +180,29 @@ export const ALL_WEEKDAYS = [...KID_WEEKDAYS];
 
 /** 요일 번호(1~7) → 글자. 숙제 "하는 날"용 */
 export const DAY_CHIPS = [1, 2, 3, 4, 5, 6, 7];
+
+/** 숙제 목록용: 이 숙제가 어디에 들어 있는지("월 도서관 · 수 도서관 · 토 주말"). 없으면 "시간표에 없음" */
+export function homeworkPlaces(opts: {
+  homeworkId: string;
+  timetableId: string | null;
+  blocks: KidBlockRow[];
+  items: KidBlockItemRow[];
+  activities: KidActivityRow[];
+  categories: KidCategoryRow[];
+  weekend: KidWeekendItemRow[];
+}): string {
+  const { homeworkId, timetableId } = opts;
+  if (!timetableId) return '시간표에 없음';
+  const parts: { order: number; text: string }[] = [];
+  for (const i of opts.items.filter((x) => x.homeworkId === homeworkId)) {
+    const b = opts.blocks.find((x) => x.id === i.blockId && x.timetableId === timetableId);
+    if (!b) continue;
+    const text = `${WEEKDAY_LABEL[b.weekday]} ${blockLook(b, opts.activities, opts.categories).name}`;
+    if (!parts.some((p) => p.text === text)) parts.push({ order: b.weekday * 10000 + toMinutes(b.startTime), text });
+  }
+  for (const w of opts.weekend.filter((x) => x.timetableId === timetableId && x.homeworkId === homeworkId)) {
+    const text = `${WEEKDAY_LABEL[w.day]} 주말`;
+    if (!parts.some((p) => p.text === text)) parts.push({ order: w.day * 10000, text });
+  }
+  return parts.length ? parts.sort((a, b) => a.order - b.order).map((p) => p.text).join(' · ') : '시간표에 없음';
+}
