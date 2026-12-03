@@ -25,6 +25,7 @@ import {
   KID_WEEKDAYS,
   agendaWeekday,
   blockLook,
+  blockShort,
   buildTravelBlocks,
   canPlaceKid,
   clipChars,
@@ -47,7 +48,7 @@ import { EntrySheet, type EntryMode, type EntryResult } from './EntrySheet.tsx';
 import { HarinGrid, type GridBlock, type GridPreview } from './HarinGrid.tsx';
 import { NameSheet, WeekendSheet } from './HarinSheets.tsx';
 import { ImageSheet } from './ImageSheet.tsx';
-import { ManageSheet, type ManageTab } from './ManageSheet.tsx';
+import { SettingsSheet, type Screen } from './settings/SettingsSheet.tsx';
 import type { DaySummary, LegendItem } from './HarinPoster.tsx';
 import { TravelSheet } from './TravelSheet.tsx';
 import { DayChips, DayList, ViewToggle, loadView, saveView, useSwipe, type DayRow, type HarinView } from './ViewParts.tsx';
@@ -83,8 +84,8 @@ export function HarinPage() {
   const [entry, setEntry] = useState<EntryMode | null>(null);
   const [travelSheet, setTravelSheet] = useState<TravelBlock | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<KidBlockRow | null>(null);
-  const [manage, setManage] = useState<ManageTab | null>(null);
-  const [manageHw, setManageHw] = useState<string | null>(null);
+  /** 설정 화면(null = 닫힘). 숙제 고치기로 바로 들어오면 저장·뒤로 하는 즉시 설정을 닫는다 */
+  const [manage, setManage] = useState<Screen | null>(null);
   const [imageOpen, setImageOpen] = useState(false);
   const [weekendOpen, setWeekendOpen] = useState(false);
   const [nameSheet, setNameSheet] = useState<'new' | 'rename' | null>(null);
@@ -147,7 +148,7 @@ export function HarinPage() {
       const b = blocks.find((x) => x.id === g.id)!;
       const cat = cats.find((c) => c.id === b.categoryId);
       const act = b.activityId ? acts.find((a) => a.id === b.activityId) : undefined;
-      const name = act ? act.name : (cat?.name ?? '일정');
+      const name = act ? blockShort(act.name, act.shortName) : (cat?.name ?? '일정');
       if (!seen.has(name)) seen.set(name, { name, bg: g.palette.bg });
     }
     return [...seen.values(), ...(travel.length ? [{ name: '이동', bg: null }] : [])];
@@ -214,8 +215,7 @@ export function HarinPage() {
     setTravelSheet(null);
   };
   const openHomeworkEdit = (id: string) => {
-    setManageHw(id);
-    setManage('homeworks');
+    setManage({ k: 'hw', id });
   };
   const toggleWeekendHomework = (h: KidHomeworkRow, d: 6 | 7) => {
     if (!current) return;
@@ -360,7 +360,7 @@ export function HarinPage() {
       <button type="button" aria-label="이미지 저장" title="이미지 저장" onClick={() => setImageOpen(true)} className={`flex h-9 items-center justify-center rounded-full border bg-white text-[15px] ${pc ? 'gap-1 px-3 text-[13px] font-semibold' : 'w-9'}`} style={{ borderColor: HARIN_COLORS.line, color: HARIN_COLORS.ink2 }}>
         🖼️{pc ? ' 이미지 저장' : ''}
       </button>
-      <button type="button" aria-label="설정(시간표·학원·숙제·시간 범위)" title="설정" onClick={() => setManage('timetables')} className="flex h-9 w-9 items-center justify-center rounded-full border bg-white text-[15px]" style={{ borderColor: HARIN_COLORS.line }}>
+      <button type="button" aria-label="설정" title="설정" onClick={() => setManage({ k: 'home' })} className="flex h-9 w-9 items-center justify-center rounded-full border bg-white text-[15px]" style={{ borderColor: HARIN_COLORS.line }}>
         ⚙️
       </button>
     </div>
@@ -408,8 +408,12 @@ export function HarinPage() {
                           className={`${menuItem} flex items-center gap-1.5 ${t.id === current.id ? 'font-bold' : ''}`}
                           style={t.id === current.id ? { background: HARIN_COLORS.accentSoft } : undefined}
                         >
-                          {t.isMain ? '★ ' : ''}
                           <span className="truncate">{t.name}</span>
+                          {t.isMain && (
+                            <span className="shrink-0 rounded-full px-2 py-0.5 text-[12px] font-bold" style={{ background: '#FFF3D6', color: '#B7791F' }}>
+                              대표
+                            </span>
+                          )}
                         </button>
                       </li>
                     ))}
@@ -421,11 +425,6 @@ export function HarinPage() {
                     <li>
                       <button type="button" role="menuitem" className={menuItem} onClick={() => { setMenuOpen(false); setNameSheet('new'); }}>
                         ＋ 새 시간표 만들기
-                      </button>
-                    </li>
-                    <li>
-                      <button type="button" role="menuitem" className={menuItem} style={{ color: HARIN_COLORS.ink2 }} onClick={() => { setMenuOpen(false); setManage('timetables'); }}>
-                        시간표 관리…
                       </button>
                     </li>
                   </ul>
@@ -562,9 +561,8 @@ export function HarinPage() {
         />
       )}
       {manage && (
-        <ManageSheet
-          initialTab={manage}
-          homeworkEdit={manageHw}
+        <SettingsSheet
+          initial={manage}
           currentId={current?.id ?? null}
           onOpenTimetable={(id) => {
             setPickedId(id);
@@ -572,10 +570,7 @@ export function HarinPage() {
             setEntry(null);
             setManage(null);
           }}
-          onClose={() => {
-            setManage(null);
-            setManageHw(null);
-          }}
+          onClose={() => setManage(null)}
         />
       )}
       {imageOpen && current && <ImageSheet poster={{ name: current.name, memo: current.memo, range, blocks: gridBlocks, travel, legend, summaries, weekend: cards }} onClose={() => setImageOpen(false)} />}

@@ -8,3 +8,4 @@ export * from './autoHomework.ts';
 export * from './names.ts';
 export * from './summary.ts';
 export * from './blockLayout.ts';
+export * from './posterFit.ts';

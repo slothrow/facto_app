@@ -6,11 +6,21 @@ const phone = { name: 11.5, time: 9.5, item: 10, min: 8 };
 const pc = { name: 15, time: 12.5, item: 13, min: 11.5 };
 
 describe('블록 안 줄 계산', () => {
-  it('짧은 블록은 이름만', () => {
-    expect(planBlockText({ heightPx: 28, font: phone, itemCount: 3 })).toEqual({ showTime: false, fit: 0, more: 0 });
+  it('짧은 블록: 20·30분은 한 줄(이름 + 시작 시각), 10분은 색만 — 폰', () => {
+    expect(planBlockText({ heightPx: 28, font: phone, itemCount: 3 })).toEqual({ mode: 'one', showTime: false, fit: 0, more: 0 }); // 30분(1px/분 - 2)
+    expect(planBlockText({ heightPx: 18, font: phone, itemCount: 0 }).mode).toBe('one'); // 20분
+    expect(planBlockText({ heightPx: 8, font: phone, itemCount: 0 }).mode).toBe('none'); // 10분
+  });
+  it('짧은 블록 — PC(1.12px/분)', () => {
+    expect(planBlockText({ heightPx: 30 * 1.12 - 2, font: pc, itemCount: 0 }).mode).toBe('one');
+    expect(planBlockText({ heightPx: 20 * 1.12 - 2, font: pc, itemCount: 0 }).mode).toBe('one');
+    expect(planBlockText({ heightPx: 10 * 1.12 - 2, font: pc, itemCount: 0 }).mode).toBe('none');
+  });
+  it('40분 이상은 이름·시간(full)', () => {
+    expect(planBlockText({ heightPx: 40, font: phone, itemCount: 0 }).mode).toBe('full');
   });
   it('높이가 충분하면 숙제를 모두 보인다', () => {
-    expect(planBlockText({ heightPx: 120, font: phone, itemCount: 3 })).toEqual({ showTime: true, fit: 3, more: 0 });
+    expect(planBlockText({ heightPx: 120, font: phone, itemCount: 3 })).toMatchObject({ showTime: true, fit: 3, more: 0 });
   });
   it('모자라면 "+N개 더"를 위해 한 줄을 남기고 나머지를 센다', () => {
     const p = planBlockText({ heightPx: 60, font: phone, itemCount: 4 });

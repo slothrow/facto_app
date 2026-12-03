@@ -41,7 +41,7 @@ export function TravelSheet({
             +
           </Button>
         </div>
-        <Button variant="primary" className="w-full !bg-rose-500" onClick={() => onSet(minutes)}>
+        <Button variant="primary" className="w-full !bg-[#E0607E]" onClick={() => onSet(minutes)}>
           이 블록만 {minutes}분으로
         </Button>
         <div className="flex gap-2">

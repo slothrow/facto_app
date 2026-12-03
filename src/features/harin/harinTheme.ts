@@ -23,18 +23,21 @@ export const HARIN_COLORS = {
 export type KindId = 'school' | 'academy' | 'study' | 'meal' | 'rest' | 'home' | 'sleep';
 export interface Palette {
   bg: string;
+  /** 같은 계열 진한 색(테두리·범례·미리보기) */
   ink: string;
+  /** 블록 안 글자색: ink보다 한 단계 더 진하게(대비 7:1 이상 목표). 투명도 없이 쓴다 */
+  inkStrong: string;
 }
 
 /** 종류 색(바탕 + 같은 계열 진한 글자) */
 export const KIND_PALETTE: Record<KindId, Palette & { label: string }> = {
-  school: { bg: '#ECE7DE', ink: '#5E554B', label: '학교' },
-  academy: { bg: '#D7E8F8', ink: '#24527F', label: '학원' },
-  study: { bg: '#FFF0C4', ink: '#7A5A00', label: '공부·숙제' },
-  meal: { bg: '#FBE1D3', ink: '#8A4325', label: '식사' },
-  rest: { bg: '#DDF0DF', ink: '#2F6A38', label: '휴식·자유' },
-  home: { bg: '#E7DFF6', ink: '#4D3A85', label: '집 수업' },
-  sleep: { bg: '#E3E7EE', ink: '#47526A', label: '기타·잘 준비' },
+  school: { bg: '#ECE7DE', ink: '#5E554B', inkStrong: '#463F37', label: '학교' },
+  academy: { bg: '#D7E8F8', ink: '#24527F', inkStrong: '#183E63', label: '학원' },
+  study: { bg: '#FFF0C4', ink: '#7A5A00', inkStrong: '#5A4200', label: '공부·숙제' },
+  meal: { bg: '#FBE1D3', ink: '#8A4325', inkStrong: '#6B311A', label: '식사' },
+  rest: { bg: '#DDF0DF', ink: '#2F6A38', inkStrong: '#215029', label: '휴식·자유' },
+  home: { bg: '#E7DFF6', ink: '#4D3A85', inkStrong: '#3A2B6B', label: '집 수업' },
+  sleep: { bg: '#E3E7EE', ink: '#47526A', inkStrong: '#343D52', label: '기타·잘 준비' },
 };
 
 /** 기본 종류 이름 → 시안 종류 */
@@ -45,9 +48,9 @@ const OLD_SEED_COLOR: Record<string, string> = {
 };
 
 /** 바탕색에서 같은 계열의 진한 글자색을 만든다 */
-export function inkOf(hex: string): string {
+export function inkOf(hex: string, lightness = 26): string {
   const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!m) return HARIN_COLORS.ink;
+  if (!m) return lightness < 26 ? '#1F1B18' : HARIN_COLORS.ink;
   const n = parseInt(m[1], 16);
   const r = ((n >> 16) & 255) / 255;
   const g = ((n >> 8) & 255) / 255;
@@ -59,17 +62,17 @@ export function inkOf(hex: string): string {
   if (d) h = max === r ? ((g - b) / d) % 6 : max === g ? (b - r) / d + 2 : (r - g) / d + 4;
   h = Math.round(((h * 60 + 360) % 360));
   const s = Math.round(Math.min(0.55, d ? d / (1 - Math.abs(2 * ((max + min) / 2) - 1) || 1) : 0) * 100);
-  return `hsl(${h} ${Math.max(s, 25)}% 26%)`;
+  return `hsl(${h} ${Math.max(s, 25)}% ${lightness}%)`;
 }
 
 /** 학원 색 팔레트(바탕/글자). 학원마다 하나씩 고른다 */
 export const ACADEMY_PALETTE: (Palette & { name: string })[] = [
-  { name: '하늘', bg: '#D7E8F8', ink: '#24527F' },
-  { name: '민트', bg: '#CDEDE6', ink: '#1F6658' },
-  { name: '라일락', bg: '#E2DDF7', ink: '#4B3F8F' },
-  { name: '복숭아', bg: '#FBDCD6', ink: '#8A3A2E' },
-  { name: '연두', bg: '#E3F0CF', ink: '#4A6A1F' },
-  { name: '모래', bg: '#F1E6CF', ink: '#6E5520' },
+  { name: '하늘', bg: '#D7E8F8', ink: '#24527F', inkStrong: '#183E63' },
+  { name: '민트', bg: '#CDEDE6', ink: '#1F6658', inkStrong: '#154B40' },
+  { name: '라일락', bg: '#E2DDF7', ink: '#4B3F8F', inkStrong: '#372D6E' },
+  { name: '복숭아', bg: '#FBDCD6', ink: '#8A3A2E', inkStrong: '#6B2A20' },
+  { name: '연두', bg: '#E3F0CF', ink: '#4A6A1F', inkStrong: '#364F14' },
+  { name: '모래', bg: '#F1E6CF', ink: '#6E5520', inkStrong: '#52400F' },
 ];
 
 /** 학원의 색: 저장된 색이 팔레트에 있으면 그것, 아니면(예전 색) 만든 순서(rank)대로 팔레트를 하나씩 */
@@ -81,14 +84,21 @@ export function academyPalette(color: string | undefined, rank: number): Palette
 /** 블록 테두리 1px(같은 계열 진한 색 30%) — 다른 종류 색과 겹쳐 보이지 않게 */
 export const blockBorder = (p: Palette) => `1px solid color-mix(in srgb, ${p.ink} 30%, transparent)`;
 
+/** 사용자 지정 색: ink는 밝기 26%, 블록 안 글자(inkStrong)는 19% */
+const customPalette = (hex: string): Palette => ({ bg: hex, ink: inkOf(hex), inkStrong: inkOf(hex, 19) });
+
+/** 시안·팔레트에 있는 바탕색이면 그 팔레트(글자색까지), 아니면 undefined */
+export const knownPalette = (hex: string): Palette | undefined =>
+  [...Object.values(KIND_PALETTE), ...ACADEMY_PALETTE].find((p) => p.bg.toLowerCase() === hex.toLowerCase());
+
 /** 블록(종류·학원)의 바탕·글자색. academyRank = 학원을 만든 순서(0부터) */
 export function paletteOf(category: Pick<KidCategoryRow, 'name' | 'color' | 'isActivity' | 'isTravel'> | undefined, activity?: Pick<KidActivityRow, 'color'>, academyRank = 0): Palette {
-  if (!category) return { bg: '#E3E7EE', ink: KIND_PALETTE.sleep.ink };
+  if (!category) return KIND_PALETTE.sleep;
   if (category.isActivity || activity) return academyPalette(activity?.color, academyRank);
   const kind = KIND_OF_NAME[category.name];
   const seed = OLD_SEED_COLOR[category.name];
   if (kind && (!seed || category.color.toLowerCase() === seed)) return KIND_PALETTE[kind];
-  return { bg: category.color, ink: inkOf(category.color) };
+  return knownPalette(category.color) ?? customPalette(category.color);
 }
 
 // ---------------------------------------------------------------

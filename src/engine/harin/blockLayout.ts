@@ -15,8 +15,12 @@ export interface BlockFont {
   min: number;
 }
 
+/** 블록 안 표시 방식: full = 이름·시간·숙제, one = 한 줄(이름 + 시작 시각), none = 색만 */
+export type BlockMode = 'full' | 'one' | 'none';
+
 export interface BlockTextPlan {
-  /** 시간 줄을 보일지(짧은 블록은 이름만) */
+  mode: BlockMode;
+  /** 시간 줄을 보일지(full일 때만) */
   showTime: boolean;
   /** 보이는 숙제 줄 수 */
   fit: number;
@@ -26,17 +30,17 @@ export interface BlockTextPlan {
 
 export function planBlockText(o: { heightPx: number; font: BlockFont; itemCount: number }): BlockTextPlan {
   const { heightPx, font, itemCount } = o;
-  // 짧은 블록(이름 + 시간 두 줄이 안 들어가는 높이)은 이름만
-  if (heightPx < font.name * 2.6) return { showTime: false, fit: 0, more: 0 };
+  // 짧은 블록: 이름 + 시간 두 줄이 안 들어가면 한 줄(이름 + 시작 시각), 한 줄도 안 들어가면(10분) 색만
+  if (heightPx < font.name * 2.6) return { mode: heightPx >= font.name * LINE_RATIO + 2 ? 'one' : 'none', showTime: false, fit: 0, more: 0 };
   const inner = heightPx - BLOCK_PAD_Y * 2;
   const avail = inner - font.name * LINE_RATIO - font.time * LINE_RATIO - 2;
   const itemH = font.item * LINE_RATIO + 1;
   const moreH = font.min * LINE_RATIO + 1;
-  if (itemCount === 0) return { showTime: true, fit: 0, more: 0 };
-  if (itemCount * itemH <= avail) return { showTime: true, fit: itemCount, more: 0 };
+  if (itemCount === 0) return { mode: 'full', showTime: true, fit: 0, more: 0 };
+  if (itemCount * itemH <= avail) return { mode: 'full', showTime: true, fit: itemCount, more: 0 };
   const fit = Math.max(0, Math.floor((avail - moreH) / itemH));
-  if (fit === 0 && avail < moreH) return { showTime: true, fit: 0, more: 0 };
-  return { showTime: true, fit, more: itemCount - fit };
+  if (fit === 0 && avail < moreH) return { mode: 'full', showTime: true, fit: 0, more: 0 };
+  return { mode: 'full', showTime: true, fit, more: itemCount - fit };
 }
 
 /** 시간 줄: 칸 폭에 안 들어가면 시작 시각만 "10:00~" (글자 폭은 숫자 약 0.56em로 어림) */

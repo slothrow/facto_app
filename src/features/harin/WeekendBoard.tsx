@@ -14,7 +14,7 @@ export const WEEKEND_PHONE: WeekendSizes = { head: 12.5, day: 13, total: 11, chi
 export const WEEKEND_PC: WeekendSizes = { head: 14, day: 15, total: 12.5, chip: 13, min: 10.5 };
 export const WEEKEND_POSTER: WeekendSizes = { head: 28, day: 30, total: 22, chip: 24, min: 18 };
 
-export function WeekendBoard({ cards, sizes, onOpen, hiddenCount = 0, className = '' }: { cards: WeekendCard[]; sizes: WeekendSizes; onOpen?: () => void; hiddenCount?: number; className?: string }) {
+export function WeekendBoard({ cards, sizes, onOpen, hiddenCount = 0, className = '', poster = false }: { cards: WeekendCard[]; sizes: WeekendSizes; onOpen?: () => void; hiddenCount?: number; className?: string; poster?: boolean }) {
   const s = sizes;
   const pal = KIND_PALETTE.study;
   return (
@@ -36,18 +36,18 @@ export function WeekendBoard({ cards, sizes, onOpen, hiddenCount = 0, className 
                   onOpen();
                 }
               }}
-              style={{ position: 'relative', background: HARIN_COLORS.surface, border: `1px solid ${HARIN_COLORS.line}`, borderRadius: s.chip * 1.1, padding: s.chip * 0.75, cursor: onOpen ? 'pointer' : undefined, minHeight: s.chip * 4.2 }}
+              style={{ position: 'relative', background: HARIN_COLORS.surface, border: `${poster ? 2 : 1}px solid ${HARIN_COLORS.line}`, borderRadius: s.chip * 1.1, padding: s.chip * 0.75, cursor: onOpen ? 'pointer' : undefined, minHeight: s.chip * 4.2 }}
             >
               <b style={{ fontSize: s.day }}>{c.day === 6 ? '토' : '일'}</b>
-              <span style={{ position: 'absolute', right: s.chip * 0.8, top: s.chip * 0.8, fontSize: s.total, fontWeight: 700, color: pal.ink }}>{c.total > 0 ? `${c.total}분` : ''}</span>
+              <span style={{ position: 'absolute', right: s.chip * 0.8, top: s.chip * 0.8, fontSize: s.total, fontWeight: poster ? 800 : 700, color: poster ? '#7A5A00' : pal.ink }}>{c.total > 0 ? `${c.total}분` : ''}</span>
               {c.chips.length === 0 ? (
                 <div style={{ marginTop: s.chip * 0.5, fontSize: s.chip, color: HARIN_COLORS.ink3 }}>{onOpen ? '눌러서 숙제 고르기' : '쉬는 날'}</div>
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: s.chip * 0.4, marginTop: s.chip * 0.5 }}>
                   {shown.map((ch) => (
-                    <span key={ch.key} data-line="weekend-chip" style={{ background: pal.bg, color: pal.ink, borderRadius: s.chip * 0.65, fontSize: s.chip, fontWeight: 600, padding: `${s.chip * 0.36}px ${s.chip * 0.45}px`, whiteSpace: 'nowrap', overflow: 'hidden', letterSpacing: '-0.03em' }}>
+                    <span key={ch.key} data-line="weekend-chip" style={{ background: pal.bg, color: poster ? pal.inkStrong : pal.ink, borderRadius: s.chip * 0.65, fontSize: s.chip, fontWeight: poster ? 700 : 600, padding: `${s.chip * 0.36}px ${s.chip * 0.45}px`, whiteSpace: 'nowrap', overflow: 'hidden', letterSpacing: '-0.03em', ...(poster ? { display: 'flex', justifyContent: 'space-between', gap: 6 } : {}) }}>
                       {ch.name}
-                      {ch.minutes ? <small style={{ fontSize: s.min, marginLeft: 2, opacity: 0.7 }}>{ch.minutes}</small> : null}
+                      {ch.minutes ? <small style={{ fontSize: s.min, marginLeft: poster ? 0 : 2, fontWeight: poster ? 800 : undefined, opacity: poster ? 1 : 0.7 }}>{poster ? `${ch.minutes}분` : ch.minutes}</small> : null}
                     </span>
                   ))}
                   {more > 0 && (

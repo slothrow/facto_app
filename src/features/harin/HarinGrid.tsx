@@ -186,7 +186,7 @@ function BlockView({
           boxShadow: selected ? `0 0 0 3px ${HARIN_COLORS.accent}` : dragging ? '0 8px 20px rgba(0,0,0,.25)' : undefined,
         }}
       >
-        <BlockBox g={g} height={height - 2} font={{ name: scale.font.name, time: scale.font.time, item: scale.font.item, min: scale.font.min }} iconPx={scale.icon} narrow={narrow} />
+        <BlockBox g={g} height={height - 2} font={{ name: scale.font.name, time: scale.font.time, item: scale.font.item, min: scale.font.min }} iconPx={scale.icon} narrow={narrow} smallIcon={scale.size !== 'phone'} />
       </button>
       {editable && selected && <ResizeHandle id={g.id} />}
     </div>
