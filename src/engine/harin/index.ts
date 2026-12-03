@@ -5,3 +5,6 @@ export * from './blockItems.ts';
 export * from './posterLayout.ts';
 export * from './weekend.ts';
 export * from './autoHomework.ts';
+export * from './names.ts';
+export * from './summary.ts';
+export * from './blockLayout.ts';

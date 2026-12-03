@@ -1,96 +1,67 @@
-// 시간표 맨 아래 "주말(토/일)" 칸(SPEC_harin 26장). 토·일을 나누지 않고 한 칸으로 합쳤다. 화면(눌러서 추가·고치기)과 이미지(HarinPoster)가 같은 컴포넌트를 쓴다.
-import type { WeekendEntry } from './weekendModel.ts';
+// 시간표 맨 아래 "주말 숙제" 칸: 토 | 일 두 칸, 숙제 칩 2열 격자(최대 6개), 합계 분(DESIGN.md 화면 구성 5).
+// 화면(눌러서 고르기)과 이미지(HarinPoster)가 같은 컴포넌트를 쓴다. 숙제가 늘어도 아래로 길어지지 않는다.
+import { HARIN_COLORS, KIND_PALETTE } from './harinTheme.ts';
+import { weekendVisible, type WeekendCard } from './weekendModel.ts';
 
-export function WeekendBoard({
-  entries,
-  f,
-  onAdd,
-  onEntry,
-  className = '',
-}: {
-  entries: WeekendEntry[];
-  /** 글자 크기(px). 이름은 f, 시간·메모는 비율로 작게 */
-  f: number;
-  /** 있으면 칸을 눌러 추가(숙제 고르기 · 직접 적기) */
-  onAdd?: () => void;
-  /** 있으면 줄을 눌러 고치기(항목) / 숙제 시트(숙제) */
-  onEntry?: (entry: WeekendEntry) => void;
-  className?: string;
-}) {
-  const interactive = Boolean(onAdd);
+export interface WeekendSizes {
+  head: number;
+  day: number;
+  total: number;
+  chip: number;
+  min: number;
+}
+export const WEEKEND_PHONE: WeekendSizes = { head: 12.5, day: 13, total: 11, chip: 11, min: 8.5 };
+export const WEEKEND_PC: WeekendSizes = { head: 14, day: 15, total: 12.5, chip: 13, min: 10.5 };
+export const WEEKEND_POSTER: WeekendSizes = { head: 28, day: 30, total: 22, chip: 24, min: 18 };
+
+export function WeekendBoard({ cards, sizes, onOpen, hiddenCount = 0, className = '' }: { cards: WeekendCard[]; sizes: WeekendSizes; onOpen?: () => void; hiddenCount?: number; className?: string }) {
+  const s = sizes;
+  const pal = KIND_PALETTE.study;
   return (
-    <section aria-label="주말(토/일)" className={`rounded-3xl bg-white/85 ${className}`} style={{ boxShadow: 'inset 0 0 0 2px #fde4ec', padding: f * 0.5 }}>
-      <div
-        role={interactive ? 'button' : undefined}
-        tabIndex={interactive ? 0 : undefined}
-        aria-label={interactive ? '주말 항목 추가' : undefined}
-        onClick={() => onAdd?.()}
-        onKeyDown={(e) => {
-          if (interactive && (e.key === 'Enter' || e.key === ' ')) {
-            e.preventDefault();
-            onAdd?.();
-          }
-        }}
-        className={`min-w-0 rounded-2xl bg-rose-50/60 ${interactive ? 'cursor-pointer active:bg-rose-100' : ''}`}
-        style={{ padding: f * 0.45, minHeight: f * 3.2 }}
-      >
-        <div className="flex items-center justify-between text-rose-500" style={{ fontSize: f * 1.25, lineHeight: 1.2 }}>
-          <span>
-            주말 <span style={{ fontSize: f * 0.9 }}>(토/일)</span>
-          </span>
-          {interactive && (
-            <span aria-hidden className="rounded-full bg-white text-rose-400" style={{ fontSize: f * 1.1, lineHeight: 1, padding: `${f * 0.12}px ${f * 0.5}px` }}>
-              ＋ 추가
-            </span>
-          )}
-        </div>
-        {entries.length === 0 ? (
-          <div className="text-stone-400" style={{ fontSize: f * 0.9, marginTop: f * 0.3 }}>
-            {interactive ? '눌러서 숙제를 고르거나 적어요' : '쉬는 날 🌿'}
-          </div>
-        ) : (
-          <ul style={{ margin: `${f * 0.3}px 0 0`, padding: 0, listStyle: 'none' }}>
-            {entries.map((e) => (
-              <li key={e.key} style={{ marginTop: f * 0.25 }}>
-                <div
-                  role={onEntry ? 'button' : undefined}
-                  tabIndex={onEntry ? 0 : undefined}
-                  onClick={(ev) => {
-                    if (!onEntry) return;
-                    ev.stopPropagation();
-                    onEntry(e);
-                  }}
-                  onKeyDown={(ev) => {
-                    if (onEntry && (ev.key === 'Enter' || ev.key === ' ')) {
-                      ev.preventDefault();
-                      ev.stopPropagation();
-                      onEntry(e);
-                    }
-                  }}
-                  className={`rounded-xl ${e.done ? 'text-stone-400 line-through' : 'text-stone-800'} ${onEntry ? 'active:brightness-95' : ''}`}
-                  style={{ backgroundColor: e.color, padding: `${f * 0.2}px ${f * 0.4}px`, fontSize: f, lineHeight: 1.25, overflowWrap: 'anywhere', wordBreak: 'keep-all', minHeight: onEntry ? 44 : undefined }}
-                >
-                  <span className="text-rose-500" style={{ fontSize: f * 0.75, marginRight: f * 0.3 }}>
-                    {e.dayLabel}
-                  </span>
-                  {e.kind === 'homework' && e.done ? '✅ ' : ''}
-                  {e.emoji} {e.title}
-                  {e.when && (
-                    <span className="text-stone-500" style={{ fontSize: f * 0.75, marginLeft: f * 0.3 }}>
-                      {e.when}
+    <section aria-label="주말 숙제" className={className}>
+      <div style={{ margin: `${s.head * 0.9}px 2px ${s.head * 0.5}px`, fontSize: s.head, fontWeight: 700, color: HARIN_COLORS.ink2 }}>주말 숙제</div>
+      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: s.chip * 0.55 }}>
+        {cards.map((c) => {
+          const { shown, more } = weekendVisible(c.chips);
+          return (
+            <div
+              key={c.day}
+              role={onOpen ? 'button' : undefined}
+              tabIndex={onOpen ? 0 : undefined}
+              aria-label={onOpen ? `${c.day === 6 ? '토' : '일'}요일 숙제 고르기` : undefined}
+              onClick={onOpen}
+              onKeyDown={(e) => {
+                if (onOpen && (e.key === 'Enter' || e.key === ' ')) {
+                  e.preventDefault();
+                  onOpen();
+                }
+              }}
+              style={{ position: 'relative', background: HARIN_COLORS.surface, border: `1px solid ${HARIN_COLORS.line}`, borderRadius: s.chip * 1.1, padding: s.chip * 0.75, cursor: onOpen ? 'pointer' : undefined, minHeight: s.chip * 4.2 }}
+            >
+              <b style={{ fontSize: s.day }}>{c.day === 6 ? '토' : '일'}</b>
+              <span style={{ position: 'absolute', right: s.chip * 0.8, top: s.chip * 0.8, fontSize: s.total, fontWeight: 700, color: pal.ink }}>{c.total > 0 ? `${c.total}분` : ''}</span>
+              {c.chips.length === 0 ? (
+                <div style={{ marginTop: s.chip * 0.5, fontSize: s.chip, color: HARIN_COLORS.ink3 }}>{onOpen ? '눌러서 숙제 고르기' : '쉬는 날'}</div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: s.chip * 0.4, marginTop: s.chip * 0.5 }}>
+                  {shown.map((ch) => (
+                    <span key={ch.key} data-line="weekend-chip" style={{ background: pal.bg, color: pal.ink, borderRadius: s.chip * 0.65, fontSize: s.chip, fontWeight: 600, padding: `${s.chip * 0.36}px ${s.chip * 0.45}px`, whiteSpace: 'nowrap', overflow: 'hidden', letterSpacing: '-0.03em' }}>
+                      {ch.name}
+                      {ch.minutes ? <small style={{ fontSize: s.min, marginLeft: 2, opacity: 0.7 }}>{ch.minutes}</small> : null}
                     </span>
-                  )}
-                  {e.memo && (
-                    <span className={e.kind === 'homework' ? 'text-sky-700' : 'text-stone-600'} style={{ fontSize: f * 0.75, marginLeft: f * 0.3 }}>
-                      {e.memo}
-                    </span>
+                  ))}
+                  {more > 0 && (
+                    <span style={{ background: '#F4F1EC', color: HARIN_COLORS.ink2, borderRadius: s.chip * 0.65, fontSize: s.chip, fontWeight: 600, padding: `${s.chip * 0.36}px ${s.chip * 0.45}px`, textAlign: 'center', whiteSpace: 'nowrap' }}>+{more}개</span>
                   )}
                 </div>
-              </li>
-            ))}
-          </ul>
-        )}
+              )}
+            </div>
+          );
+        })}
       </div>
+      {hiddenCount > 0 && onOpen && (
+        <p style={{ marginTop: s.chip * 0.5, fontSize: s.min + 1, color: HARIN_COLORS.ink3 }}>숙제가 아닌 예전 주말 항목 {hiddenCount}개는 숨겨 두었어요(지우지 않았어요).</p>
+      )}
     </section>
   );
 }

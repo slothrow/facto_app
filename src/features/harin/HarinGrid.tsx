@@ -1,32 +1,16 @@
-// 하린이 시간표 격자(SPEC_harin 3·7·23장). 열 = 요일, 행 = 10분. 파스텔 둥근 블록 + 회색 빗금 이동 블록.
-// 편집할 때: 블록 = 끌기(block:id), 선택한 블록 아래 손잡이 = 길이 조절(resize:id), 10분 칸 = 놓는 곳(cell:요일|HH:MM).
-// DndContext 안에서만 쓴다(편성 시뮬레이터 SimGrid와 같은 방식).
-// 11단계: elastic이면(폰 주간) 이미지와 같은 BlockContent로 글자를 전부 보이고, 모자란 높이는 그 시간 구간을 늘려서 채운다(growLayout).
+// 하린 시간표 격자(docs/harin/DESIGN.md, 시안 harin_redesign_v3). 열 = 요일(월~금), 시간 축은 항상 선형(1분 = 정해진 px).
+// 편집: 블록 = 끌기(block:id), 선택한 블록 아래 손잡이 = 길이(resize:id), 10분 칸 = 놓는 곳(cell:요일|HH:MM). DndContext 안에서 쓴다.
 import { useDraggable, useDroppable } from '@dnd-kit/core';
-import { useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject, type ReactNode } from 'react';
-import { fromMinutes, shortTime, toMinutes } from '../../engine/classTime.ts';
-import { growLayout, itemsOverBlock, type BlockLook, type GrowLayout, type TravelBlock } from '../../engine/harin/index.ts';
-import type { KidBlockItemRow, KidBlockRow } from '../../storage/rosterTypes.ts';
-import { BlockContent, blockBoxStyle, type BlockContentData } from './BlockContent.tsx';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { fromMinutes, toMinutes } from '../../engine/classTime.ts';
+import { hourLabel, hourMarks, yOfMinute, type TravelBlock } from '../../engine/harin/index.ts';
+import { BlockBox, blockSurface, type GridBlockBase } from './BlockBox.tsx';
+import { HARIN_COLORS, TRAVEL_BG, type HarinScale } from './harinTheme.ts';
 import { WEEKDAY_LABEL } from './harinModel.ts';
 
-export interface GridBlock {
-  block: KidBlockRow;
-  look: BlockLook;
-  /** 블록 안 할 일(SPEC_harin 18장) */
-  items?: KidBlockItemRow[];
-  /** 체크한 할 일 id(숙제와 연결된 것의 체크 기록 → 취소선) */
-  doneItemIds?: Set<string>;
-  /** 할 일 id → 그날 숙제 메모(이름 옆에 작게) */
-  itemNotes?: Map<string, string>;
-  /** 하는 날에 따라 자동으로 붙은 숙제 */
-  autoHomework?: BlockContentData['autoHomework'];
+export interface GridBlock extends GridBlockBase {
+  weekday: number;
 }
-
-/** 블록 글자 크기(px). 이미지와 같은 BlockContent를 이 크기로 쓴다: 폰 주간 13, PC 주간 17~20, 하루 22 */
-export const PHONE_FONT = 13;
-/** 블록 상자(모서리·테두리·여백) 배율: 이미지(글자 30px)의 상자를 글자 크기에 비례해 줄인다 */
-const boxScaleOf = (fontPx: number) => fontPx / 27.5;
 
 export interface GridPreview {
   weekday: number;
@@ -35,66 +19,45 @@ export interface GridPreview {
   ok: boolean;
 }
 
-/** 이동 블록 빗금 */
-export const TRAVEL_STYLE: CSSProperties = {
-  backgroundColor: '#f5f5f4',
-  backgroundImage: 'repeating-linear-gradient(135deg, #e7e5e4 0 6px, #f5f5f4 6px 12px)',
-};
-
-type YOf = (minute: number) => number;
-
 export function HarinGrid({
   days,
   range,
   blocks,
   travel,
-  travelEmoji,
+  scale,
   editable = false,
   selectedId = null,
   draggingId = null,
   preview = null,
+  todayWeekday,
   onCell,
   onBlock,
   onTravel,
-  pxPerMin = 2,
-  compact = false,
-  fontPx = PHONE_FONT,
-  layoutRef,
-  dayHeader,
+  header,
 }: {
   days: number[];
   range: { start: number; end: number };
   blocks: GridBlock[];
   travel: TravelBlock[];
-  travelEmoji: string;
+  scale: HarinScale;
   editable?: boolean;
   selectedId?: string | null;
   draggingId?: string | null;
   preview?: GridPreview | null;
+  /** 오늘 요일(분홍으로 표시) */
+  todayWeekday?: number;
   onCell?: (weekday: number, start: string) => void;
   onBlock?: (id: string) => void;
   onTravel?: (t: TravelBlock) => void;
-  /** 1분당 높이(px). 늘임표(elastic)일 때는 글자가 충분한 구간의 기본 높이 */
-  pxPerMin?: number;
-  /** 폰 세로 주간: 좁은 칸용 */
-  compact?: boolean;
-  /** 블록 글자 크기(px) */
-  fontPx?: number;
-  /** 늘임표를 바깥에서 쓸 수 있게(길이 조절 끌기) */
-  layoutRef?: MutableRefObject<GrowLayout | null>;
-  /** 요일 머리글 아래에 붙일 것(숙제 개수 배지 등) */
-  dayHeader?: (weekday: number) => ReactNode;
+  /** 요일 머리글 아래 요약(숙제 N분 / 빈 N분 …) */
+  header?: (weekday: number) => ReactNode;
 }) {
-  const elastic = true;
-  const boxScale = boxScaleOf(fontPx);
+  const ppm = scale.ppm;
+  const height = (range.end - range.start) * ppm;
+  const y = (m: number) => yOfMinute(m, range.start, ppm);
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const measureRef = useRef<HTMLDivElement | null>(null);
   const [colW, setColW] = useState(0);
-  const [needs, setNeeds] = useState<Record<string, number>>({});
-
-  // 요일 칸의 실제 폭(글자가 몇 줄이 되는지는 폭이 정한다)
   useLayoutEffect(() => {
-    if (!elastic) return;
     const root = rootRef.current;
     if (!root) return;
     const update = () => {
@@ -105,194 +68,143 @@ export function HarinGrid({
     const ro = new ResizeObserver(update);
     ro.observe(root);
     return () => ro.disconnect();
-  }, [elastic, days.length]);
-
-  const blockInset = compact ? 4 : 8;
-  const measureSig = useMemo(
-    () =>
-      JSON.stringify([
-        colW,
-        fontPx,
-        blocks.map((g) => [g.block.id, g.block.startTime, g.block.endTime, g.look.name, g.look.emoji, g.look.place, (g.items ?? []).map((i) => [i.id, i.title, i.minutes, g.itemNotes?.get(i.id) ?? '']), (g.autoHomework ?? []).map((h) => [h.id, h.name, h.minutes, h.memo, h.done])]),
-      ]),
-    [colW, blocks],
-  );
-  // 글자가 필요한 높이 측정(보이지 않는 복사본). 글꼴이 늦게 불러와져도 다시 잰다
-  useLayoutEffect(() => {
-    if (!elastic || colW <= 0) return;
-    const measure = () => {
-      const root = measureRef.current;
-      if (!root) return;
-      const next: Record<string, number> = {};
-      root.querySelectorAll<HTMLElement>('[data-m]').forEach((el) => {
-        next[el.dataset.m!] = el.offsetHeight;
-      });
-      setNeeds((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-    };
-    measure();
-    void document.fonts?.ready.then(measure);
-  }, [elastic, colW, measureSig, fontPx]);
-
-  const layout = useMemo<GrowLayout | null>(() => {
-    if (!elastic || colW <= 0) return null;
-    return growLayout({
-      start: range.start,
-      end: range.end,
-      unit: pxPerMin,
-      blocks: blocks.map((g) => ({ id: g.block.id, start: toMinutes(g.block.startTime), end: toMinutes(g.block.endTime), need: needs[g.block.id] ?? 0 })),
-    });
-  }, [elastic, colW, range.start, range.end, pxPerMin, blocks, needs]);
-  if (layoutRef) layoutRef.current = layout;
-
-  const y: YOf = layout ? layout.yOf : (m) => (m - range.start) * pxPerMin;
-  const height = y(range.end);
+  }, [days.length]);
 
   const slots: number[] = [];
   for (let m = range.start; m < range.end; m += 10) slots.push(m);
-  const labels = slots.filter((m) => m % 30 === 0);
-  const labelW = compact ? 'w-7' : 'w-9 md:w-11';
+  const hours = hourMarks(range.start, range.end);
+  const pad = scale.size === 'phone' ? 3 : 5;
 
   return (
-    <div ref={rootRef} style={{ position: 'relative' }}>
-      {days.length > 1 && (
-        <div className={`flex ${compact ? 'gap-1' : 'gap-1.5'}`}>
-          <div className={`${labelW} shrink-0`} />
-          {days.map((wd) => (
-            <div key={wd} className="min-w-0 flex-1 pb-1 text-center font-jua text-rose-500">
-              <div className={compact ? 'text-base' : 'text-lg md:text-2xl'}>{WEEKDAY_LABEL[wd]}</div>
-              {dayHeader?.(wd)}
-            </div>
-          ))}
-        </div>
-      )}
-      <div className={`flex ${compact ? 'gap-1' : 'gap-1.5'}`}>
-        {/* 시각 눈금 */}
-        <div className={`relative ${labelW} shrink-0`} style={{ height }}>
-          {labels.map((m) => (
+    <div ref={rootRef}>
+      <div className="sticky top-0 z-30 pb-1.5" style={{ background: HARIN_COLORS.bg, display: 'flex', gap: scale.gap }}>
+        <div style={{ width: scale.axisW, flexShrink: 0 }} />
+        {days.map((wd) => (
+          <div key={wd} className="min-w-0 flex-1 text-center" style={{ paddingTop: 2 }}>
+            <div style={{ fontSize: scale.font.day, fontWeight: 800, color: wd === todayWeekday ? HARIN_COLORS.accent : HARIN_COLORS.ink }}>{WEEKDAY_LABEL[wd]}</div>
+            {header?.(wd)}
+          </div>
+        ))}
+      </div>
+      <div style={{ display: 'flex', gap: scale.gap }}>
+        <div style={{ position: 'relative', width: scale.axisW, height, flexShrink: 0 }}>
+          {hours.map((m) => (
             <span
               key={m}
-              className={`absolute right-0.5 -translate-y-1/2 font-jua leading-none ${m % 60 === 0 ? (compact ? 'text-xs' : 'text-sm md:text-lg') + ' text-stone-600' : compact ? 'hidden' : 'text-[11px] text-stone-400 md:text-sm'}`}
-              style={{ top: y(m) }}
+              style={{ position: 'absolute', right: 4, top: y(m), transform: 'translateY(-50%)', fontSize: scale.font.axis, color: HARIN_COLORS.ink3, fontVariantNumeric: 'tabular-nums', lineHeight: 1 }}
             >
-              {shortTime(fromMinutes(m))}
+              {hourLabel(m)}
             </span>
           ))}
         </div>
         {days.map((wd) => (
-          <div key={wd} data-harin-day={wd} className="relative min-w-0 flex-1 rounded-2xl bg-white/70 shadow-[inset_0_0_0_1px_#fde4ec]" style={{ height }}>
-            {slots.map((m) => (
-              <Cell
-                key={m}
-                weekday={wd}
-                start={fromMinutes(m)}
-                top={y(m)}
-                h={y(m + 10) - y(m)}
-                line={m % 60 === 0 ? 'hour' : m % 30 === 0 ? 'half' : null}
-                compact={compact}
-                selecting={editable && selectedId !== null}
-                onTap={onCell}
-              />
+          <div
+            key={wd}
+            data-harin-day={wd}
+            className="min-w-0 flex-1"
+            style={{ position: 'relative', height, background: HARIN_COLORS.surface, borderRadius: 12, border: `1px solid ${HARIN_COLORS.line}` }}
+          >
+            {hours.map((m) => (
+              <div key={m} style={{ position: 'absolute', left: 0, right: 0, top: y(m), borderTop: `1px solid ${HARIN_COLORS.line2}` }} />
             ))}
-
+            {slots.map((m) => (
+              <Cell key={m} weekday={wd} start={fromMinutes(m)} top={y(m)} h={10 * ppm} onTap={onCell} />
+            ))}
             {preview && preview.weekday === wd && (
               <div
-                className={`pointer-events-none absolute inset-x-1 z-30 rounded-2xl border-[3px] border-dashed ${preview.ok ? 'border-emerald-500 bg-emerald-200/40' : 'border-stone-500 bg-stone-300/50'}`}
-                style={{ top: y(toMinutes(preview.startTime)), height: y(toMinutes(preview.endTime)) - y(toMinutes(preview.startTime)) }}
+                className="pointer-events-none"
+                style={{
+                  position: 'absolute', left: 2, right: 2, zIndex: 30, borderRadius: 8, border: `2px dashed ${preview.ok ? '#3F7A4A' : '#78716c'}`,
+                  background: preview.ok ? 'rgba(134,239,172,.35)' : 'rgba(214,211,209,.5)',
+                  top: y(toMinutes(preview.startTime)), height: y(toMinutes(preview.endTime)) - y(toMinutes(preview.startTime)),
+                }}
               />
             )}
-
             {travel
               .filter((t) => t.weekday === wd)
-              .map((t) => (
-                <TravelView key={`${t.ownerId}-${t.side}`} t={t} range={range} y={y} emoji={travelEmoji} onTap={onTravel} compact={compact} />
-              ))}
-
+              .map((t) => {
+                const s = Math.max(range.start, toMinutes(t.startTime));
+                const e = Math.min(range.end, toMinutes(t.endTime));
+                if (e <= s) return null;
+                return (
+                  <button
+                    key={`${t.ownerId}-${t.side}`}
+                    type="button"
+                    onClick={() => onTravel?.(t)}
+                    aria-label={`이동 ${t.minutes}분`}
+                    style={{
+                      position: 'absolute', left: 2, right: 2, top: y(s) + 1, height: y(e) - y(s) - 2, borderRadius: 6, background: TRAVEL_BG, color: HARIN_COLORS.ink3,
+                      fontSize: Math.min(scale.font.time, (y(e) - y(s)) * 0.7), display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 5, whiteSpace: 'nowrap', overflow: 'hidden',
+                      outline: t.warnings.length ? '2px solid #f59e0b' : undefined,
+                    }}
+                  >
+                    이동
+                  </button>
+                );
+              })}
             {blocks
-              .filter((g) => g.block.weekday === wd)
+              .filter((g) => g.weekday === wd)
               .map((g) => (
                 <BlockView
-                  key={g.block.id}
+                  key={g.id}
                   g={g}
-                  y={y}
+                  top={y(toMinutes(g.startTime))}
+                  height={y(toMinutes(g.endTime)) - y(toMinutes(g.startTime))}
+                  width={colW - 4}
+                  scale={scale}
+                  pad={pad}
                   editable={editable}
-                  selected={selectedId === g.block.id}
-                  dim={selectedId !== null && selectedId !== g.block.id}
-                  dragging={draggingId === g.block.id}
+                  selected={selectedId === g.id}
+                  dim={selectedId !== null && selectedId !== g.id}
+                  dragging={draggingId === g.id}
                   onTap={onBlock}
-                  compact={compact}
-                  fontPx={fontPx}
-                  boxScale={boxScale}
                 />
               ))}
           </div>
         ))}
       </div>
-
-      {/* 측정용(보이지 않음): 블록마다 글자가 필요한 높이 */}
-      {elastic && colW > 0 && (
-        <div ref={measureRef} aria-hidden style={{ position: 'absolute', left: 0, top: 0, visibility: 'hidden', pointerEvents: 'none', width: colW }} className="font-jua">
-          {blocks.map((g) => (
-            <div key={g.block.id} data-m={g.block.id} style={{ width: colW - blockInset, ...blockBoxStyle(g.look.color, boxScale) }}>
-              <BlockContent g={g} f={fontPx} />
-            </div>
-          ))}
-        </div>
-      )}
     </div>
   );
 }
 
 function BlockView({
-  g,
-  y,
-  editable,
-  selected,
-  dim,
-  dragging,
-  onTap,
-  compact,
-  fontPx,
-  boxScale,
+  g, top, height, width, scale, pad, editable, selected, dim, dragging, onTap,
 }: {
   g: GridBlock;
-  y: YOf;
+  top: number;
+  height: number;
+  width: number;
+  scale: HarinScale;
+  pad: number;
   editable: boolean;
   selected: boolean;
   dim: boolean;
   dragging: boolean;
   onTap?: (id: string) => void;
-  compact: boolean;
-  fontPx: number;
-  boxScale: number;
 }) {
-  const { block: b, look } = g;
-  const items = g.items ?? [];
-  const s = toMinutes(b.startTime);
-  const e = toMinutes(b.endTime);
-  const top = y(s);
-  const blockPx = y(e) - top;
-  const over = items.length > 0 && itemsOverBlock(items, b);
-  const drag = useDraggable({ id: `block:${b.id}`, disabled: !editable });
+  const drag = useDraggable({ id: `block:${g.id}`, disabled: !editable });
   const t = drag.transform;
+  const narrow = scale.size === 'phone';
   return (
-    <div
-      className={`absolute ${compact ? 'inset-x-0.5' : 'inset-x-1'} ${dragging ? 'z-50' : selected ? 'z-20' : 'z-10'}`}
-      style={{ top, height: blockPx, transform: t ? `translate3d(${t.x}px, ${t.y}px, 0)` : undefined }}
-    >
+    <div style={{ position: 'absolute', left: 2, right: 2, top: top + 1, height: height - 2, zIndex: dragging ? 50 : selected ? 20 : 10, transform: t ? `translate3d(${t.x}px, ${t.y}px, 0)` : undefined }}>
       <button
         ref={drag.setNodeRef}
         type="button"
-        data-harin-block={b.id}
-        onClick={() => onTap?.(b.id)}
+        data-harin-block={g.id}
+        aria-label={`${g.look.name} ${WEEKDAY_LABEL[g.weekday]}`}
+        onClick={() => onTap?.(g.id)}
         {...drag.listeners}
         {...drag.attributes}
-        className={`block h-full w-full select-none [-webkit-touch-callout:none] overflow-hidden text-left font-jua text-stone-800 ${selected ? 'ring-4 ring-rose-400' : ''} ${dim ? 'opacity-75' : ''} ${dragging ? 'opacity-90 shadow-2xl' : ''}`}
-        style={blockBoxStyle(look.color, boxScale)}
+        className="block h-full w-full select-none overflow-hidden text-left [-webkit-touch-callout:none]"
+        style={{
+          ...blockSurface(g.palette, scale.size === 'phone' ? 8 : 10, pad),
+          opacity: dragging ? 0.9 : dim ? 0.75 : 1,
+          boxShadow: selected ? `0 0 0 3px ${HARIN_COLORS.accent}` : dragging ? '0 8px 20px rgba(0,0,0,.25)' : undefined,
+        }}
       >
-        {over && <span title="할 일 시간이 일정보다 길어요" aria-label="할 일 시간이 일정보다 길어요" className="absolute top-1 right-1 h-2.5 w-2.5 rounded-full border border-white bg-amber-500" />}
-        <BlockContent g={g} f={fontPx} />
+        <BlockBox g={g} height={height - 2} width={width} font={{ name: scale.font.name, time: scale.font.time, item: scale.font.item, min: scale.font.min }} iconPx={scale.icon} narrow={narrow} />
       </button>
-      {editable && selected && <ResizeHandle id={b.id} />}
+      {editable && selected && <ResizeHandle id={g.id} />}
     </div>
   );
 }
@@ -301,85 +213,23 @@ function BlockView({
 function ResizeHandle({ id }: { id: string }) {
   const drag = useDraggable({ id: `resize:${id}` });
   return (
-    <button
-      ref={drag.setNodeRef}
-      type="button"
-      aria-label="끌어서 길이 바꾸기"
-      {...drag.listeners}
-      {...drag.attributes}
-      className="absolute inset-x-3 -bottom-3 z-30 flex h-6 touch-none items-center justify-center"
-    >
-      <span className="h-2.5 w-12 rounded-full border-2 border-white bg-rose-400 shadow" />
+    <button ref={drag.setNodeRef} type="button" aria-label="끌어서 길이 바꾸기" {...drag.listeners} {...drag.attributes} className="absolute inset-x-1 -bottom-3 z-30 flex h-6 touch-none items-center justify-center">
+      <span className="h-2.5 w-10 rounded-full border-2 border-white shadow" style={{ background: HARIN_COLORS.accent }} />
     </button>
   );
 }
 
-function TravelView({
-  t,
-  range,
-  y,
-  emoji,
-  onTap,
-  compact,
-}: {
-  t: TravelBlock;
-  range: { start: number; end: number };
-  y: YOf;
-  emoji: string;
-  onTap?: (t: TravelBlock) => void;
-  compact: boolean;
-}) {
-  const s = Math.max(range.start, toMinutes(t.startTime));
-  const e = Math.min(range.end, toMinutes(t.endTime));
-  if (e <= s) return null;
-  const warn = t.warnings.length > 0;
-  return (
-    <button
-      type="button"
-      onClick={() => onTap?.(t)}
-      title={warn ? t.warnings.join(', ') : undefined}
-      className={`absolute ${compact ? 'inset-x-1' : 'inset-x-3'} z-[5] flex items-center justify-center overflow-hidden rounded-xl font-jua text-[11px] leading-none text-stone-500 md:text-base ${warn ? 'ring-2 ring-amber-400' : ''}`}
-      style={{ ...TRAVEL_STYLE, top: y(s), height: y(e) - y(s) }}
-    >
-      <span className="truncate rounded-full bg-white/80 px-1.5">
-        {warn && '⚠️'}
-        {compact ? `${emoji}${t.minutes}` : `${emoji} ${t.minutes}분`}
-      </span>
-    </button>
-  );
-}
-
-function Cell({
-  weekday,
-  start,
-  top,
-  h,
-  line,
-  compact,
-  selecting,
-  onTap,
-}: {
-  weekday: number;
-  start: string;
-  top: number;
-  h: number;
-  line: 'hour' | 'half' | null;
-  compact: boolean;
-  selecting: boolean;
-  onTap?: (weekday: number, start: string) => void;
-}) {
+function Cell({ weekday, start, top, h, onTap }: { weekday: number; start: string; top: number; h: number; onTap?: (weekday: number, start: string) => void }) {
   const { setNodeRef, isOver } = useDroppable({ id: `cell:${weekday}|${start}` });
   return (
     <button
       ref={setNodeRef}
       type="button"
-      tabIndex={onTap ? 0 : -1}
-      aria-label={`${WEEKDAY_LABEL[weekday]} ${shortTime(start)}`}
+      tabIndex={-1}
+      aria-label={`${WEEKDAY_LABEL[weekday]} ${start}`}
       onClick={() => onTap?.(weekday, start)}
-      className={`absolute inset-x-0 ${line === 'hour' ? 'border-t border-rose-100' : line === 'half' ? (compact ? 'border-t border-dotted border-rose-100/80' : 'border-t border-dashed border-rose-50') : ''} ${
-        selecting ? 'active:bg-rose-100' : 'active:bg-rose-50'
-      } ${isOver ? 'bg-rose-50' : ''}`}
-      style={{ top, height: h }}
+      className="absolute inset-x-0"
+      style={{ top, height: h, background: isOver ? HARIN_COLORS.accentSoft : undefined }}
     />
   );
 }

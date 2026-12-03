@@ -173,8 +173,8 @@ describe('dayAgenda', () => {
 });
 
 describe('visibleRange / mainTimetable / timeRange', () => {
-  it('기본 14:00~23:00, 밖에 있으면 넓힌다', () => {
-    expect(visibleRange(undefined, [])).toEqual({ start: 840, end: 1380 });
+  it('기본 13:00~23:00, 밖에 있으면 넓힌다', () => {
+    expect(visibleRange(undefined, [])).toEqual({ start: 780, end: 1380 });
     expect(visibleRange({ viewStart: '15:00', viewEnd: '21:00' }, [{ startTime: '13:40', endTime: '14:00' }])).toEqual({ start: 810, end: 1260 });
   });
   it('대표 시간표', () => {

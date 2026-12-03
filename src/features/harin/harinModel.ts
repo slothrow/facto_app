@@ -125,14 +125,14 @@ const nextSort = (list: KidTimetableRow[]) => list.reduce((m, t) => Math.max(m, 
 
 /** 새 시간표. 처음 만드는 것이면 대표 */
 export function newTimetable(list: KidTimetableRow[], name: string, memo: string | null = null): KidTimetableRow {
-  return { id: newId(), name: name.trim() || '새 시간표', memo: memo?.trim() || null, isMain: list.length === 0, sort: nextSort(list) };
+  return { id: newId(), name: name.trim() || '새 시간표', memo: memo?.trim() || null, isMain: list.length === 0, sort: nextSort(list), viewStart: '13:00', viewEnd: '23:00' };
 }
 
 /** 복제: 시간표와 블록을 새 id로 복사(대표는 아님) */
 export function duplicateTimetable(roster: Pick<RosterData, 'kidTimetables' | 'kidBlocks'> & Partial<Pick<RosterData, 'kidWeekendItems'>>, srcId: string, name: string): RosterChange {
   const src = roster.kidTimetables.find((t) => t.id === srcId);
   if (!src) return {};
-  const t: KidTimetableRow = { id: newId(), name: name.trim() || `${src.name} 복사본`, memo: src.memo, isMain: false, sort: nextSort(roster.kidTimetables) };
+  const t: KidTimetableRow = { id: newId(), name: name.trim() || `${src.name} 복사본`, memo: src.memo, isMain: false, sort: nextSort(roster.kidTimetables), viewStart: src.viewStart ?? '13:00', viewEnd: src.viewEnd ?? '23:00' };
   const blocks = blocksOf(roster, srcId).map((b) => ({ ...b, id: newId(), timetableId: t.id }));
   const weekend = (roster.kidWeekendItems ?? []).filter((i) => i.timetableId === srcId).map((i) => ({ ...i, id: newId(), timetableId: t.id }));
   return { upsert: { kidTimetables: [t], kidBlocks: blocks, kidWeekendItems: weekend } };

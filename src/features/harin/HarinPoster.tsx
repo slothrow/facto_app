@@ -1,32 +1,74 @@
-// 하린이 시간표 이미지(SPEC_harin 9·21장, 11단계 개정). 폰 세로 하나만(1080px 폭). 5일 전체 + 주말(토/일) 칸 + 범례.
-// 글자 우선: 블록 안 글자가 필요한 높이만큼 그 시간 구간을 늘리고(growLayout), 그래서 이미지 높이는 필요하면 1920보다 길어진다.
-// 블록 내용은 폰 시간표와 같은 BlockContent를 쓴다. 제목을 뺀 글자는 11단계에서 약 15% 키웠다.
-import { forwardRef, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { fromMinutes, shortTime, toMinutes } from '../../engine/classTime.ts';
-import { KID_WEEKDAYS, growLayout, type GrowLayout, type TravelBlock } from '../../engine/harin/index.ts';
-import { BlockContent, blockBoxStyle } from './BlockContent.tsx';
+// 하린 시간표 이미지(docs/harin/DESIGN.md "이미지 저장"). 항상 세로 한 장 1080×1920. 제목 = 시간표 이름.
+// 범위가 길면 1분당 높이를 줄여 한 장에 맞춘다(글자는 줄이지 않음). 블록에 다 못 넣은 숙제는 아래에 "요일별 숨은 숙제"로 적고,
+// 그래도 넘치면 세로를 최대 2400까지만 늘린다. 블록 규칙은 화면과 같다(BlockBox).
+import { forwardRef, useLayoutEffect, useRef } from 'react';
+import { toMinutes } from '../../engine/classTime.ts';
+import { KID_WEEKDAYS, hourLabel, hourMarks, planBlockText, yOfMinute, type TravelBlock } from '../../engine/harin/index.ts';
+import { BlockBox, blockSurface } from './BlockBox.tsx';
 import type { GridBlock } from './HarinGrid.tsx';
-import { TRAVEL_STYLE } from './HarinGrid.tsx';
+import { HARIN_COLORS, TRAVEL_BG } from './harinTheme.ts';
 import { WEEKDAY_LABEL } from './harinModel.ts';
-import { WeekendBoard } from './WeekendBoard.tsx';
-import type { WeekendEntry } from './weekendModel.ts';
+import { WEEKEND_POSTER, WeekendBoard } from './WeekendBoard.tsx';
+import type { WeekendCard } from './weekendModel.ts';
 
 export const POSTER_WIDTH = 1080;
-/** 최소 높이(9:16). 글자가 많으면 이보다 길어진다 */
-export const POSTER_MIN_HEIGHT = 1920;
+export const POSTER_HEIGHT = 1920;
+/** 숨은 숙제가 많을 때 늘어날 수 있는 최대 높이 */
+export const POSTER_MAX_HEIGHT = 2400;
 
 export interface LegendItem {
-  emoji: string;
   name: string;
-  color: string | null;
+  /** 바탕색(없으면 이동 빗금) */
+  bg: string | null;
 }
 
-const PAD = 40;
-const HEAD_H = 150;
-const DAY_HEAD_H = 64; // 56 → 요일 글자 키움
-const LABEL_W = 74;
-/** 블록 글자 기본 크기(px). 예전 26의 약 115% */
-const BASE_FONT = 30;
+export interface DaySummary {
+  homeworkMinutes: number;
+  freeMinutes: number;
+}
+
+const PAD_X = 40;
+const PAD_Y = 50;
+const AXIS_W = 70;
+const GAP = 12;
+/** 이미지 글자 크기(px). 최소: 블록 이름 26, 숙제 22 */
+export const POSTER_FONT = { name: 30, time: 23, item: 26, min: 22 };
+const ICON = 58;
+const TITLE_H = 140;
+const DAYHEAD_H = 100;
+const WEEKEND_H = 330;
+const LEGEND_H = 100;
+
+/** 블록에 다 못 넣은 숙제(요일별). 화면과 같은 규칙(planBlockText)으로 센다 */
+export function hiddenHomeworks(blocks: GridBlock[], ppm: number): Record<number, { name: string; minutes: number | null }[]> {
+  const out: Record<number, { name: string; minutes: number | null }[]> = {};
+  for (const g of blocks) {
+    const h = (toMinutes(g.endTime) - toMinutes(g.startTime)) * ppm - 2;
+    const plan = planBlockText({ heightPx: h, font: POSTER_FONT, itemCount: g.items.length });
+    const hidden = plan.showTime ? g.items.slice(plan.fit) : g.items;
+    if (hidden.length) (out[g.weekday] ??= []).push(...hidden.map((i) => ({ name: i.name, minutes: i.minutes })));
+  }
+  return out;
+}
+
+/** 숨은 숙제 칸이 차지할 높이(어림) */
+const hiddenHeight = (hidden: Record<number, { name: string; minutes: number | null }[]>) => {
+  const days = Object.values(hidden);
+  if (days.length === 0) return 0;
+  const lines = days.reduce((m, list) => m + Math.max(1, Math.ceil((list.reduce((n, i) => n + Array.from(i.name).length * 26 + 70, 0) + 80) / (POSTER_WIDTH - PAD_X * 2))), 0);
+  return 50 + lines * 38;
+};
+
+/** 1분당 높이: 1920 안에 맞추되 너무 크거나 작지 않게 */
+export function posterPpm(range: { start: number; end: number }, blocks: GridBlock[]) {
+  const fixed = PAD_Y * 2 + TITLE_H + DAYHEAD_H + WEEKEND_H + LEGEND_H;
+  const span = range.end - range.start;
+  let ppm = Math.min(2.0, (POSTER_HEIGHT - fixed) / span);
+  for (let i = 0; i < 3; i++) {
+    ppm = Math.max(0.9, Math.min(2.0, (POSTER_HEIGHT - fixed - hiddenHeight(hiddenHomeworks(blocks, ppm))) / span));
+  }
+  return ppm;
+}
 
 export const HarinPoster = forwardRef<
   HTMLDivElement,
@@ -36,55 +78,21 @@ export const HarinPoster = forwardRef<
     range: { start: number; end: number };
     blocks: GridBlock[];
     travel: TravelBlock[];
-    travelEmoji: string;
     legend: LegendItem[];
-    /** 시간표 맨 아래 주말(토/일) 칸 */
-    weekend: WeekendEntry[];
+    summaries: Record<number, DaySummary>;
+    /** 시간표 맨 아래 주말 숙제 칸 */
+    weekend: WeekendCard[];
     /** 이미지 높이가 정해지면(저장 크기) 알려 준다 */
     onHeight?: (h: number) => void;
   }
->(function HarinPoster({ name, memo, range, blocks, travel, travelEmoji, legend, weekend, onHeight }, ref) {
-  const colW = (POSTER_WIDTH - PAD * 2 - LABEL_W) / 5; // 요일 한 칸(바깥 여백 포함)
-  const blockW = colW - 8 - 12; // 요일 칸(mx-1) 안쪽에서 좌우 6px씩 뺀 블록 폭
-  const unit = Math.max(1.7, Math.min(2.3, 1254 / (range.end - range.start))); // 1분당 기본 높이(px)
-  const f = BASE_FONT;
+>(function HarinPoster({ name, memo, range, blocks, travel, legend, summaries, weekend, onHeight }, ref) {
+  const colW = (POSTER_WIDTH - PAD_X * 2 - AXIS_W - GAP * 5) / 5;
+  const ppm = posterPpm(range, blocks);
+  const gridH = (range.end - range.start) * ppm;
+  const y = (m: number) => yOfMinute(m, range.start, ppm);
+  const hidden = hiddenHomeworks(blocks, ppm);
+  const hours = hourMarks(range.start, range.end);
 
-  const sorted = useMemo(() => [...blocks].sort((a, b) => a.block.weekday - b.block.weekday || toMinutes(a.block.startTime) - toMinutes(b.block.startTime)), [blocks]);
-  const sig = useMemo(
-    () => JSON.stringify(blocks.map((g) => [g.block.id, g.block.startTime, g.block.endTime, g.look.name, g.look.place, (g.items ?? []).map((i) => [i.title, i.minutes, g.itemNotes?.get(i.id) ?? '']), (g.autoHomework ?? []).map((h) => [h.id, h.name, h.minutes, h.memo, h.done])])),
-    [blocks],
-  );
-
-  // 글자가 필요한 높이 측정(보이지 않는 복사본). 글꼴이 늦게 불러와져도 다시 잰다
-  const measureRef = useRef<HTMLDivElement | null>(null);
-  const [needs, setNeeds] = useState<Record<string, number>>({});
-  useLayoutEffect(() => {
-    const measure = () => {
-      const root = measureRef.current;
-      if (!root) return;
-      const next: Record<string, number> = {};
-      root.querySelectorAll<HTMLElement>('[data-m]').forEach((el) => {
-        next[el.dataset.m!] = el.offsetHeight;
-      });
-      setNeeds((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
-    };
-    measure();
-    void document.fonts?.ready.then(measure);
-  }, [sig]);
-
-  const layout: GrowLayout = useMemo(
-    () =>
-      growLayout({
-        start: range.start,
-        end: range.end,
-        unit,
-        blocks: blocks.map((g) => ({ id: g.block.id, start: toMinutes(g.block.startTime), end: toMinutes(g.block.endTime), need: needs[g.block.id] ?? 0 })),
-      }),
-    [range.start, range.end, unit, blocks, needs],
-  );
-  const gridH = layout.total;
-
-  // 이미지 전체 높이(저장할 때 이 높이로 찍는다)
   const rootRef = useRef<HTMLDivElement | null>(null);
   const setRefs = (el: HTMLDivElement | null) => {
     rootRef.current = el;
@@ -100,67 +108,50 @@ export const HarinPoster = forwardRef<
     }
   });
 
-  const slots: number[] = [];
-  for (let m = Math.ceil(range.start / 30) * 30; m <= range.end; m += 30) slots.push(m);
-  const showHalf = (m: number) => layout.yOf(m + 30) - layout.yOf(m) >= f * 1.1;
-
   return (
     <div
       ref={setRefs}
       data-poster
       style={{
-        width: POSTER_WIDTH,
-        minHeight: POSTER_MIN_HEIGHT,
-        padding: PAD,
-        boxSizing: 'border-box',
-        display: 'flex',
-        flexDirection: 'column',
-        fontFamily: "'Jua', 'Pretendard', sans-serif",
-        background: 'linear-gradient(180deg, #fff1f5 0%, #fff7f2 40%, #f5fbff 100%)',
+        width: POSTER_WIDTH, minHeight: POSTER_HEIGHT, maxHeight: POSTER_MAX_HEIGHT, padding: `${PAD_Y}px ${PAD_X}px`, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', overflow: 'hidden',
+        fontFamily: "'Pretendard', system-ui, sans-serif", background: HARIN_COLORS.bg, color: HARIN_COLORS.ink,
       }}
-      className="relative overflow-hidden text-stone-800"
     >
-      {/* 제목: 크기 그대로 */}
-      <div style={{ height: HEAD_H, flexShrink: 0 }} className="flex flex-col items-center justify-center text-center">
-        <div style={{ fontSize: 64 }} className="leading-tight text-rose-500">
-          🌷 하린이 시간표 <span className="text-stone-500">· {name}</span>
-        </div>
-        {memo && (
-          <div style={{ fontSize: 34 }} className="text-stone-500">
-            {memo}
-          </div>
-        )}
+      <div style={{ height: TITLE_H, flexShrink: 0, textAlign: 'center' }}>
+        <div style={{ fontFamily: "'Jua', 'Pretendard', sans-serif", fontSize: 64, color: HARIN_COLORS.accent, lineHeight: 1.2 }}>{name}</div>
+        {memo && <div style={{ fontSize: 30, color: HARIN_COLORS.ink3 }}>{memo}</div>}
       </div>
 
-      <div className="flex" style={{ height: DAY_HEAD_H, flexShrink: 0 }}>
-        <div style={{ width: LABEL_W }} />
-        {KID_WEEKDAYS.map((wd) => (
-          <div key={wd} className="flex-1 text-center text-rose-500" style={{ fontSize: 46 }}>
-            {WEEKDAY_LABEL[wd]}
-          </div>
-        ))}
+      <div style={{ display: 'flex', gap: GAP, height: DAYHEAD_H, flexShrink: 0 }}>
+        <div style={{ width: AXIS_W, flexShrink: 0 }} />
+        {KID_WEEKDAYS.map((wd) => {
+          const s = summaries[wd];
+          return (
+            <div key={wd} style={{ flex: 1, textAlign: 'center' }}>
+              <div style={{ fontSize: 36, fontWeight: 800 }}>{WEEKDAY_LABEL[wd]}</div>
+              {s && (
+                <div style={{ fontSize: 22, color: HARIN_COLORS.ink3, lineHeight: 1.25 }}>
+                  숙제 <b style={{ color: HARIN_COLORS.studyInk }}>{s.homeworkMinutes}분</b>
+                  <br />빈 <b style={{ color: HARIN_COLORS.freeInk }}>{s.freeMinutes}분</b>
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
 
-      <div className="flex" style={{ height: gridH, flexShrink: 0 }}>
-        <div className="relative" style={{ width: LABEL_W }}>
-          {slots.map((m) => {
-            const hour = m % 60 === 0;
-            if (!hour && !showHalf(m)) return null;
-            return (
-              <span
-                key={m}
-                className={`absolute right-2 -translate-y-1/2 leading-none ${hour ? 'text-stone-600' : 'text-stone-400'}`}
-                style={{ top: layout.yOf(m), fontSize: hour ? 30 : 21 }}
-              >
-                {shortTime(fromMinutes(m))}
-              </span>
-            );
-          })}
+      <div style={{ display: 'flex', gap: GAP, height: gridH, flexShrink: 0 }}>
+        <div style={{ position: 'relative', width: AXIS_W, flexShrink: 0 }}>
+          {hours.map((m) => (
+            <span key={m} style={{ position: 'absolute', right: 4, top: y(m), transform: 'translateY(-50%)', fontSize: 22, color: HARIN_COLORS.ink3, lineHeight: 1 }}>
+              {hourLabel(m)}
+            </span>
+          ))}
         </div>
         {KID_WEEKDAYS.map((wd) => (
-          <div key={wd} className="relative mx-1 flex-1 rounded-[20px] bg-white/80" style={{ boxShadow: 'inset 0 0 0 2px #fde4ec' }}>
-            {slots.map((m) => (
-              <div key={m} className={`absolute inset-x-0 ${m % 60 === 0 ? 'border-t-2 border-rose-100' : 'border-t border-dashed border-rose-50'}`} style={{ top: layout.yOf(m) }} />
+          <div key={wd} style={{ position: 'relative', flex: 1, background: '#fff', borderRadius: 18, border: `2px solid ${HARIN_COLORS.line}` }}>
+            {hours.map((m) => (
+              <div key={m} style={{ position: 'absolute', left: 0, right: 0, top: y(m), borderTop: `2px solid ${HARIN_COLORS.line2}` }} />
             ))}
             {travel
               .filter((t) => t.weekday === wd)
@@ -168,27 +159,21 @@ export const HarinPoster = forwardRef<
                 const s = Math.max(range.start, toMinutes(t.startTime));
                 const e = Math.min(range.end, toMinutes(t.endTime));
                 if (e <= s) return null;
-                const h = layout.yOf(e) - layout.yOf(s);
+                const h = y(e) - y(s) - 2;
                 return (
-                  <div
-                    key={`${t.ownerId}-${t.side}`}
-                    className="absolute inset-x-3 flex items-center justify-center overflow-hidden rounded-xl text-stone-500"
-                    style={{ ...TRAVEL_STYLE, top: layout.yOf(s), height: h, fontSize: Math.min(f * 0.8, h * 0.7) }}
-                  >
-                    <span className="rounded-full bg-white/85 px-2 leading-none">
-                      {travelEmoji} {t.minutes}분
-                    </span>
+                  <div key={`${t.ownerId}-${t.side}`} style={{ position: 'absolute', left: 4, right: 4, top: y(s) + 1, height: h, borderRadius: 10, background: TRAVEL_BG, color: HARIN_COLORS.ink3, fontSize: Math.min(18, h * 0.7), display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden', whiteSpace: 'nowrap' }}>
+                    이동
                   </div>
                 );
               })}
-            {sorted
-              .filter((g) => g.block.weekday === wd)
+            {blocks
+              .filter((g) => g.weekday === wd)
               .map((g) => {
-                const top = layout.yOf(toMinutes(g.block.startTime));
-                const h = layout.yOf(toMinutes(g.block.endTime)) - top;
+                const top = y(toMinutes(g.startTime));
+                const h = y(toMinutes(g.endTime)) - top - 2;
                 return (
-                  <div key={g.block.id} data-poster-block={g.block.id} className="absolute overflow-hidden" style={{ left: 6, right: 6, top, height: h, ...blockBoxStyle(g.look.color) }}>
-                    <BlockContent g={g} f={f} />
+                  <div key={g.id} data-poster-block={g.id} style={{ position: 'absolute', left: 4, right: 4, top: top + 1, height: h, overflow: 'hidden', ...blockSurface(g.palette, 14, 8) }}>
+                    <BlockBox g={g} height={h} width={colW - 8} font={POSTER_FONT} iconPx={ICON} iconMinH={110} narrow />
                   </div>
                 );
               })}
@@ -196,27 +181,28 @@ export const HarinPoster = forwardRef<
         ))}
       </div>
 
-      {/* 토·일 칸 */}
-      <div style={{ marginTop: 22, flexShrink: 0 }}>
-        <WeekendBoard entries={weekend} f={f * 0.9} />
-      </div>
+      <WeekendBoard cards={weekend} sizes={WEEKEND_POSTER} />
 
-      <div style={{ marginTop: 'auto', paddingTop: 22, flexShrink: 0 }} className="flex flex-wrap content-center items-center justify-center gap-x-3 gap-y-2 px-2">
+      {Object.keys(hidden).length > 0 && (
+        <div data-poster-hidden style={{ marginTop: 18, fontSize: 26, lineHeight: 1.35, color: HARIN_COLORS.ink2 }}>
+          <div style={{ fontSize: 24, fontWeight: 700, color: HARIN_COLORS.ink3, marginBottom: 4 }}>칸에 다 못 넣은 숙제</div>
+          {KID_WEEKDAYS.filter((wd) => hidden[wd]).map((wd) => (
+            <div key={wd}>
+              <b style={{ color: HARIN_COLORS.ink }}>{WEEKDAY_LABEL[wd]}</b>{' '}
+              {hidden[wd].map((i) => `${i.name}${i.minutes ? ` ${i.minutes}` : ''}`).join(' · ')}
+            </div>
+          ))}
+        </div>
+      )}
+
+      <div style={{ marginTop: 'auto', paddingTop: 22, flexShrink: 0, display: 'flex', flexWrap: 'wrap', gap: '8px 18px', justifyContent: 'center', alignItems: 'center', fontSize: 24, color: HARIN_COLORS.ink2 }}>
         {legend.map((l) => (
-          <span key={`${l.emoji}${l.name}`} className="flex items-center gap-1.5 rounded-full bg-white/90 px-3.5 py-1 shadow-sm" style={{ fontSize: 30 }}>
-            <span className="inline-block rounded-full" style={{ width: 25, height: 25, ...(l.color ? { backgroundColor: l.color } : TRAVEL_STYLE) }} />
-            {l.emoji} {l.name}
+          <span key={l.name} style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <i style={{ width: 24, height: 24, borderRadius: 7, display: 'inline-block', background: l.bg ?? TRAVEL_BG }} />
+            {l.name}
           </span>
         ))}
-      </div>
-
-      {/* 측정용(보이지 않음): 블록마다 글자가 필요한 높이 */}
-      <div ref={measureRef} aria-hidden style={{ position: 'absolute', left: 0, top: 0, visibility: 'hidden', pointerEvents: 'none', width: blockW }}>
-        {sorted.map((g) => (
-          <div key={g.block.id} data-m={g.block.id} style={{ width: blockW, ...blockBoxStyle(g.look.color) }}>
-            <BlockContent g={g} f={f} />
-          </div>
-        ))}
+        <span style={{ color: HARIN_COLORS.ink3 }}>숙제 옆 숫자 = 분</span>
       </div>
     </div>
   );

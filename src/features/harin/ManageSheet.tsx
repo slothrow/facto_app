@@ -1,10 +1,9 @@
 // 관리(SPEC_harin 4·5·8장, 3장 보이는 범위): 시간표 버전 / 학원 / 종류 / 보기.
 import { useState, type ReactNode } from 'react';
-import { useAppData } from '../../app/AppDataContext.tsx';
 import { useRoster } from '../../app/RosterContext.tsx';
 import { BottomSheet, Button, ConfirmDialog, Field, inputClass } from '../../components/ui.tsx';
 import { shortTime } from '../../engine/classTime.ts';
-import { DEFAULT_TRAVEL, KID_PALETTE, VIEW_END, VIEW_START } from '../../engine/harin/index.ts';
+import { BLOCK_SHORT_MAX, DEFAULT_TRAVEL, KID_PALETTE, VIEW_END, VIEW_START, charCount, clipChars } from '../../engine/harin/index.ts';
 import { newId, type KidActivityRow, type KidCategoryRow, type KidTimetableRow } from '../../storage/rosterTypes.ts';
 import { ColorField, EmojiField } from './KidFields.tsx';
 import { HomeworksTab } from './HomeworkManage.tsx';
@@ -24,7 +23,7 @@ const TABS: { id: ManageTab; label: string }[] = [
   { id: 'activities', label: '학원' },
   { id: 'homeworks', label: '숙제' },
   { id: 'categories', label: '종류' },
-  { id: 'view', label: '보기' },
+  { id: 'view', label: '시간 범위' },
 ];
 
 
@@ -43,6 +42,7 @@ export function ManageSheet({
   onClose: () => void;
 }) {
   const [tab, setTab] = useState<ManageTab>(initialTab);
+  const { roster } = useRoster();
   return (
     <BottomSheet title="관리" onClose={onClose}>
       <div className="mb-4 flex gap-1 rounded-full bg-rose-50 p-1" role="tablist">
@@ -63,7 +63,7 @@ export function ManageSheet({
       {tab === 'activities' && <ActivitiesTab />}
       {tab === 'homeworks' && <HomeworksTab initialEdit={homeworkEdit ?? null} onEditDone={homeworkEdit ? onClose : undefined} />}
       {tab === 'categories' && <CategoriesTab />}
-      {tab === 'view' && <ViewTab />}
+      {tab === 'view' && <ViewTab timetable={roster.kidTimetables.find((t) => t.id === currentId)} />}
     </BottomSheet>
   );
 }
@@ -200,6 +200,9 @@ function ActivitiesTab() {
       <div className="space-y-3">
         <Field label="이름">
           <input className={inputClass} value={edit.name} maxLength={30} placeholder="예: 피아노" onChange={(e) => setEdit({ ...edit, name: e.target.value })} autoFocus={isNew} />
+        </Field>
+        <Field label={`시간표 칸에 보일 이름 (${charCount(edit.shortName ?? '')}/${BLOCK_SHORT_MAX}자)`}>
+          <input className={inputClass} value={edit.shortName ?? ''} maxLength={BLOCK_SHORT_MAX} placeholder={`비우면 이름 앞 ${BLOCK_SHORT_MAX}자`} onChange={(e) => setEdit({ ...edit, shortName: clipChars(e.target.value, BLOCK_SHORT_MAX) || null })} />
         </Field>
         <EmojiField value={edit.emoji} onChange={(emoji) => setEdit({ ...edit, emoji })} />
         <ColorField value={edit.color} onChange={(color) => setEdit({ ...edit, color })} />
@@ -429,19 +432,20 @@ function CategoriesTab() {
 // 보기(보이는 시간 범위)
 // ---------------------------------------------------------------
 
-function ViewTab() {
-  const { data, commit } = useAppData();
-  const view = data.settings.harin ?? {};
-  const start = view.viewStart ?? VIEW_START;
-  const end = view.viewEnd ?? VIEW_END;
-  const save = (next: { viewStart: string; viewEnd: string }) => void commit({ ...data, settings: { ...data.settings, harin: next } });
-  const starts = timeOptions('13:30', '18:00').filter((t) => t.endsWith('00') || t.endsWith('30'));
-  const ends = timeOptions('17:00', '23:00').filter((t) => t.endsWith('00') || t.endsWith('30'));
+function ViewTab({ timetable }: { timetable: KidTimetableRow | undefined }) {
+  const { mutate } = useRoster();
+  if (!timetable) return <p className="text-sm text-stone-500">시간표를 먼저 골라 주세요.</p>;
+  const start = timetable.viewStart ?? VIEW_START;
+  const end = timetable.viewEnd ?? VIEW_END;
+  const save = (next: { viewStart: string; viewEnd: string }) => void mutate({ upsert: { kidTimetables: [{ ...timetable, ...next }] } }, '시간 범위를 바꿨어요');
+  const starts = timeOptions('00:00', '22:00');
+  const ends = timeOptions('01:00', '23:50');
   return (
     <div className="space-y-3">
+      <p className="text-base font-semibold">“{timetable.name}”에 보이는 시간</p>
       <div className="grid grid-cols-2 gap-3">
         <Field label="위쪽 시작">
-          <select className={inputClass} value={start} onChange={(e) => save({ viewStart: e.target.value, viewEnd: end })}>
+          <select className={inputClass} value={start} onChange={(e) => e.target.value < end && save({ viewStart: e.target.value, viewEnd: end })}>
             {starts.map((t) => (
               <option key={t} value={t}>
                 {shortTime(t)}
@@ -450,7 +454,7 @@ function ViewTab() {
           </select>
         </Field>
         <Field label="아래쪽 끝">
-          <select className={inputClass} value={end} onChange={(e) => save({ viewStart: start, viewEnd: e.target.value })}>
+          <select className={inputClass} value={end} onChange={(e) => e.target.value > start && save({ viewStart: start, viewEnd: e.target.value })}>
             {ends.map((t) => (
               <option key={t} value={t}>
                 {shortTime(t)}
@@ -459,8 +463,8 @@ function ViewTab() {
           </select>
         </Field>
       </div>
-      <Button onClick={() => save({ viewStart: VIEW_START, viewEnd: VIEW_END })}>기본값(2:00~11:00)으로</Button>
-      <p className="text-sm text-stone-500">범위 밖에 일정이 있으면 자동으로 넓혀서 보여 줘요. 이미지도 이 범위로 만들어요.</p>
+      <Button onClick={() => save({ viewStart: VIEW_START, viewEnd: VIEW_END })}>기본값(1:00~11:00)으로</Button>
+      <p className="text-sm text-stone-500">시간표(학기·방학)마다 따로 정해요. 일정을 넣을 수 있는 시간도 이 범위 안이에요(끝은 11:50까지). 범위 밖에 일정이 있으면 그만큼만 넓혀서 보여 줘요. 이미지도 이 범위로 만들어요.</p>
     </div>
   );
 }

@@ -362,6 +362,9 @@ export interface KidTimetableRow {
   isMain: boolean;
   sort: number;
   createdAt?: string;
+  /** 시간표에 보이는 시작·끝('HH:MM', 10분 단위). 비면 13:00~23:00. 일정이 밖에 있으면 그만큼만 넓혀 보인다 */
+  viewStart?: string;
+  viewEnd?: string;
 }
 
 /** 종류(학원·이동·식사·휴식·숙제·기타 + 추가) */
@@ -393,6 +396,8 @@ export interface KidActivityRow {
   /** 집에서 듣는 수업(이동 없음) */
   isHome: boolean;
   sort: number;
+  /** 시간표 칸에 보일 이름(최대 5자). 비면 이름 앞 5자 */
+  shortName?: string | null;
 }
 
 /** 시간표의 한 칸. 이동 블록은 저장하지 않는다 */
@@ -411,6 +416,8 @@ export interface KidBlockRow {
   /** 이 블록만 앞·뒤 이동 시간(분). null이면 학원 기본값, 0이면 이동 없음 */
   travelBeforeOverride: number | null;
   travelAfterOverride: number | null;
+  /** 시간표 칸에 보일 이름(최대 5자). 비면 이름 앞 5자 */
+  shortName?: string | null;
 }
 
 /** 숙제 과목(고정 5개) */
@@ -440,6 +447,8 @@ export interface KidHomeworkRow {
   /** 어느 학원 숙제인지(표시·색 전용) */
   activityId: string | null;
   sort: number;
+  /** 시간표 칸에 보일 이름(최대 4자). 비면 이름 앞 4자 */
+  shortName?: string | null;
 }
 
 /** 숙제 체크(그 숙제를 해야 하는 날짜 기준) */

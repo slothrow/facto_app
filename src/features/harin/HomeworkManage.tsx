@@ -3,7 +3,7 @@ import { DndContext, MouseSensor, TouchSensor, closestCenter, useDraggable, useD
 import { useRef, useState } from 'react';
 import { useRoster } from '../../app/RosterContext.tsx';
 import { Button, ConfirmDialog, Field, inputClass } from '../../components/ui.tsx';
-import { HOMEWORK_SUBJECTS, repeatLabel, subjectOf } from '../../engine/harin/index.ts';
+import { HOMEWORK_SHORT_MAX, HOMEWORK_SUBJECTS, charCount, clipChars, homeworkShort, repeatLabel, subjectOf } from '../../engine/harin/index.ts';
 import { newId, type KidHomeworkRow, type KidSubject } from '../../storage/rosterTypes.ts';
 import { EmojiField } from './KidFields.tsx';
 
@@ -98,6 +98,28 @@ export function HomeworksTab({ initialEdit = null, onEditDone }: { initialEdit?:
             autoFocus={isNew}
           />
         </Field>
+        <div>
+          <span className="mb-1 flex items-center justify-between text-sm font-medium text-stone-600">
+            시간표 칸에 보일 이름
+            <span className="text-[#E0607E]">
+              {charCount(edit.shortName ?? '')}/{HOMEWORK_SHORT_MAX}자
+            </span>
+          </span>
+          <input
+            className={inputClass}
+            value={edit.shortName ?? ''}
+            maxLength={HOMEWORK_SHORT_MAX}
+            placeholder={homeworkShort({ name: edit.name || '수학기탄', shortName: null })}
+            onChange={(e) => setEdit({ ...edit, shortName: clipChars(e.target.value, HOMEWORK_SHORT_MAX) || null })}
+          />
+          <p className="mt-1.5 flex items-center gap-2 text-xs text-stone-500">
+            <span className="inline-block w-[58px] whitespace-nowrap rounded-md bg-[#FFF0C4] px-1 py-0.5 text-[10.5px] font-semibold text-[#7A5A00]">
+              {homeworkShort(edit.name ? edit : { name: '수학기탄', shortName: null })}
+              <small className="ml-0.5 text-[8.5px] opacity-70">{edit.minutes ?? 20}</small>
+            </span>
+            ← 칸 안에서 이렇게 보여요 (비우면 이름 앞 4자)
+          </p>
+        </div>
         <div>
           <span className="mb-1 block text-sm font-medium text-stone-600">과목</span>
           <div className="flex flex-wrap gap-1.5">

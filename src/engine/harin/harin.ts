@@ -1,13 +1,14 @@
 // 하린이 시간표 순수 함수(SPEC_harin 6·7·11장). 화면·DB와 분리.
 import { fromMinutes, shortTime, toMinutes } from '../classTime.ts';
 import { rangesOverlap } from '../timeRange.ts';
+import { blockShort } from './names.ts';
 import type { KidActivityRow, KidBlockRow, KidCategoryRow, KidTimetableRow } from '../../storage/rosterTypes.ts';
 
 /** 입력 가능 범위 */
 export const INPUT_START = '12:00';
 export const INPUT_END = '23:00';
 /** 보이는 범위 기본값 */
-export const VIEW_START = '14:00';
+export const VIEW_START = '13:00';
 export const VIEW_END = '23:00';
 export const KID_WEEKDAYS = [1, 2, 3, 4, 5] as const;
 export const DEFAULT_TRAVEL = 20;
@@ -49,7 +50,9 @@ export function travelOf(block: KidBlockRow, activity: ActivityLike | undefined,
  * 학원 블록(activityId 있음)마다 앞뒤 이동 블록을 만든다.
  * 연속된 학원(사이에 다른 블록 없음, 간격 < A 뒤 이동 + B 앞 이동, 둘 다 집 수업 아님)은 이동 하나만: A 끝부터 B 앞 이동 길이.
  */
-export function buildTravelBlocks(blocks: KidBlockRow[], activities: ActivityLike[]): TravelBlock[] {
+export function buildTravelBlocks(blocks: KidBlockRow[], activities: ActivityLike[], limit?: { start: number; end: number }): TravelBlock[] {
+  const lo = limit?.start ?? IN_START;
+  const hi = limit?.end ?? IN_END;
   const actById = new Map(activities.map((a) => [a.id, a]));
   const out: TravelBlock[] = [];
   for (const wd of KID_WEEKDAYS) {
@@ -100,7 +103,7 @@ export function buildTravelBlocks(blocks: KidBlockRow[], activities: ActivityLik
       const s = toMinutes(t.startTime);
       const e = toMinutes(t.endTime);
       if (day.some((b) => rangesOverlap(s, e, toMinutes(b.startTime), toMinutes(b.endTime)))) t.warnings.push('다른 일정과 겹침');
-      if (s < IN_START || e > IN_END) t.warnings.push('입력 범위 밖');
+      if (s < lo || e > hi) t.warnings.push('입력 범위 밖');
     }
     out.push(...kept);
   }
@@ -136,12 +139,16 @@ export function canPlaceKid(
   weekday: number,
   start: string,
   end?: string,
+  /** 놓을 수 있는 범위(분). 안 주면 12:00~23:00. 하린 화면은 시간표의 보이는 범위를 준다 */
+  limit?: { start: number; end: number },
 ): KidPlacement {
+  const lo = limit?.start ?? IN_START;
+  const hi = limit?.end ?? IN_END;
   const s = toMinutes(start);
   const e = end ? toMinutes(end) : s + durationOf(block);
   if (s % 10 !== 0 || e % 10 !== 0) return { ok: false, reason: '10분 단위로만 놓을 수 있어요' };
   if (e <= s) return { ok: false, reason: '끝 시간이 시작보다 늦어야 해요' };
-  if (s < IN_START || e > IN_END) return { ok: false, reason: `${shortTime(INPUT_START)}~${shortTime(INPUT_END)} 안에만 놓을 수 있어요` };
+  if (s < lo || e > hi) return { ok: false, reason: `${shortTime(fromMinutes(lo))}~${shortTime(fromMinutes(Math.min(hi, 24 * 60 - 10)))}${hi >= 24 * 60 ? '(24:00)' : ''} 안에만 놓을 수 있어요` };
   const hit = blocks.find((b) => b.id !== block.id && b.weekday === weekday && rangesOverlap(s, e, toMinutes(b.startTime), toMinutes(b.endTime)));
   if (hit) return { ok: false, reason: `${shortTime(hit.startTime)}~${shortTime(hit.endTime)} 일정과 겹쳐요` };
   return { ok: true };
@@ -156,14 +163,20 @@ export interface BlockLook {
   name: string;
   color: string;
   place: string | null;
+  /** 시간표 칸에 보일 이름(최대 5자). 이모지는 칸 안 글자 앞에 붙이지 않는다 */
+  shortName: string;
 }
 
 /** 블록의 이모지·이름·색(학원이면 학원 값, 아니면 종류 값. 이름이 비면 종류 이름) */
 export function blockLook(b: KidBlockRow, activities: KidActivityRow[], categories: KidCategoryRow[]): BlockLook {
   const cat = categories.find((c) => c.id === b.categoryId);
   const act = b.activityId ? activities.find((a) => a.id === b.activityId) : undefined;
-  if (act) return { emoji: act.emoji, name: b.title?.trim() || act.name, color: act.color, place: act.place };
-  return { emoji: cat?.emoji ?? '', name: b.title?.trim() || cat?.name || '일정', color: cat?.color ?? '#e7e5e4', place: null };
+  if (act) {
+    const name = b.title?.trim() || act.name;
+    return { emoji: act.emoji, name, color: act.color, place: act.place, shortName: blockShort(name, b.shortName ?? (b.title?.trim() ? null : act.shortName)) };
+  }
+  const name = b.title?.trim() || cat?.name || '일정';
+  return { emoji: cat?.emoji ?? '', name, color: cat?.color ?? '#e7e5e4', place: null, shortName: blockShort(name, b.shortName) };
 }
 
 /** 30분 이상이면 여러 줄(이름 / 시간 / 장소), 10~20분은 한 줄 */
