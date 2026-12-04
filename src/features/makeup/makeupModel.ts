@@ -1,13 +1,13 @@
 // 토요보강 예약 계산(순수 함수).
 // - 보강 날짜: 그 달의 보강데이(달력에서 지정한 토요일)만
-// - 타임: 10:00~14:00, 30분(앞 시간에 이미 들어 있는 예약이 있으면 그 시간까지 타임을 늘려 보여 준다). 한 타임에 여러 명
+// - 타임: 기본 10:00~14:00(설정·그날만 바꿀 수 있음), 30분(정한 시간 밖에 이미 들어 있는 예약이 있으면 그 타임까지 늘려 보여 준다). 한 타임에 여러 명
 // - 한 아이는 같은 날 두 타임까지(같은 타임 두 번은 안 됨). 세 번째는 막는다
 // - 결석에서 이어지는 "미정 학생" 목록은 없앴다(출석·결석 기능 제거, PROMPTS_18)
 import { scheduleFor } from '../../app/scheduleInput.ts';
 import { fromMinutes, toMinutes } from '../../engine/classTime.ts';
 import { monthEnd, monthStart } from '../../engine/dates.ts';
 import { newId, type MakeupBookingRow, type RosterChange, type RosterData, type StudentRow } from '../../storage/rosterTypes.ts';
-import type { AppData } from '../../storage/types.ts';
+import type { AppData, AppSettings } from '../../storage/types.ts';
 
 export const MAKEUP_START = '10:00';
 export const MAKEUP_END = '14:00';
@@ -15,16 +15,56 @@ export const MAKEUP_MINUTES = 30;
 /** 한 아이가 같은 날 들어갈 수 있는 타임 수 */
 export const MAX_SLOTS_PER_STUDENT = 2;
 
+export interface MakeupHours {
+  start: string;
+  end: string;
+}
+export const DEFAULT_MAKEUP_HOURS: MakeupHours = { start: MAKEUP_START, end: MAKEUP_END };
+
 export function makeupSlots(start = MAKEUP_START, end = MAKEUP_END): string[] {
   const out: string[] = [];
   for (let m = toMinutes(start); m + MAKEUP_MINUTES <= toMinutes(end); m += MAKEUP_MINUTES) out.push(fromMinutes(m));
   return out;
 }
 
-/** 그날 보여 줄 타임: 기본 10:00~14:00 + 그보다 이른 예약이 있으면 그 시간부터(예약이 숨지 않게) */
-export function slotsForDay(bookings: Pick<MakeupBookingRow, 'startTime'>[]): string[] {
-  const earliest = bookings.map((b) => b.startTime).sort()[0];
-  return makeupSlots(earliest && earliest < MAKEUP_START ? earliest : MAKEUP_START, MAKEUP_END);
+/** 보강데이 기본 시간(설정). 설정값이 없거나 앞뒤가 뒤집혔으면 10:00~2:00 */
+export function defaultMakeupHours(settings: Pick<AppSettings, 'makeup'> | undefined): MakeupHours {
+  const m = settings?.makeup;
+  const start = m?.start ?? MAKEUP_START;
+  const end = m?.end ?? MAKEUP_END;
+  return toMinutes(end) - toMinutes(start) >= MAKEUP_MINUTES ? { start, end } : { ...DEFAULT_MAKEUP_HOURS };
+}
+
+/** 그날의 보강 시간: 그날만 바꾼 값 → 없으면 기본 시간(설정) → 없으면 10:00~2:00 */
+export function makeupHoursFor(settings: Pick<AppSettings, 'makeup'> | undefined, date: string): MakeupHours {
+  const day = settings?.makeup?.days?.[date];
+  return day && toMinutes(day.end) - toMinutes(day.start) >= MAKEUP_MINUTES ? { start: day.start, end: day.end } : defaultMakeupHours(settings);
+}
+
+/** 그날만 바꾼 시간을 넣거나(hours) 지운다(null = 기본으로). 기본과 같으면 저장하지 않는다 */
+export function withDayHours(settings: AppSettings, date: string, hours: MakeupHours | null): AppSettings['makeup'] {
+  const cur = settings.makeup ?? {};
+  const days = { ...(cur.days ?? {}) };
+  const def = defaultMakeupHours(settings);
+  if (!hours || (hours.start === def.start && hours.end === def.end)) delete days[date];
+  else days[date] = hours;
+  return { ...cur, days };
+}
+
+/** 그날 보여 줄 타임: 정한 시간(기본 10:00~2:00) + 그 밖에 이미 들어 있는 예약은 숨지 않게 앞·뒤로 늘려 보여 준다 */
+export function slotsForDay(bookings: Pick<MakeupBookingRow, 'startTime'>[], hours: MakeupHours = DEFAULT_MAKEUP_HOURS): string[] {
+  const times = bookings.map((b) => b.startTime).sort();
+  const earliest = times[0];
+  const latest = times[times.length - 1];
+  const start = earliest && earliest < hours.start ? earliest : hours.start;
+  const end = latest && toMinutes(latest) + MAKEUP_MINUTES > toMinutes(hours.end) ? fromMinutes(toMinutes(latest) + MAKEUP_MINUTES) : hours.end;
+  return makeupSlots(start, end);
+}
+
+/** 정한 시간 밖에 있는 예약(줄였을 때 안내용) */
+export function bookingsOutside(bookings: Pick<MakeupBookingRow, 'startTime' | 'studentId'>[], hours: MakeupHours): { count: number; times: string[] } {
+  const out = bookings.filter((b) => b.startTime < hours.start || toMinutes(b.startTime) + MAKEUP_MINUTES > toMinutes(hours.end));
+  return { count: new Set(out.map((b) => b.studentId)).size, times: [...new Set(out.map((b) => b.startTime))].sort() };
 }
 
 /** 그 달의 보강데이 */
@@ -53,10 +93,10 @@ export function ordinalOf(bookings: MakeupBookingRow[], booking: MakeupBookingRo
 }
 
 /** 한 날의 타임 목록(이름 칩 포함) */
-export function daySlots(roster: Pick<RosterData, 'students' | 'makeupBookings'>, date: string): SlotView[] {
+export function daySlots(roster: Pick<RosterData, 'students' | 'makeupBookings'>, date: string, hours: MakeupHours = DEFAULT_MAKEUP_HOURS): SlotView[] {
   const byId = new Map(roster.students.map((s) => [s.id, s]));
   const bookings = roster.makeupBookings.filter((b) => b.date === date);
-  return slotsForDay(bookings).map((time) => ({
+  return slotsForDay(bookings, hours).map((time) => ({
     time,
     entries: bookings
       .filter((b) => b.startTime === time)
@@ -91,7 +131,7 @@ export function monthMakeup(data: AppData, roster: Pick<RosterData, 'students' |
   const days = makeupDaysIn(data, ym);
   const bookings = roster.makeupBookings.filter((b) => b.date.slice(0, 7) === ym);
   return {
-    days: days.map((date) => ({ date, slots: daySlots(roster, date), summary: makeupSummary(bookings.filter((b) => b.date === date)) })),
+    days: days.map((date) => ({ date, slots: daySlots(roster, date, makeupHoursFor(data.settings, date)), summary: makeupSummary(bookings.filter((b) => b.date === date)) })),
     misplaced: bookings.filter((b) => !days.includes(b.date)).map((b) => ({ booking: b, student: byId.get(b.studentId) ?? null })),
   };
 }

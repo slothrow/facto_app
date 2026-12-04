@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSeedAppData } from '../../data/seedAppData.ts';
 import { applyChange, emptyRoster, type RosterData } from '../../storage/rosterTypes.ts';
 import { blankStudent } from '../roster/students/studentModel.ts';
-import { makeupDaysIn, makeupSlots, makeupSummary, monthMakeup, slotsForDay, planAddBooking, planCancelBooking, planMoveBooking, slotCrowded, type AddBookingPlan } from './makeupModel.ts';
+import { makeupDaysIn, makeupSlots, makeupSummary, monthMakeup, slotsForDay, planAddBooking, planCancelBooking, planMoveBooking, slotCrowded, bookingsOutside, defaultMakeupHours, makeupHoursFor, withDayHours, type AddBookingPlan } from './makeupModel.ts';
 
 const data = createSeedAppData();
 
@@ -115,5 +115,54 @@ describe('토요보강', () => {
     const moved = { ...data, makeupOverrides: [...data.makeupOverrides, { date: '2026-11-28', type: 'remove' as const }, { date: '2026-11-21', type: 'add' as const }] };
     const m = monthMakeup(moved, r, '2026-11');
     expect(m.misplaced.map((x) => x.booking.studentId)).toEqual(['s1']);
+  });
+});
+
+describe('보강데이 시간(PROMPTS_24)', () => {
+  const bk = (startTime: string) => ({ startTime, studentId: 's' + startTime });
+  const withMakeup = (makeup: NonNullable<typeof data.settings.makeup>) => ({ ...data.settings, makeup });
+
+  it('설정이 없으면 기본 10:00~2:00(예전 데이터)', () => {
+    expect(defaultMakeupHours(data.settings)).toEqual({ start: '10:00', end: '14:00' });
+    expect(makeupHoursFor(data.settings, '2026-11-28')).toEqual({ start: '10:00', end: '14:00' });
+    expect(slotsForDay([]).length).toBe(8);
+  });
+  it('그날 10~3이면 타임이 2:00~2:30, 2:30~3:00 늘어난다', () => {
+    const s = withMakeup({ days: { '2026-11-28': { start: '10:00', end: '15:00' } } });
+    const h = makeupHoursFor(s, '2026-11-28');
+    const slots = slotsForDay([], h);
+    expect(slots.slice(-2)).toEqual(['14:00', '14:30']);
+    expect(slots).toHaveLength(10);
+    expect(makeupHoursFor(s, '2026-12-05')).toEqual({ start: '10:00', end: '14:00' });
+  });
+  it('9:30~1:00', () => {
+    const slots = slotsForDay([], { start: '09:30', end: '13:00' });
+    expect(slots[0]).toBe('09:30');
+    expect(slots.at(-1)).toBe('12:30');
+  });
+  it('기본 시간을 설정에서 바꾸면 모든 날에 적용, 그날 값이 우선', () => {
+    const s = withMakeup({ start: '10:00', end: '15:00', days: { '2026-11-28': { start: '11:00', end: '13:00' } } });
+    expect(makeupHoursFor(s, '2026-12-05')).toEqual({ start: '10:00', end: '15:00' });
+    expect(makeupHoursFor(s, '2026-11-28')).toEqual({ start: '11:00', end: '13:00' });
+  });
+  it('줄였는데 밖에 예약이 있으면 그 타임은 계속 보이고 안내 인원이 나온다', () => {
+    const hours = { start: '10:00', end: '14:00' };
+    const bookings = [bk('09:30'), bk('14:30'), bk('11:00')];
+    const slots = slotsForDay(bookings, hours);
+    expect(slots[0]).toBe('09:30');
+    expect(slots.at(-1)).toBe('14:30');
+    expect(bookingsOutside(bookings, hours)).toEqual({ count: 2, times: ['09:30', '14:30'] });
+    expect(bookingsOutside([bk('11:00')], hours).count).toBe(0);
+  });
+  it('기본과 같게 되돌리면 그날 값을 저장하지 않는다 / 뒤집힌 값은 기본', () => {
+    const s = withMakeup({ days: { '2026-11-28': { start: '10:00', end: '15:00' } } });
+    const back = withDayHours(s, '2026-11-28', { start: '10:00', end: '14:00' });
+    expect(back?.days).toEqual({});
+    expect(withDayHours(s, '2026-11-28', null)?.days).toEqual({});
+    expect(defaultMakeupHours(withMakeup({ start: '15:00', end: '10:00' }))).toEqual({ start: '10:00', end: '14:00' });
+  });
+  it('monthMakeup이 그날 시간으로 타임을 만든다', () => {
+    const d = { ...data, settings: withMakeup({ days: { '2026-11-28': { start: '10:00', end: '15:00' } } }) };
+    expect(monthMakeup(d, roster(), '2026-11').days[0].slots).toHaveLength(10);
   });
 });

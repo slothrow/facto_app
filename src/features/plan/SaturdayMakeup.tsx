@@ -6,7 +6,10 @@ import { PlusIcon } from '../../components/icons.tsx';
 import { BottomSheet, Button, inputClass } from '../../components/ui.tsx';
 import { shortTime } from '../../engine/classTime.ts';
 import type { MakeupBookingRow } from '../../storage/rosterTypes.ts';
-import { MAKEUP_MINUTES, MAX_SLOTS_PER_STUDENT, daySlots, makeupSummary, planAddBooking, planCancelBooking, planMoveBooking, slotCrowded } from '../makeup/makeupModel.ts';
+import { updateSettings } from '../../app/mutations.ts';
+import { MakeupHoursEditor } from '../makeup/MakeupHoursEditor.tsx';
+import { hhmm12 } from '../../engine/timeFmt.ts';
+import { MAKEUP_MINUTES, MAX_SLOTS_PER_STUDENT, bookingsOutside, daySlots, defaultMakeupHours, makeupHoursFor, withDayHours, makeupSummary, planAddBooking, planCancelBooking, planMoveBooking, slotCrowded } from '../makeup/makeupModel.ts';
 import { studentGradeLabel } from '../roster/rosterModel.ts';
 import { matchesName } from '../roster/students/studentModel.ts';
 import { fromMinutes, toMinutes } from '../../engine/classTime.ts';
@@ -22,9 +25,40 @@ export function makeupLine(bookings: Pick<MakeupBookingRow, 'startTime' | 'stude
 export function SaturdayMakeup({ date }: { date: string }) {
   const { roster } = useRoster();
   const [pick, setPick] = useState<{ kind: 'add'; time: string } | { kind: 'booked'; booking: MakeupBookingRow } | null>(null);
-  const slots = daySlots(roster, date);
+  const { data, commit } = useAppData();
+  const [editing, setEditing] = useState(false);
+  const hours = makeupHoursFor(data.settings, date);
+  const def = defaultMakeupHours(data.settings);
+  const changed = hours.start !== def.start || hours.end !== def.end;
+  const slots = daySlots(roster, date, hours);
+  const outside = bookingsOutside(roster.makeupBookings.filter((b) => b.date === date), hours);
+  const setHours = (h: typeof hours | null) => commit(updateSettings(data, { makeup: withDayHours(data.settings, date, h) }));
   return (
     <div>
+      <div className="border-b border-line2 pb-2">
+        <button type="button" aria-expanded={editing} onClick={() => setEditing((v) => !v)} className="flex min-h-11 w-full items-center justify-between text-left text-[14px] font-bold text-ink2">
+          <span>
+            {hhmm12(hours.start)} ~ {hhmm12(hours.end)}
+            {changed ? ' · 이 날만' : ''}
+          </span>
+          <span className="text-pri">{editing ? '닫기' : '시간 바꾸기'}</span>
+        </button>
+        {editing && (
+          <div className="space-y-2">
+            <MakeupHoursEditor value={hours} onChange={setHours} />
+            {changed && (
+              <Button className="w-full" onClick={() => setHours(null)}>
+                기본으로
+              </Button>
+            )}
+          </div>
+        )}
+        {outside.count > 0 && (
+          <p className="mt-1 text-[13px] font-bold text-danger">
+            {outside.times.map(hhmm12).join('·')} 예약 {outside.count}명이 시간 밖에 있어요
+          </p>
+        )}
+      </div>
       <ul className="divide-y divide-line2">
         {slots.map((s) => (
           <li key={s.time} className="flex items-start gap-2 py-1">
@@ -101,7 +135,8 @@ function BookedSheet({ booking, onClose }: { booking: MakeupBookingRow; onClose:
   const { showToast } = useAppData();
   const [moving, setMoving] = useState(false);
   const student = roster.students.find((s) => s.id === booking.studentId);
-  const slots = daySlots(roster, booking.date);
+  const { data } = useAppData();
+  const slots = daySlots(roster, booking.date, makeupHoursFor(data.settings, booking.date));
   const move = async (time: string) => {
     const plan = planMoveBooking(roster, booking, booking.date, time);
     if (!plan.ok) return showToast(plan.reason);

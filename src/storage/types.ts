@@ -28,6 +28,8 @@ export interface AppSettings {
   features?: { reminders?: boolean };
   /** 하린이 시간표 보이는 범위('HH:MM'). 30단계. 없으면 14:00~23:00 */
   harin?: { viewStart?: string; viewEnd?: string };
+  /** 보강데이 시간(PROMPTS_24). start·end = 기본 시간(없으면 10:00~14:00), days = 그날만 바꾼 시간(날짜 → 시간). 없으면 모두 기본 */
+  makeup?: { start?: string; end?: string; days?: Record<string, { start: string; end: string }> };
 }
 
 /** track_anchors */

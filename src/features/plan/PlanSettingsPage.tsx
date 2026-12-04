@@ -1,6 +1,7 @@
 // ⚙ 체험/보강 설정: 공휴일 · 휴원 · 행사(한 화면 3구역) + 요일반 시작점 · 안내 달력 기본 문구. 설정 탭의 같은 묶음과 같은 화면 부품이다.
 import { navigate } from '../../app/router.ts';
 import { ChevronLeft } from '../../components/icons.tsx';
+import { MakeupHoursSection } from '../makeup/MakeupHoursSection.tsx';
 import { AnchorsSection, ClosuresSection, HolidaysSection, NoticeSection } from '../settings/SettingsPage.tsx';
 
 export function PlanSettingsPage() {
@@ -16,6 +17,7 @@ export function PlanSettingsPage() {
         <HolidaysSection />
         <ClosuresSection kind="closed" />
         <ClosuresSection kind="event" />
+        <MakeupHoursSection />
         <AnchorsSection />
         <NoticeSection />
       </div>
