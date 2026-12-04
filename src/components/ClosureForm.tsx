@@ -2,6 +2,7 @@
 import { useState } from 'react';
 import type { ClosureRow } from '../storage/types.ts';
 import { newId } from '../app/mutations.ts';
+import { DateField } from './DateField.tsx';
 import { Button, Field, WeekdayPicker, inputClass } from './ui.tsx';
 
 export function ClosureForm({
@@ -69,18 +70,17 @@ export function ClosureForm({
       </Field>
       <div className="grid grid-cols-2 gap-3">
         <Field label="시작">
-          <input
-            type="date"
-            className={inputClass}
+          <DateField
+            label="시작 날짜"
             value={startDate}
-            onChange={(e) => {
-              setStartDate(e.target.value);
-              if (!endDate || endDate < e.target.value) setEndDate(e.target.value);
+            onChange={(v) => {
+              setStartDate(v);
+              if (!endDate || endDate < v) setEndDate(v);
             }}
           />
         </Field>
         <Field label="끝">
-          <input type="date" className={inputClass} value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+          <DateField label="끝 날짜" value={endDate} onChange={setEndDate} />
         </Field>
       </div>
       {kind === 'closed' ? (

@@ -15,6 +15,8 @@ import { ClosureForm } from '../../components/ClosureForm.tsx';
 import { ChevronLeft, ChevronRight } from '../../components/icons.tsx';
 import { PageHeader } from '../../components/PageHeader.tsx';
 import { BottomSheet, Button, Card, ConfirmDialog, Field, Toggle, WeekdayPicker, inputClass } from '../../components/ui.tsx';
+import { DateField } from '../../components/DateField.tsx';
+import { MonthStepper } from '../../components/MonthStepper.tsx';
 import { MeSection } from '../dev/MeSection.tsx';
 import { useMe } from '../dev/useMe.ts';
 import { navigate } from '../../app/router.ts';
@@ -237,8 +239,8 @@ function AnchorRow({ anchor }: { anchor: TrackAnchorRow }) {
   const name = WEEKDAY_NAMES[anchor.weekday];
 
   const save = () => {
-    if (!date || !courseMonth) return setError('날짜와 진도 월을 모두 골라 주세요.');
-    if (weekdayOf(date) !== anchor.weekday) return setError(`${date}은(는) ${name}요일이 아닙니다.`);
+    if (!date || !courseMonth) return setError('날짜와 진도 월을 골라 주세요.');
+    if (weekdayOf(date) !== anchor.weekday) return setError(`${name}요일 날짜를 골라 주세요.`);
     setError(null);
     commit(setTrackAnchor(data, { weekday: anchor.weekday, startDate: date, courseMonth, weekNo }));
   };
@@ -246,27 +248,22 @@ function AnchorRow({ anchor }: { anchor: TrackAnchorRow }) {
   return (
     <div className="rounded-xl border border-line p-3">
       <p className="mb-2 font-bold">{name}요일</p>
-      <input
-        type="date"
-        aria-label={`${name}요일 시작 날짜`}
-        className={`${inputClass} mb-2`}
-        value={date}
-        onChange={(e) => setDate(e.target.value)}
-      />
-      <div className="grid grid-cols-[1fr_6rem] gap-2">
-        <input type="month" aria-label={`${name}요일 진도 월`} className={inputClass} value={courseMonth} onChange={(e) => setCourseMonth(e.target.value)} />
-        <select
-          aria-label={`${name}요일 주`}
-          className={inputClass}
-          value={weekNo}
-          onChange={(e) => setWeekNo(Number(e.target.value) as WeekNo)}
-        >
-          {[1, 2, 3, 4].map((w) => (
-            <option key={w} value={w}>
+      <div className="space-y-2">
+        <DateField label={`${name}요일 시작 날짜`} value={date} onChange={setDate} />
+        <MonthStepper label={`${name}요일 진도 월`} value={courseMonth} onChange={setCourseMonth} />
+        <div className="flex gap-2" role="group" aria-label={`${name}요일 주`}>
+          {([1, 2, 3, 4] as WeekNo[]).map((w) => (
+            <button
+              key={w}
+              type="button"
+              aria-pressed={weekNo === w}
+              onClick={() => setWeekNo(w)}
+              className={`h-11 flex-1 rounded-ctl border text-[15px] font-bold ${weekNo === w ? 'border-pri bg-pri text-white' : 'border-line bg-surface text-ink'}`}
+            >
               {w}주
-            </option>
+            </button>
           ))}
-        </select>
+        </div>
       </div>
       {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       {dirty && (
@@ -342,7 +339,7 @@ export function HolidaysSection() {
         </ul>
       )}
       <div className="grid grid-cols-2 gap-2">
-        <input type="date" aria-label="임시공휴일 날짜" className={inputClass} value={newDate} onChange={(e) => setNewDate(e.target.value)} />
+        <DateField label="임시공휴일 날짜" value={newDate} onChange={setNewDate} />
         <input className={inputClass} placeholder="이름" value={newName} onChange={(e) => setNewName(e.target.value)} />
       </div>
       <Button className="mt-2 w-full" disabled={!newDate || !newName.trim()} onClick={add}>

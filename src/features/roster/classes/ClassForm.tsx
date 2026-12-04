@@ -2,14 +2,17 @@
 import { useState } from 'react';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { Button, BottomSheet, Field, inputClass } from '../../../components/ui.tsx';
-import { checkClassTime, endTimeOf, startTimeOptions } from '../../../engine/classTime.ts';
+import { CLASS_MINUTES, checkClassTime, endTimeOf, startTimeOptions } from '../../../engine/classTime.ts';
 import { hhmm12 } from '../../../engine/timeFmt.ts';
 import { classGradeCodeOn, gradeOptions, gradeToStore } from '../../../engine/grade.ts';
 import type { Weekday } from '../../../engine/types.ts';
 import { newId, type ClassRow } from '../../../storage/rosterTypes.ts';
-import { CLASS_WEEKDAYS, WEEKDAY_NAMES, classDisplayName } from '../rosterModel.ts';
+import { CLASS_WEEKDAYS, STANDARD_SLOTS, WEEKDAY_NAMES, classDisplayName, firstFreeStart } from '../rosterModel.ts';
 import { LessonLengthFields, useLessonLength } from './LessonLengthFields.tsx';
 
+
+/** 새 반의 기본 요일(준 값이 없으면 월) */
+const weekday0 = (initial?: ClassRow, preset?: { weekday: Weekday }): Weekday => initial?.weekday ?? preset?.weekday ?? 1;
 
 export function ClassForm({
   initial,
@@ -26,7 +29,10 @@ export function ClassForm({
   const { roster, mutate } = useRoster();
   const today = todayStr();
   const [weekday, setWeekday] = useState<Weekday>(initial?.weekday ?? preset?.weekday ?? 1);
-  const [startTime, setStartTime] = useState(initial?.startTime ?? preset?.startTime ?? '16:30');
+  // 새 반을 열자마자 빨간 오류가 뜨지 않게, 기본 시작 시각은 다른 반과 겹치지 않는 첫 시각으로 잡는다
+  const [startTime, setStartTime] = useState(
+    () => initial?.startTime ?? preset?.startTime ?? firstFreeStart(roster.classes, weekday0(initial, preset), CLASS_MINUTES, today, [...new Set([...STANDARD_SLOTS, ...startTimeOptions()])], '16:30'),
+  );
   // -1 = 학년 미정
   const [grade, setGrade] = useState<number>(initial ? (classGradeCodeOn(initial, today) ?? -1) : 7);
   const [alias, setAlias] = useState(initial?.alias ?? '');
@@ -34,6 +40,9 @@ export function ClassForm({
   const [memo, setMemo] = useState(initial?.memo ?? '');
   const [id] = useState(() => initial?.id ?? newId());
   const len = useLessonLength(initial, today);
+  // 오류는 사용자가 요일·시간·길이를 바꾼 뒤에 겹칠 때만 보여 준다
+  const [firstKey] = useState(() => `${weekday}|${startTime}|${len.minutes}`);
+  const touched = `${weekday}|${startTime}|${len.minutes}` !== firstKey;
 
   const draft: ClassRow = {
     id,
@@ -101,7 +110,7 @@ export function ClassForm({
         <LessonLengthFields state={len} />
 
         <Field label="학년">
-          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {[{ code: -1, label: '미정' }, ...gradeOptions()].map((g) => (
               <button key={g.code} type="button" aria-pressed={grade === g.code} onClick={() => setGrade(g.code)} className={`min-w-[3.6rem] shrink-0 px-3 ${chip(grade === g.code)}`}>
                 {g.label}
@@ -129,12 +138,12 @@ export function ClassForm({
           </>
         )}
 
-        {conflicts.length > 0 && (
+        {touched && conflicts.length > 0 && (
           <p role="alert" className="rounded-ctl bg-danger-soft p-3 text-[15px] text-danger">
             시간이 겹쳐서 저장할 수 없어요: {conflicts.map((c) => classDisplayName(c, today)).join(', ')}
           </p>
         )}
-        {conflicts.length === 0 && tight.length > 0 && (
+        {touched && conflicts.length === 0 && tight.length > 0 && (
           <p className="rounded-ctl bg-bg p-3 text-[15px] text-ink2">쉬는 시간이 10분보다 짧아요: {tight.map((c) => classDisplayName(c, today)).join(', ')}.</p>
         )}
 

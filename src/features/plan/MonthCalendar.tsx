@@ -1,7 +1,7 @@
 // 체험/보강 달력(시안 v9): 월~토 6칸 같은 폭, 앞·뒤 달 날짜도 채움(평평한 회색), 공휴일 빨강, 체험 글 3줄, 토요 보강 3줄 칸.
 import { shortTime } from '../../engine/classTime.ts';
 import { WEEK_COLORS } from '../../components/weekColors.ts';
-import { CELL_HEIGHT, LINE, type PlanCell, type PlanGrid } from './planModel.ts';
+import { CELL_HEIGHT, LINE, compactTrialTime, type PlanCell, type PlanGrid } from './planModel.ts';
 
 const HEADERS = ['월', '화', '수', '목', '금', '토'];
 
@@ -37,12 +37,18 @@ function Cell({ cell, first, wide, onSelect }: { cell: PlanCell; first: boolean;
   const red = Boolean(cell.holiday) && !cell.adjacent;
   const dateColor = cell.adjacent ? 'text-ink2' : red ? 'text-danger' : cell.weekday === 6 ? 'text-sat' : 'text-ink';
   const L = cell.layout;
+  const multi = cell.trials.length >= 2;
   const trialChips = cell.trials.slice(0, L.trialLines.length).map((t, i) => (
     // 바깥 칩이 여백(위아래 2px)을 갖고, 안쪽 글자만 줄 수로 자른다(여백 안에 다음 줄이 비치지 않게)
-    <span key={i} className="mt-[2px] block rounded-md bg-trial px-1 py-[2px]">
-      <span className="text-[10.5px] leading-[13px] font-bold break-keep text-trial-ink [overflow-wrap:anywhere]" style={clampStyle(L.trialLines[i])}>
-        {t}
-      </span>
+    <span key={i} className={`mt-[2px] block rounded-md bg-trial py-[2px] ${multi ? "px-[3px]" : "px-1"}`}>
+      {multi ? (
+        // 체험이 여러 개면 칩마다 한 줄: 이름 앞글자까지 보이게 줄바꿈 없이 말줄임("7시 이서…", "6:30 윤서…")
+        <span className="block overflow-hidden text-[10.5px] leading-[13px] font-bold tracking-[-0.6px] text-ellipsis whitespace-nowrap text-trial-ink">{compactTrialTime(t)}</span>
+      ) : (
+        <span className="text-[10.5px] leading-[13px] font-bold break-keep text-trial-ink [overflow-wrap:anywhere]" style={clampStyle(L.trialLines[i])}>
+          {t}
+        </span>
+      )}
     </span>
   ));
   const moreChip = L.showMore && L.more > 0 && (

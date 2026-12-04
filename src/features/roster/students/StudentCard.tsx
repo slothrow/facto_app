@@ -14,7 +14,7 @@ import { classDisplayName, enrollmentCovers, studentGradeLabel, studentStatusOn 
 import { EnrollSheet } from './EnrollSheet.tsx';
 import { StudentForm } from './StudentForm.tsx';
 import { LearnedSection } from '../../briefing/LearnedSections.tsx';
-import { CallNameInput } from '../../briefing/CallNameInput.tsx';
+import { callNameOf } from '../../../engine/personalBriefing.ts';
 import { COUNSELING_LABEL, RELATION_LABEL, STATUS_LABEL, contactsOf, formatPhone, planDeleteStudent, planUnenroll, setPrimaryContact } from './studentModel.ts';
 
 export function StudentCard({ studentId, mode }: { studentId: string; mode?: string }) {
@@ -74,7 +74,8 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
           <div className="flex min-h-12 items-center gap-3">
             <dt className="w-20 shrink-0 text-[13px] font-extrabold text-ink2">부르는 이름</dt>
             <dd className="min-w-0 flex-1">
-              <CallNameInput student={s} className="min-h-11 py-1" />
+              {/* 보기 화면이라 입력칸 모양이 아니라 그냥 글자. 고치기는 [정보 고치기]에서 */}
+              <span className="font-bold">{callNameOf(s) || '—'}</span>
             </dd>
           </div>
           <div className="flex min-h-12 items-center gap-3">

@@ -210,17 +210,64 @@ export function classSummaryOf(roster: Pick<RosterData, 'enrollments' | 'classes
     .join(' / ');
 }
 
-/** 블록 안에 이름이 몇 줄 들어가는지(블록 높이 px - 머리줄 - 안쪽 여백) / 줄 높이 */
-export function nameCapacity(blockPx: number, headerPx = 18, padPx = 4, linePx = 16): number {
-  return Math.max(0, Math.floor((blockPx - headerPx - padPx) / linePx));
+// ---------------------------------------------------------------
+// 시간표 블록 배치(PROMPTS_21 E1): 정원보다 학생이 많은 반은 그 블록만 세로로 늘려 이름을 전부 보여 준다.
+// 늘어난 만큼 같은 요일 열의 아래 블록이 밀려 내려간다(다른 열은 그대로). 왼쪽 눈금과 어긋나도 이름이 다 보이는 게 우선.
+// ---------------------------------------------------------------
+
+export const NAME_LINE_PX = 16;
+export const BLOCK_HEADER_PX = 18;
+export const BLOCK_PAD_PX = 4;
+/** "90분 수업" 줄 */
+export const BLOCK_LONG_PX = 14;
+
+/** 이름 rows줄이 다 보이려면 필요한 블록 높이(px) */
+export const neededBlockHeight = (rows: number, hasLongLabel: boolean): number => BLOCK_HEADER_PX + BLOCK_PAD_PX + rows * NAME_LINE_PX + (hasLongLabel ? BLOCK_LONG_PX : 0);
+
+export interface BlockInput {
+  /** 시작 시각(분) */
+  startMin: number;
+  /** 수업 길이(분) */
+  minutes: number;
+  /** 보일 이름 줄 수(학생 + 들어올 예정) */
+  rows: number;
+  /** "90분 수업" 표시가 있는가(50분이 아닐 때) */
+  hasLongLabel: boolean;
+}
+
+export interface BlockPlace {
+  top: number;
+  height: number;
 }
 
 /**
- * 이름이 칸에 다 안 들어가면(정원 초과 등) 들어가는 만큼 이름 + 마지막 줄 "+N". 반쯤 잘린 글자는 없다.
- * "+N" 줄도 한 줄을 쓰므로 이름은 capacity - 1 개까지만 보인다.
+ * 한 요일 열의 블록 위치(px). 기본 위치·높이 = 분 × unit, 이름이 안 들어가면 높이만 늘리고,
+ * 늘어난 블록이 아래 블록과 겹치면 아래 블록을 그만큼 밀어 내린다. 시간순으로 넘긴다.
  */
-export function fitNames(total: number, capacity: number): { shown: number; more: number } {
-  if (total <= capacity) return { shown: total, more: 0 };
-  const shown = Math.max(0, capacity - 1);
-  return { shown, more: total - shown };
+export function layoutDayBlocks(blocks: BlockInput[], rangeStartMin: number, unit: number): { places: BlockPlace[]; bottom: number } {
+  let prevBottom = 0;
+  const places = blocks.map((b) => {
+    const natural = (b.startMin - rangeStartMin) * unit;
+    const top = Math.max(natural, prevBottom);
+    const height = Math.max(b.minutes * unit, neededBlockHeight(b.rows, b.hasLongLabel));
+    prevBottom = top + height;
+    return { top, height };
+  });
+  return { places, bottom: prevBottom };
+}
+
+/** 새 반의 기본 시작 시각: 그 요일에서 다른 반과 겹치지 않는 첫 시각(없으면 후보 첫 값) */
+export function firstFreeStart(
+  classes: ClassRow[],
+  weekday: number,
+  minutes: number,
+  today: string,
+  candidates: string[],
+  fallback: string,
+): string {
+  for (const t of candidates) {
+    const { conflicts } = checkClassTime({ id: '__new__', weekday, startTime: t, lessonMinutes: minutes } as Parameters<typeof checkClassTime>[0], classes, today);
+    if (conflicts.length === 0) return t;
+  }
+  return candidates[0] ?? fallback;
 }

@@ -26,6 +26,19 @@ export function trialText(roster: Pick<RosterData, 'waitlist'>, t: TrialLessonRo
   return [t.startTime ? shortTime(t.startTime) : '', p.name, p.grade ?? '', t.memo ?? ''].filter(Boolean).join(' ');
 }
 
+/**
+ * 체험이 여러 개라 칩이 한 줄일 때 쓰는 짧은 글: 앞의 시간 표기를 더 짧게("6시반" → "6:30", "6시 40분" → "6:40").
+ * 정시("7시")는 이미 가장 짧아서 그대로. 시간이 없으면 글 그대로.
+ */
+export function compactTrialTime(text: string): string {
+  const t = text.trim();
+  const half = t.match(/^(\d{1,2})\s*시\s*반(?=\s|$|[^가-힣])/);
+  if (half) return `${half[1]}:30${t.slice(half[0].length)}`;
+  const min = t.match(/^(\d{1,2})\s*시\s*(\d{1,2})\s*분/);
+  if (min) return `${min[1]}:${min[2].padStart(2, '0')}${t.slice(min[0].length)}`;
+  return t;
+}
+
 /** 새 체험 칸(빈 글). 글은 전부 memo에, name은 '' (DB 구조는 그대로) */
 export const newTrial = (date: string, classId: string | null = null): TrialLessonRow => ({
   id: newId(),

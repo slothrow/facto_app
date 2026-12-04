@@ -163,3 +163,18 @@ describe('칸 안 줄 수 계산(글자가 반쯤 잘리지 않게)', () => {
     expect(cellLayout(base({ closure: '겨울방학', weekNo: null, trials: trials(3) }), CELL_HEIGHT.phone).used).toBeLessThanOrEqual(CELL_HEIGHT.phone - 9);
   });
 });
+
+import { compactTrialTime } from './planModel.ts';
+
+describe('체험이 여러 개일 때 칩 한 줄(짧은 시간)', () => {
+  it('"6시반" → "6:30", "6시 40분" → "6:40", 정시는 그대로', () => {
+    expect(compactTrialTime('6시반 김하준 초1 형이랑')).toBe('6:30 김하준 초1 형이랑');
+    expect(compactTrialTime('6시 40분 박다온')).toBe('6:40 박다온');
+    expect(compactTrialTime('7시 이서윤 7세')).toBe('7시 이서윤 7세');
+    expect(compactTrialTime('6:40 박다온')).toBe('6:40 박다온');
+    expect(compactTrialTime('이름만 적음')).toBe('이름만 적음');
+  });
+  it('"반"으로 시작하는 낱말은 건드리지 않는다("3:30반 …")', () => {
+    expect(compactTrialTime('3시반장 이름')).toBe('3시반장 이름');
+  });
+});

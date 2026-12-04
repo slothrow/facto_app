@@ -138,22 +138,57 @@ describe('수업 길이 칩 50 / 90 / 그 외', () => {
   });
 });
 
-import { fitNames, nameCapacity } from './rosterModel.ts';
+import { BLOCK_HEADER_PX, BLOCK_PAD_PX, NAME_LINE_PX, firstFreeStart, layoutDayBlocks, neededBlockHeight } from './rosterModel.ts';
+describe('정원 초과 반: 블록을 늘려 이름을 전부 보인다', () => {
+  const U = 1.8;
+  const block = (startMin: number, minutes: number, rows: number) => ({ startMin, minutes, rows, hasLongLabel: minutes !== 50 });
 
-describe('정원 초과 반: 들어가는 만큼 이름 + "+N"', () => {
-  it('50분 블록(90px)에는 이름 4줄, 90분 블록(162px)에는 8줄', () => {
-    expect(nameCapacity(50 * 1.8)).toBe(4);
-    expect(nameCapacity(90 * 1.8)).toBe(8);
+  it('50분 블록(90px)은 이름 4줄까지는 그대로', () => {
+    expect(neededBlockHeight(4, false)).toBe(BLOCK_HEADER_PX + BLOCK_PAD_PX + 4 * NAME_LINE_PX);
+    const { places } = layoutDayBlocks([block(930, 50, 4)], 810, U);
+    expect(places[0].height).toBe(90);
   });
-  it('다 들어가면 그대로', () => {
-    expect(fitNames(4, 4)).toEqual({ shown: 4, more: 0 });
+
+  it('정원 4에 5명·6명: 블록이 늘어나 이름 전부 들어간다', () => {
+    for (const rows of [5, 6]) {
+      const { places } = layoutDayBlocks([block(930, 50, rows)], 810, U);
+      expect(places[0].height).toBeGreaterThanOrEqual(neededBlockHeight(rows, false));
+      expect(places[0].height).toBeGreaterThan(90);
+    }
   });
-  it('5명이 4줄에 넘치면 이름 3개 + "+2" (마지막 줄이 +N)', () => {
-    expect(fitNames(5, 4)).toEqual({ shown: 3, more: 2 });
-    expect(fitNames(7, 4)).toEqual({ shown: 3, more: 4 });
+
+  it('90분 반도 이름이 많으면 늘어난다(이름 7줄까지는 그대로)', () => {
+    expect(layoutDayBlocks([block(930, 90, 7)], 810, U).places[0].height).toBe(162);
+    expect(layoutDayBlocks([block(930, 90, 9)], 810, U).places[0].height).toBeGreaterThan(162);
   });
-  it('줄이 하나도 없으면 이름 0 + 전체', () => {
-    expect(fitNames(3, 0)).toEqual({ shown: 0, more: 3 });
-    expect(fitNames(3, 1)).toEqual({ shown: 0, more: 3 });
+
+  it('늘어난 블록 아래의 같은 요일 블록은 겹치지 않게 밀려 내려간다', () => {
+    // 수 3:30(6명) 바로 아래 4:30 반: 블록 사이 간격(10분 = 18px)보다 더 늘어나면 아래 블록이 내려간다
+    const { places, bottom } = layoutDayBlocks([block(930, 50, 6), block(990, 50, 4)], 810, U);
+    expect(places[1].top).toBeGreaterThanOrEqual(places[0].top + places[0].height);
+    expect(places[1].top).toBeGreaterThan((990 - 810) * U); // 원래 위치보다 아래
+    expect(bottom).toBe(places[1].top + places[1].height);
+    // 5명은 10분 간격 안에서 들어가 아래 블록이 제자리
+    const five = layoutDayBlocks([block(930, 50, 5), block(990, 50, 4)], 810, U);
+    expect(five.places[1].top).toBe((990 - 810) * U);
+  });
+
+  it('안 늘어나면 아래 블록은 제자리, 다른 열(다른 호출)은 영향 없음', () => {
+    const a = layoutDayBlocks([block(930, 50, 4), block(990, 50, 4)], 810, U);
+    expect(a.places[1].top).toBe((990 - 810) * U);
+    const other = layoutDayBlocks([block(930, 50, 4)], 810, U);
+    expect(other.places[0].top).toBe(a.places[0].top);
   });
 });
+
+describe('새 반 기본 시작 시각', () => {
+  const classes = [cls('a', 1, '16:30'), cls('b', 1, '17:30')];
+  it('겹치는 시각은 건너뛰고 겹치지 않는 첫 시각', () => {
+    const times = ['16:30', '16:40', '17:30', '18:30'];
+    expect(firstFreeStart(classes, 1, 50, TODAY, times, '16:30')).toBe('18:30');
+  });
+  it('다른 요일은 영향 없다', () => {
+    expect(firstFreeStart(classes, 2, 50, TODAY, ['16:30', '17:30'], '16:30')).toBe('16:30');
+  });
+});
+

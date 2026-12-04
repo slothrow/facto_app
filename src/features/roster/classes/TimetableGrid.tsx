@@ -24,8 +24,7 @@ import {
   WEEKDAY_NAMES,
   classDisplayName,
   classHeaderParts,
-  fitNames,
-  nameCapacity,
+  layoutDayBlocks,
   classHeadcount,
   classMembersOn,
   freeStandardSlots,
@@ -114,6 +113,22 @@ function DayColumn({
   onEmpty: (at: { weekday: Weekday; startTime: string }) => void;
 }) {
   const free = freeStandardSlots(classes, lengthOf).filter((t) => toMinutes(t) >= range.start && toMinutes(t) + CLASS_MINUTES <= range.end);
+  // 블록마다 이름 줄 수를 세어 높이·위치를 정한다(정원 초과 반만 늘어나고, 아래 블록은 밀려 내려간다)
+  const sorted = [...classes].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
+  const items = sorted.map((c) => {
+    const members = classMembersOn(roster, c.id, today);
+    const upcoming = roster.enrollments
+      .filter((e) => e.classId === c.id && e.startDate > today)
+      .map((e) => roster.students.find((s) => s.id === e.studentId))
+      .filter((s): s is StudentRow => Boolean(s && s.status !== 'left' && !members.some((m) => m.id === s.id)));
+    return { c, members, upcoming, minutes: lengthOf(c) };
+  });
+  const lay = layoutDayBlocks(
+    items.map((i) => ({ startMin: toMinutes(i.c.startTime), minutes: i.minutes, rows: i.members.length + i.upcoming.length, hasLongLabel: i.minutes !== CLASS_MINUTES })),
+    range.start,
+    UNIT_PX,
+  );
+  const colHeight = Math.max((range.end - range.start) * UNIT_PX, lay.bottom);
 
   // 빈 곳을 누르면 그 위치의 시간(10분 단위로 내림)으로 반 추가
   const onBackground = (e: MouseEvent<HTMLDivElement>) => {
@@ -127,7 +142,7 @@ function DayColumn({
   return (
     <div
       className="relative min-w-0 flex-1 rounded-md border border-line2 bg-surface"
-      style={{ height: px(range.end - range.start) }}
+      style={{ height: colHeight }}
       onClick={onBackground}
     >
       {free.map((t) => (
@@ -140,30 +155,19 @@ function DayColumn({
           style={{ top: px(toMinutes(t) - range.start), height: px(CLASS_MINUTES) }}
         />
       ))}
-      {classes.map((c) => (
-        <div key={c.id} className="absolute inset-x-0 px-px" style={{ top: px(toMinutes(c.startTime) - range.start), height: px(lengthOf(c)) }}>
-          <ClassCell cls={c} roster={roster} today={today} minutes={lengthOf(c)} onPick={onPick} />
+      {items.map((i, k) => (
+        <div key={i.c.id} className="absolute inset-x-0 px-px" style={{ top: lay.places[k].top, height: lay.places[k].height }}>
+          <ClassCell cls={i.c} roster={roster} today={today} minutes={i.minutes} members={i.members} upcoming={i.upcoming} onPick={onPick} />
         </div>
       ))}
     </div>
   );
 }
 
-function ClassCell({ cls, roster, today, minutes, onPick }: { cls: ClassRow; roster: RosterData; today: string; minutes: number; onPick: (s: StudentRow) => void }) {
-  const members = classMembersOn(roster, cls.id, today);
+function ClassCell({ cls, roster, today, minutes, members, upcoming, onPick }: { cls: ClassRow; roster: RosterData; today: string; minutes: number; members: StudentRow[]; upcoming: StudentRow[]; onPick: (s: StudentRow) => void }) {
   const count = classHeadcount(roster, cls.id, today);
-  const upcoming = roster.enrollments
-    .filter((e) => e.classId === cls.id && e.startDate > today)
-    .map((e) => roster.students.find((s) => s.id === e.studentId))
-    .filter((s): s is StudentRow => Boolean(s && s.status !== 'left' && !members.some((m) => m.id === s.id)));
   const tone = gradeTone(classGradeCodeOn(cls, today));
   const head = classHeaderParts(cls, count, minutes);
-  // 블록 안에 들어가는 이름 줄 수만큼만 보이고, 넘치면 마지막 줄에 "+N"(반쯤 잘린 글자 없음). "90분 수업" 줄은 아래에 한 줄 남긴다
-  const rows = members.length + upcoming.length;
-  const cap = nameCapacity(minutes * UNIT_PX - (head.long ? 14 : 0));
-  const fit = fitNames(rows, cap);
-  const shownMembers = members.slice(0, fit.shown);
-  const shownUpcoming = upcoming.slice(0, Math.max(0, fit.shown - members.length));
 
   return (
     <div className={`relative h-full min-w-0 overflow-hidden rounded-[7px] border bg-surface ${TONE_EDGE[tone]}`}>
@@ -176,28 +180,22 @@ function ClassCell({ cls, roster, today, minutes, onPick }: { cls: ClassRow; ros
         <span className="text-[11px] font-extrabold">{head.time}</span>
         <span className={`text-[11px] font-extrabold ${count > CAPACITY ? 'text-danger' : 'text-ink2'}`}>{head.count}</span>
       </button>
+      {/* 정원보다 많으면 블록이 길어져 이름이 전부 보인다("+N" 줄 없음) */}
       <ul className="px-1 py-px">
-        {shownMembers.map((s) => (
+        {members.map((s) => (
           <li key={s.id}>
             <button type="button" onClick={() => onPick(s)} className="block h-4 w-full overflow-hidden text-left leading-4 tracking-[-0.5px] whitespace-nowrap hover:bg-hover">
               <NameParts name={s.name} size={13} subSize={9.5} className={s.needsReview ? 'text-[#7A4A00]' : ''} />
             </button>
           </li>
         ))}
-        {shownUpcoming.map((s) => (
+        {upcoming.map((s) => (
           <li key={s.id}>
             <button type="button" onClick={() => onPick(s)} className="block h-4 w-full truncate text-left text-[12px] leading-4 text-ink2 italic">
               +{splitMain(s.name)}
             </button>
           </li>
         ))}
-        {fit.more > 0 && (
-          <li>
-            <button type="button" onClick={() => navigate(`/roster/class/${cls.id}`)} className="block h-4 w-full text-left text-[12px] leading-4 font-extrabold text-ink2" aria-label={`${fit.more}명 더 있음`}>
-              +{fit.more}
-            </button>
-          </li>
-        )}
       </ul>
       {head.long && <span className="absolute bottom-0.5 left-1 text-[10px] font-extrabold text-dev-ink">{head.long}</span>}
     </div>
