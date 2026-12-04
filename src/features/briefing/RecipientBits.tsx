@@ -1,6 +1,6 @@
 // 아이 줄에 공통으로 쓰는 작은 표시(전체·개인브리핑 공용)
-import { format } from 'date-fns';
 import { CheckIcon } from '../../components/icons.tsx';
+import { clock12 } from '../../engine/timeFmt.ts';
 import type { BriefingRow } from '../../storage/rosterTypes.ts';
 import type { Recipient } from './briefingModel.ts';
 
@@ -17,7 +17,7 @@ export function Badges({ r }: { r: Recipient }) {
 export function SentMark({ row, onCancel }: { row: BriefingRow; onCancel: () => void }) {
   return (
     <button type="button" onClick={onCancel} className="flex h-11 shrink-0 items-center gap-1 rounded-ctl px-2 text-[14px] font-extrabold text-ok hover:bg-ok-soft">
-      <CheckIcon className="h-4 w-4" /> {format(new Date(row.sharedAt), 'H:mm')} 보냄
+      <CheckIcon className="h-4 w-4" /> {clock12(row.sharedAt)} 보냄
     </button>
   );
 }

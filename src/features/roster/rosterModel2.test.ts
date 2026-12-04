@@ -137,3 +137,23 @@ describe('수업 길이 칩 50 / 90 / 그 외', () => {
     expect(classEndTime({ startTime: '16:30', lessonMinutes: 90 }, () => 90)).toBe('18:00');
   });
 });
+
+import { fitNames, nameCapacity } from './rosterModel.ts';
+
+describe('정원 초과 반: 들어가는 만큼 이름 + "+N"', () => {
+  it('50분 블록(90px)에는 이름 4줄, 90분 블록(162px)에는 8줄', () => {
+    expect(nameCapacity(50 * 1.8)).toBe(4);
+    expect(nameCapacity(90 * 1.8)).toBe(8);
+  });
+  it('다 들어가면 그대로', () => {
+    expect(fitNames(4, 4)).toEqual({ shown: 4, more: 0 });
+  });
+  it('5명이 4줄에 넘치면 이름 3개 + "+2" (마지막 줄이 +N)', () => {
+    expect(fitNames(5, 4)).toEqual({ shown: 3, more: 2 });
+    expect(fitNames(7, 4)).toEqual({ shown: 3, more: 4 });
+  });
+  it('줄이 하나도 없으면 이름 0 + 전체', () => {
+    expect(fitNames(3, 0)).toEqual({ shown: 0, more: 3 });
+    expect(fitNames(3, 1)).toEqual({ shown: 0, more: 3 });
+  });
+});

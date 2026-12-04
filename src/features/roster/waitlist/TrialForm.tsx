@@ -4,7 +4,8 @@
 import { useState } from 'react';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { BottomSheet, Button, ConfirmDialog, Field, inputClass } from '../../../components/ui.tsx';
-import { formatTimeKo, isClassOpenOn, startTimeOptions } from '../../../engine/classTime.ts';
+import { isClassOpenOn, startTimeOptions } from '../../../engine/classTime.ts';
+import { hhmm12 } from '../../../engine/timeFmt.ts';
 import { weekdayOf } from '../../../engine/dates.ts';
 import { gradeCodeOn, gradeOptions, gradeToStore } from '../../../engine/grade.ts';
 import { newId, type TrialLessonRow } from '../../../storage/rosterTypes.ts';
@@ -72,7 +73,7 @@ export function TrialForm({
     return (
       <ConfirmDialog
         title="체험 기록을 지울까요?"
-        body={`${initial.date} ${initial.startTime ? formatTimeKo(initial.startTime) : ''}`}
+        body={`${initial.date} ${initial.startTime ? hhmm12(initial.startTime) : ''}`}
         confirmLabel="지우기"
         danger
         onCancel={() => setConfirmDelete(false)}
@@ -94,7 +95,7 @@ export function TrialForm({
             <select className={inputClass} value={time} disabled={Boolean(classId)} onChange={(e) => setTime(e.target.value)}>
               {times.map((t) => (
                 <option key={t} value={t}>
-                  {formatTimeKo(t)}
+                  {hhmm12(t)}
                 </option>
               ))}
             </select>

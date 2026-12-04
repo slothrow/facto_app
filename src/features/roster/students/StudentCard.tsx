@@ -5,9 +5,10 @@ import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { TONE_EDGE, TONE_HEAD, gradeTone } from '../../../components/ClassChip.tsx';
 import { NameParts } from '../../../components/NameParts.tsx';
-import { ChevronLeft, PlusIcon, StarIcon } from '../../../components/icons.tsx';
-import { Button, Card, ConfirmDialog, Field, inputClass } from '../../../components/ui.tsx';
+import { ChevronLeft, ChevronRight, PlusIcon, StarIcon } from '../../../components/icons.tsx';
+import { BottomSheet, Button, Card, ConfirmDialog, Field, inputClass } from '../../../components/ui.tsx';
 import { gradeCodeOn } from '../../../engine/grade.ts';
+import { shortDateKo } from '../../../engine/timeFmt.ts';
 import { newId, type CounselingNoteRow, type CounselingType, type StudentRow } from '../../../storage/rosterTypes.ts';
 import { classDisplayName, enrollmentCovers, studentGradeLabel, studentStatusOn } from '../rosterModel.ts';
 import { EnrollSheet } from './EnrollSheet.tsx';
@@ -23,6 +24,8 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
   const [editing, setEditing] = useState(mode === 'edit');
   const [adding, setAdding] = useState(false);
   const [removeClassId, setRemoveClassId] = useState<string | null>(null);
+  const [classRowId, setClassRowId] = useState<string | null>(null);
+  const [more, setMore] = useState(false);
 
   if (!s) {
     return (
@@ -59,7 +62,6 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
         <Button onClick={() => setEditing(true)}>정보 고치기</Button>
       </header>
 
-      {s.notice && <p className="mb-3 whitespace-pre-wrap rounded-box border border-line bg-surface p-3.5 text-[15px]">{s.notice}</p>}
       {s.needsReview && (
         <div className="mb-3 flex items-center gap-2 rounded-box border border-line bg-surface p-3">
           <span className="flex-1 text-[15px] font-bold">확인이 필요해요</span>
@@ -77,7 +79,7 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
           </div>
           <div className="flex min-h-12 items-center gap-3">
             <dt className="w-20 shrink-0 text-[13px] font-extrabold text-ink2">등록일</dt>
-            <dd>{s.registeredOn ?? '-'}</dd>
+            <dd>{s.registeredOn ? shortDateKo(s.registeredOn, today) : '-'}</dd>
           </div>
           <div className="flex min-h-12 items-center gap-3">
             <dt className="w-20 shrink-0 text-[13px] font-extrabold text-ink2">학년·상태</dt>
@@ -117,14 +119,15 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
         ) : (
           <ul className="divide-y divide-line2">
             {mine.map(({ e, c }) => (
-              <li key={e.id} className="flex min-h-12 items-center gap-1">
-                <button type="button" onClick={() => navigate(`/roster/class/${c.id}`)} className="min-w-0 flex-1 truncate text-left text-[15px] font-bold">
-                  {classDisplayName(c, today)}
-                  {!enrollmentCovers(e, today) && <span className="ml-1 text-[13px] font-normal text-ink2">{e.startDate.slice(5).replace('-', '/')}부터</span>}
+              <li key={e.id}>
+                {/* 줄은 반 이름 + ›만. 누르면 작은 시트(반 보기 / 이 반에서 빼기) */}
+                <button type="button" onClick={() => setClassRowId(c.id)} className="flex min-h-12 w-full items-center gap-1 text-left">
+                  <span className="min-w-0 flex-1 truncate text-[15px] font-bold">
+                    {classDisplayName(c, today)}
+                    {!enrollmentCovers(e, today) && <span className="ml-1 text-[13px] font-normal text-ink2">{shortDateKo(e.startDate, today)}부터</span>}
+                  </span>
+                  <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink3" />
                 </button>
-                <Button variant="ghost" className="shrink-0 px-2.5 text-[14px] !text-danger" onClick={() => setRemoveClassId(c.id)}>
-                  빼기
-                </Button>
               </li>
             ))}
           </ul>
@@ -134,9 +137,24 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
         </Button>
       </section>
 
-      <div className="mt-4 space-y-4">
-        <Counseling student={s} />
-        <LearnedSection studentId={s.id} />
+      {s.notice && (
+        <>
+          <h2 className="mt-4 mb-2 text-[13px] font-extrabold text-ink2">메모</h2>
+          <p className="whitespace-pre-wrap rounded-box border border-line bg-surface p-3.5 text-[15px]">{s.notice}</p>
+        </>
+      )}
+
+      <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="mt-4 flex min-h-12 w-full items-center justify-between rounded-box border border-line bg-surface px-4 text-[15px] font-bold text-ink2">
+        <span>상담 기록 · 배운 내용</span>
+        <ChevronRight className={`h-[18px] w-[18px] transition-transform ${more ? 'rotate-90' : ''}`} />
+      </button>
+      {more && (
+        <div className="mt-3 space-y-4">
+          <Counseling student={s} />
+          <LearnedSection studentId={s.id} />
+        </div>
+      )}
+      <div className="mt-4">
         <DeleteStudent student={s} />
       </div>
 
@@ -150,6 +168,18 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
         />
       )}
       {adding && <EnrollSheet studentId={s.id} keepOthers onClose={() => setAdding(false)} />}
+      {classRowId && (
+        <BottomSheet title={classDisplayName(roster.classes.find((c) => c.id === classRowId)!, today)} onClose={() => setClassRowId(null)}>
+          <div className="divide-y divide-line2 border-y border-line2">
+            <button type="button" className="flex min-h-[50px] w-full items-center text-left text-[15px] font-bold text-ink2 hover:bg-hover" onClick={() => navigate(`/roster/class/${classRowId}`)}>
+              반 보기
+            </button>
+            <button type="button" className="flex min-h-[50px] w-full items-center text-left text-[15px] font-bold text-danger hover:bg-hover" onClick={() => { setRemoveClassId(classRowId); setClassRowId(null); }}>
+              이 반에서 빼기
+            </button>
+          </div>
+        </BottomSheet>
+      )}
       {removeClassId && <UnenrollDialog studentId={s.id} classId={removeClassId} onClose={() => setRemoveClassId(null)} />}
     </div>
   );

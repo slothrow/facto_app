@@ -166,7 +166,7 @@ export function DaySheet({ date, onClose }: { date: string; onClose: () => void 
         <div className="mb-1 flex items-center gap-2 rounded-box border border-line px-3.5">
           <div className="min-w-0 flex-1 py-2">
             <p className="text-[15px] font-extrabold text-danger">{holiday.name}</p>
-            <p className="text-[13px] text-ink2">{locked ? '확정 풀면 바꿀 수 있어요' : '빨간 날은 쉬는 날이에요'}</p>
+            <p className="text-[13px] text-ink2">{locked ? '확정 풀면 바꿀 수 있어요' : holiday.teaches ? '이 날 정규수업을 해요' : '쉬는 날이에요'}</p>
           </div>
           <span className="text-[14px] font-bold">이 날 정규수업 하기</span>
           <Toggle

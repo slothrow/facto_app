@@ -21,6 +21,7 @@ import { navigate } from '../../app/router.ts';
 import { builtInHolidays } from '../../data/holidays/index.ts';
 import { createSeedAppData } from '../../data/seedAppData.ts';
 import { weekdayOf } from '../../engine/dates.ts';
+import { shortDateDay } from '../../engine/timeFmt.ts';
 import { WEEKDAY_NAMES } from '../../engine/label.ts';
 import type { WeekNo, Weekday } from '../../engine/types.ts';
 import { parseBackup, parseFullBackup, toFullBackupJson, type FullBackup } from '../../storage/backup.ts';
@@ -37,8 +38,7 @@ import { HoursSection } from './HoursSection.tsx';
 /** 예전 백업에 없으면 지금 데이터를 남기는 항목 */
 const KEEP_IF_MISSING = ['briefingTexts', 'personalBriefingTexts', 'tasks', 'taskStates', 'taskTemplates', 'todos', 'kidTimetables', 'kidCategories', 'kidActivities', 'kidBlocks', 'kidHomeworks', 'kidHomeworkChecks', 'devRequests', 'devRequestComments', 'kidBlockItems', 'kidWeekendItems'] as const;
 
-const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
-const withDay = (date: string) => `${date.slice(0, 4)}.${md(date)} (${WEEKDAY_NAMES[weekdayOf(date)]})`;
+const withDay = (date: string) => shortDateDay(date, format(new Date(), 'yyyy-MM-dd'));
 
 // ---------------------------------------------------------------
 // 설정 탭(PROMPTS_19, 시안 v2 5장): 묶음 순서 = 탭 순서. 줄을 누르면 들어가서 고친다(‹ 뒤로). 각 탭의 ⚙는 같은 묶음 화면을 연다.
@@ -282,6 +282,7 @@ export function HolidaysSection() {
   const { data, commit } = useAppData();
   const years = [...new Set(builtInHolidays.map((h) => h.date.slice(0, 4)))];
   const thisYear = format(new Date(), 'yyyy');
+  const todayYmd = format(new Date(), 'yyyy-MM-dd');
   const [year, setYear] = useState(years.includes(thisYear) ? thisYear : years[0]);
   const [newDate, setNewDate] = useState('');
   const [newName, setNewName] = useState('');
@@ -312,9 +313,9 @@ export function HolidaysSection() {
           .filter((h) => h.date.startsWith(year))
           .map((h) => (
             <li key={h.date} className="flex min-h-11 items-center justify-between gap-2 py-1">
-              <span className="min-w-0">
-                <span className="text-ink3">{withDay(h.date)}</span>{' '}
-                <span className={ignored.has(h.date) ? 'text-ink3 line-through' : 'text-danger'}>{h.name}</span>
+              <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                <span className="shrink-0 text-ink">{shortDateDay(h.date, todayYmd)}</span>
+                <span className={`truncate ${ignored.has(h.date) ? 'text-ink3 line-through' : 'text-danger'}`}>{h.name}</span>
               </span>
               <span className="flex shrink-0 items-center gap-1 text-[13px] font-bold text-ink2">
                 수업함
@@ -329,8 +330,9 @@ export function HolidaysSection() {
         <ul className="mb-3 divide-y divide-line2">
           {added.map((h) => (
             <li key={h.date} className="flex min-h-11 items-center justify-between gap-2">
-              <span>
-                <span className="text-ink3">{withDay(h.date)}</span> <span className="text-danger">{h.name}</span>
+              <span className="flex min-w-0 flex-1 items-baseline gap-1.5">
+                <span className="shrink-0 text-ink">{shortDateDay(h.date, todayYmd)}</span>
+                <span className="truncate text-danger">{h.name}</span>
               </span>
               <Button variant="ghost" className="text-danger" onClick={() => commit(deleteCustomHoliday(data, h.date), '지웠어요')}>
                 삭제

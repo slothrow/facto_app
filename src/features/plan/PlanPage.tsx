@@ -16,7 +16,8 @@ import { monthName } from '../../engine/label.ts';
 import { snapshotMonth } from '../../engine/schedule.ts';
 import { DaySheet } from './DaySheet.tsx';
 import { MonthCalendar, PlanLegend } from './MonthCalendar.tsx';
-import { buildPlanGrid } from './planModel.ts';
+import { CELL_HEIGHT, buildPlanGrid } from './planModel.ts';
+import { useIsWide } from './useIsWide.ts';
 
 const isYm = (s?: string): s is string => !!s && /^\d{4}-\d{2}$/.test(s);
 const isDate = (s?: string): s is string => !!s && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -31,7 +32,8 @@ export function PlanPage({ month, date }: { month?: string; date?: string }) {
   const confirmed = isConfirmedMonth(data, ym);
   const [dialog, setDialog] = useState<'confirm' | 'unconfirm' | null>(null);
 
-  const grid = useMemo(() => buildPlanGrid(data, roster, ym, today), [data, roster, ym, today]);
+  const wide = useIsWide();
+  const grid = useMemo(() => buildPlanGrid(data, roster, ym, today, wide ? CELL_HEIGHT.pc : CELL_HEIGHT.phone), [data, roster, ym, today, wide]);
   const go = (path: string) => navigate(path);
 
   const doConfirm = async () => {
@@ -66,7 +68,7 @@ export function PlanPage({ month, date }: { month?: string; date?: string }) {
           </button>
         }
       />
-      <MonthCalendar grid={grid} onSelect={(d) => go(`/plan/${ym}/${d}`)} />
+      <MonthCalendar grid={grid} wide={wide} onSelect={(d) => go(`/plan/${ym}/${d}`)} />
       <PlanLegend />
 
       {isDate(date) && <DaySheet key={date} date={date} onClose={() => go(`/plan/${ym}`)} />}

@@ -2,7 +2,7 @@
 import { navigate } from '../../app/router.ts';
 import { gradeTone } from '../../components/ClassChip.tsx';
 import { Button } from '../../components/ui.tsx';
-import { formatTimeKo, shortTime } from '../../engine/classTime.ts';
+import { shortTime } from '../../engine/classTime.ts';
 import { STAGE_NAMES } from '../../engine/curriculum.ts';
 import { classGradeCodeOn } from '../../engine/grade.ts';
 import type { ClassRow } from '../../storage/rosterTypes.ts';
@@ -26,7 +26,6 @@ export function CodeCard({ b, cls, date, children }: { b: ClassBriefing; cls: Cl
         </span>
       </div>
       <div className="px-3.5 pb-3 pt-2.5">
-        <p className="sr-only">{formatTimeKo(cls.startTime)}</p>
         {b.result.kind === 'unset' ? (
           <div className="space-y-2 py-1">
             <p className="text-[15px] font-bold">이 반의 진도를 먼저 맞춰 주세요.</p>

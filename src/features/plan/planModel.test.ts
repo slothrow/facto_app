@@ -104,3 +104,62 @@ describe('휴강 그림 데이터', () => {
     expect(impactDiagram(data, data, '2027-01-13')).toBeNull();
   });
 });
+
+import { CELL_HEIGHT, cellLayout, type PlanCell } from './planModel.ts';
+
+describe('칸 안 줄 수 계산(글자가 반쯤 잘리지 않게)', () => {
+  const base = (p: Partial<PlanCell> = {}): Pick<PlanCell, 'adjacent' | 'weekNo' | 'holiday' | 'closure' | 'skipped' | 'events' | 'trials' | 'makeup'> => ({
+    adjacent: false, weekNo: 2, holiday: null, closure: null, skipped: false, events: [], trials: [], makeup: null, ...p,
+  });
+  const trials = (n: number) => Array.from({ length: n }, (_, i) => `체험 ${i} 7시 이름 7세 엄마 연락처 소개`);
+  const heights = [CELL_HEIGHT.phone, CELL_HEIGHT.pc];
+
+  it.each(heights)('체험 1개는 최대 3줄 (칸 높이 %i)', (h) => {
+    const l = cellLayout(base({ trials: trials(1) }), h);
+    expect(l.trialLines.length).toBe(1);
+    expect(l.trialLines[0]).toBeGreaterThanOrEqual(1);
+    expect(l.trialLines[0]).toBeLessThanOrEqual(3);
+    expect(l.used).toBeLessThanOrEqual(l.inner);
+    if (h === CELL_HEIGHT.phone) expect(l.trialLines[0]).toBe(3);
+  });
+
+  it.each(heights)('체험 2·3·4개: 칩마다 1줄, 넘치면 +N (칸 높이 %i)', (h) => {
+    for (const n of [2, 3, 4]) {
+      const l = cellLayout(base({ trials: trials(n) }), h);
+      expect(l.trialLines.every((x) => x === 1)).toBe(true);
+      expect(l.trialLines.length + l.more).toBe(n);
+      expect(l.used).toBeLessThanOrEqual(l.inner);
+      if (l.more > 0) expect(l.showMore).toBe(true);
+    }
+    // 폰 높이에서 3개는 다 보이고 4개는 3개 이하 + "+N"
+    if (h === CELL_HEIGHT.phone) {
+      expect(cellLayout(base({ trials: trials(3) }), h).more).toBe(0);
+      expect(cellLayout(base({ trials: trials(4) }), h).more).toBeGreaterThan(0);
+    }
+  });
+
+  it.each(heights)('토요 보강 + 체험: 보강 먼저, 남은 높이에 체험 (칸 높이 %i)', (h) => {
+    const mk = { range: ['10:30', '12:30'] as [string, string], people: 5 };
+    for (const n of [1, 2, 3]) {
+      const l = cellLayout(base({ weekNo: null, makeup: mk, trials: trials(n) }), h);
+      expect(l.used).toBeLessThanOrEqual(l.inner);
+    }
+    // 보강이 있으면 체험이 보강보다 먼저 자리를 차지하지 않는다
+    const withMk = cellLayout(base({ weekNo: null, makeup: mk, trials: trials(1) }), CELL_HEIGHT.phone);
+    const without = cellLayout(base({ weekNo: null, trials: trials(1) }), CELL_HEIGHT.phone);
+    expect(withMk.trialLines[0] ?? 0).toBeLessThanOrEqual(without.trialLines[0]);
+  });
+
+  it.each(heights)('행사 + 체험 (칸 높이 %i)', (h) => {
+    for (const n of [0, 1, 2, 3]) {
+      const l = cellLayout(base({ events: ['학부모 설명회'], trials: trials(n) }), h);
+      expect(l.used).toBeLessThanOrEqual(l.inner);
+    }
+  });
+
+  it('공휴일·휴원·휴강 칸도 안쪽 높이를 넘지 않는다', () => {
+    const l = cellLayout(base({ holiday: { name: '임시공휴일', teaches: true }, trials: trials(2) }), CELL_HEIGHT.pc);
+    expect(l.used).toBeLessThanOrEqual(l.inner);
+    expect(cellLayout(base({ closure: '겨울방학', weekNo: null, trials: trials(3) }), CELL_HEIGHT.phone).used).toBeLessThanOrEqual(CELL_HEIGHT.phone - 9);
+  });
+});

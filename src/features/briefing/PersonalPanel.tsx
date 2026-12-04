@@ -3,7 +3,7 @@
 // - 확인 상태·아이별 수정은 이 기기에 그날·그 반 단위로 저장(personalModel)
 import { useState } from 'react';
 import { useRoster } from '../../app/RosterContext.tsx';
-import { PlusIcon, ShareIcon } from '../../components/icons.tsx';
+import { PlusIcon } from '../../components/icons.tsx';
 import { BottomSheet, Button, Card, ConfirmDialog, inputClass } from '../../components/ui.tsx';
 import { NAME_SLOT, callNameOf } from '../../engine/personalBriefing.ts';
 import type { BriefingRow, StudentRow } from '../../storage/rosterTypes.ts';
@@ -231,8 +231,8 @@ function PersonalCard({
                 </Button>
               </>
             ) : (
-              <Button variant="primary" className="flex items-center gap-1 px-4" disabled={status !== 'confirmed'} onClick={() => onSend(text)}>
-                <ShareIcon className="h-5 w-5" /> 보내기
+              <Button variant="primary" className="px-5" disabled={status !== 'confirmed'} onClick={() => onSend(text)}>
+                보내기
               </Button>
             )}
           </>

@@ -7,7 +7,7 @@ import { navigate } from '../../app/router.ts';
 import { todayStr, useRoster } from '../../app/RosterContext.tsx';
 import { ClassChip, gradeTone } from '../../components/ClassChip.tsx';
 import { DateNav } from '../../components/DateNav.tsx';
-import { CheckIcon, PlusIcon, ShareIcon } from '../../components/icons.tsx';
+import { CheckIcon, PlusIcon } from '../../components/icons.tsx';
 import { NameParts } from '../../components/NameParts.tsx';
 import { PageHeader } from '../../components/PageHeader.tsx';
 import { Segmented } from '../../components/Segmented.tsx';
@@ -289,8 +289,8 @@ function RecipientRow({
           </Button>
         </span>
       ) : (
-        <Button variant="primary" className="flex shrink-0 items-center gap-1 px-4" disabled={!canSend} onClick={onSend}>
-          <ShareIcon className="h-5 w-5" /> 보내기
+        <Button variant="primary" className="shrink-0 px-5" disabled={!canSend} onClick={onSend}>
+          보내기
         </Button>
       )}
     </li>

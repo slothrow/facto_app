@@ -9,7 +9,8 @@ import { navigate } from '../../app/router.ts';
 import { todayStr, useRoster } from '../../app/RosterContext.tsx';
 import { ChevronLeft } from '../../components/icons.tsx';
 import { BottomSheet, Button, Card, ConfirmDialog, Field, inputClass } from '../../components/ui.tsx';
-import { formatTimeKo } from '../../engine/classTime.ts';
+import { } from '../../engine/classTime.ts';
+import { hhmm12 } from '../../engine/timeFmt.ts';
 import { STAGES, STAGE_NAMES, UNIT_STAGES, type StageId } from '../../engine/curriculum.ts';
 import { addDays, weekdayOf } from '../../engine/dates.ts';
 import { scheduleFor } from '../../app/scheduleInput.ts';
@@ -249,7 +250,7 @@ function BasicPlans() {
               >
                 <span className="w-20 shrink-0">
                   <span className="block font-semibold">{dateLabel(s.date)}</span>
-                  <span className="block text-sm text-ink3">{formatTimeKo(s.cls.startTime)}</span>
+                  <span className="block text-sm text-ink3">{hhmm12(s.cls.startTime)}</span>
                 </span>
                 <span className="min-w-0 flex-1">
                   {planFilled(s.plan) ? (
@@ -282,7 +283,7 @@ export function PlanSheet({ cls, date, plan, onClose }: { cls: ClassRow; date: s
     if (await mutate(savePlanChange(latest, cls.id, date, title, text), '베이직 수업 내용을 저장했어요')) onClose();
   };
   return (
-    <BottomSheet title={`베이직 ${dateLabel(date)} ${formatTimeKo(cls.startTime)} ${classGradeLabel(cls, date)}`} onClose={onClose}>
+    <BottomSheet title={`베이직 ${dateLabel(date)} ${hhmm12(cls.startTime)} ${classGradeLabel(cls, date)}`} onClose={onClose}>
       <div className="space-y-3">
         <Field label="수업 제목">
           <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="예: 동물 친구 모양 맞추기" />

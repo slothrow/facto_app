@@ -5,7 +5,8 @@ import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { PlusIcon } from '../../../components/icons.tsx';
 import { Button, Card } from '../../../components/ui.tsx';
-import { formatTimeKo, isClassActive } from '../../../engine/classTime.ts';
+import { isClassActive } from '../../../engine/classTime.ts';
+import { hhmm12 } from '../../../engine/timeFmt.ts';
 import { schoolYearOf } from '../../../engine/grade.ts';
 import type { ClassRow, RosterData } from '../../../storage/rosterTypes.ts';
 import { waitlistMatchesForClass } from '../waitlist/waitlistModel.ts';
@@ -186,7 +187,7 @@ function ClassRowButton({
     >
       <div className="min-w-0 flex-1">
         <div className="text-base font-semibold text-ink">
-          {formatTimeKo(cls.startTime)} <span className="text-pri">{classGradeLabel(cls, today)}</span>
+          {hhmm12(cls.startTime)} <span className="text-pri">{classGradeLabel(cls, today)}</span>
           {cls.alias && <span className="ml-1 text-ink2">{cls.alias}</span>}
         </div>
         {!muted && (

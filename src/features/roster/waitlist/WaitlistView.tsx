@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { ChevronLeft, ChevronRight, PlusIcon, SearchIcon } from '../../../components/icons.tsx';
+import { TONE_EDGE, TONE_HEAD, gradeTone } from '../../../components/ClassChip.tsx';
 import { NameParts } from '../../../components/NameParts.tsx';
 import { BottomSheet, Button, Card, ConfirmDialog, Field, inputClass } from '../../../components/ui.tsx';
 import { shortTime } from '../../../engine/classTime.ts';
+import { hhmm12, shortDateKo } from '../../../engine/timeFmt.ts';
 import { gradeLabel, gradeOptions, gradeToStore } from '../../../engine/grade.ts';
 import type { Weekday } from '../../../engine/types.ts';
 import {
@@ -52,7 +54,7 @@ export function withStage(w: WaitlistRow, stage: WaitlistStage, date: string): W
 function wishText(w: WaitlistRow): string {
   const days = Object.entries(w.wish);
   if (days.length === 0) return '희망 시간 없음';
-  return days.map(([wd, t]) => `${WEEKDAY_NAMES[Number(wd)]}${t ? ` ${t}~` : ''}`).join(', ');
+  return days.map(([wd, t]) => `${WEEKDAY_NAMES[Number(wd)]}${t ? ` ${hhmm12(t)}~` : ''}`).join(', ');
 }
 
 function WaitlistList() {
@@ -131,13 +133,13 @@ function WaitlistRowButton({ w, today }: { w: WaitlistRow; today: string }) {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5">
           <NameParts name={w.name} size={16} />
-          <span className="text-[13px] text-ink2">{gradeLabel(waitlistGradeOn(w, today))}</span>
+          <span className={`inline-flex h-[22px] items-center rounded-lg border px-1.5 text-[12px] font-extrabold ${TONE_HEAD[gradeTone(waitlistGradeOn(w, today))]} ${TONE_EDGE[gradeTone(waitlistGradeOn(w, today))]}`}>{gradeLabel(waitlistGradeOn(w, today))}</span>
           {!OPEN_STAGES.includes(w.stage) && <span className="rounded-md bg-seg px-1.5 text-[12px] font-bold">{STAGE_LABEL[w.stage]}</span>}
         </div>
         <div className="truncate text-sm text-ink3">
           {wishText(w)}
-          {w.inquiredOn && ` · 문의 ${w.inquiredOn}`}
-          {w.wishStartMonth && ` · ${Number(w.wishStartMonth.slice(5, 7))}월 시작 희망`}
+          {w.inquiredOn && ` · ${shortDateKo(w.inquiredOn, today)} 문의`}
+          {w.wishStartMonth && ` · ${Number(w.wishStartMonth.slice(5, 7))}월 희망`}
         </div>
       </div>
       {matches > 0 && <span className="shrink-0 rounded-md bg-trial px-1.5 py-0.5 text-[12px] font-bold text-trial-ink">맞는 반 {matches}</span>}
@@ -243,7 +245,7 @@ function WaitlistDetail({ id, inSheet }: { id: string; inSheet?: boolean }) {
           {w.inquiredOn && (
             <>
               <dt className="text-ink3">문의일</dt>
-              <dd>{w.inquiredOn}</dd>
+              <dd>{shortDateKo(w.inquiredOn, today)}</dd>
             </>
           )}
           {w.wishStartMonth && (

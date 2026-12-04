@@ -24,6 +24,8 @@ import {
   WEEKDAY_NAMES,
   classDisplayName,
   classHeaderParts,
+  fitNames,
+  nameCapacity,
   classHeadcount,
   classMembersOn,
   freeStandardSlots,
@@ -34,6 +36,8 @@ import {
 import { ClassForm } from './ClassForm.tsx';
 
 type Range = { start: number; end: number };
+/** 1분의 높이(px). CSS 변수 --u와 같은 값 */
+const UNIT_PX = 1.8;
 /** 분 → CSS 길이. --u = 1분의 높이 */
 const px = (minutes: number) => `calc(${minutes} * var(--u))`;
 
@@ -55,8 +59,8 @@ export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 
         <div className="flex gap-0.5">
           <div className="w-4 shrink-0" />
           {CLASS_WEEKDAYS.map((wd) => (
-            <div key={wd} className={`min-w-0 flex-1 rounded-md py-0.5 text-center text-[12.5px] font-extrabold ${wd === todayWd ? 'bg-pri text-white' : 'text-ink2'}`}>
-              {WEEKDAY_NAMES[wd]}
+            <div key={wd} className="flex min-w-0 flex-1 justify-center py-0.5">
+              <span className={`border-b-2 px-1 text-[12.5px] leading-[18px] ${wd === todayWd ? 'border-pri font-extrabold text-pri' : 'border-transparent font-bold text-ink2'}`}>{WEEKDAY_NAMES[wd]}</span>
             </div>
           ))}
         </div>
@@ -77,7 +81,6 @@ export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 
               roster={roster}
               today={today}
               lengthOf={lengthOf}
-              isToday={wd === todayWd}
               onPick={setPicked}
               onEmpty={setNewAt}
             />
@@ -98,7 +101,6 @@ function DayColumn({
   roster,
   today,
   lengthOf,
-  isToday,
   onPick,
   onEmpty,
 }: {
@@ -108,7 +110,6 @@ function DayColumn({
   roster: RosterData;
   today: string;
   lengthOf: LengthOf;
-  isToday: boolean;
   onPick: (s: StudentRow) => void;
   onEmpty: (at: { weekday: Weekday; startTime: string }) => void;
 }) {
@@ -125,7 +126,7 @@ function DayColumn({
 
   return (
     <div
-      className={`relative min-w-0 flex-1 rounded-md border border-line2 ${isToday ? 'bg-pri-soft/60' : 'bg-surface'}`}
+      className="relative min-w-0 flex-1 rounded-md border border-line2 bg-surface"
       style={{ height: px(range.end - range.start) }}
       onClick={onBackground}
     >
@@ -157,6 +158,12 @@ function ClassCell({ cls, roster, today, minutes, onPick }: { cls: ClassRow; ros
     .filter((s): s is StudentRow => Boolean(s && s.status !== 'left' && !members.some((m) => m.id === s.id)));
   const tone = gradeTone(classGradeCodeOn(cls, today));
   const head = classHeaderParts(cls, count, minutes);
+  // 블록 안에 들어가는 이름 줄 수만큼만 보이고, 넘치면 마지막 줄에 "+N"(반쯤 잘린 글자 없음). "90분 수업" 줄은 아래에 한 줄 남긴다
+  const rows = members.length + upcoming.length;
+  const cap = nameCapacity(minutes * UNIT_PX - (head.long ? 14 : 0));
+  const fit = fitNames(rows, cap);
+  const shownMembers = members.slice(0, fit.shown);
+  const shownUpcoming = upcoming.slice(0, Math.max(0, fit.shown - members.length));
 
   return (
     <div className={`relative h-full min-w-0 overflow-hidden rounded-[7px] border bg-surface ${TONE_EDGE[tone]}`}>
@@ -170,20 +177,27 @@ function ClassCell({ cls, roster, today, minutes, onPick }: { cls: ClassRow; ros
         <span className={`text-[11px] font-extrabold ${count > CAPACITY ? 'text-danger' : 'text-ink2'}`}>{head.count}</span>
       </button>
       <ul className="px-1 py-px">
-        {members.map((s) => (
+        {shownMembers.map((s) => (
           <li key={s.id}>
             <button type="button" onClick={() => onPick(s)} className="block h-4 w-full overflow-hidden text-left leading-4 tracking-[-0.5px] whitespace-nowrap hover:bg-hover">
               <NameParts name={s.name} size={13} subSize={9.5} className={s.needsReview ? 'text-[#7A4A00]' : ''} />
             </button>
           </li>
         ))}
-        {upcoming.map((s) => (
+        {shownUpcoming.map((s) => (
           <li key={s.id}>
             <button type="button" onClick={() => onPick(s)} className="block h-4 w-full truncate text-left text-[12px] leading-4 text-ink2 italic">
               +{splitMain(s.name)}
             </button>
           </li>
         ))}
+        {fit.more > 0 && (
+          <li>
+            <button type="button" onClick={() => navigate(`/roster/class/${cls.id}`)} className="block h-4 w-full text-left text-[12px] leading-4 font-extrabold text-ink2" aria-label={`${fit.more}명 더 있음`}>
+              +{fit.more}
+            </button>
+          </li>
+        )}
       </ul>
       {head.long && <span className="absolute bottom-0.5 left-1 text-[10px] font-extrabold text-dev-ink">{head.long}</span>}
     </div>

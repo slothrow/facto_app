@@ -209,3 +209,18 @@ export function classSummaryOf(roster: Pick<RosterData, 'enrollments' | 'classes
     .map(([t, wds]) => `${[...new Set(wds)].sort().map((w) => WEEKDAY_NAMES[w]).join('·')} ${t}`)
     .join(' / ');
 }
+
+/** 블록 안에 이름이 몇 줄 들어가는지(블록 높이 px - 머리줄 - 안쪽 여백) / 줄 높이 */
+export function nameCapacity(blockPx: number, headerPx = 18, padPx = 4, linePx = 16): number {
+  return Math.max(0, Math.floor((blockPx - headerPx - padPx) / linePx));
+}
+
+/**
+ * 이름이 칸에 다 안 들어가면(정원 초과 등) 들어가는 만큼 이름 + 마지막 줄 "+N". 반쯤 잘린 글자는 없다.
+ * "+N" 줄도 한 줄을 쓰므로 이름은 capacity - 1 개까지만 보인다.
+ */
+export function fitNames(total: number, capacity: number): { shown: number; more: number } {
+  if (total <= capacity) return { shown: total, more: 0 };
+  const shown = Math.max(0, capacity - 1);
+  return { shown, more: total - shown };
+}

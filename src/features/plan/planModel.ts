@@ -79,6 +79,77 @@ export interface PlanCell {
   trials: string[];
   /** 토요 보강데이면 요약(예약이 없으면 people 0) */
   makeup: MakeupSummary | null;
+  /** 칸 높이에서 계산한 줄 수 배정(글자가 반쯤 잘려 보이지 않게 줄 단위로만 자른다) */
+  layout: CellLayout;
+}
+
+// ---------------- 칸 안 줄 수 계산(PROMPTS_20 A1) ----------------
+// 칸 안 글자는 10.5px / 줄 높이 13px. 칩 = 줄 수 × 13 + 위아래 여백 4, 칩 사이 2.
+// 체험 1개 = 최대 3줄, 2개 이상 = 칩마다 1줄 + 넘치면 "+N", 토요 보강이 있으면 보강 먼저 + 남은 높이에 체험.
+
+/** 칸 높이(px). 폰 112, PC 96 */
+export const CELL_HEIGHT = { phone: 112, pc: 96 } as const;
+export const LINE = 13;
+const PAD = 4;
+const GAP = 2;
+const CHIP_CHROME = PAD + GAP;
+/** 칸 안쪽 높이: 위 테두리 1 + 위아래 안쪽 여백 4+4 */
+const innerHeight = (h: number) => h - 9;
+
+export interface CellLayout {
+  /** 보이는 체험 칩마다 줄 수(trials 앞에서부터) */
+  trialLines: number[];
+  /** 안 보이는 체험 수("+N" 칩으로 표시). 0이면 없음 */
+  more: number;
+  /** "+N" 칩을 칸 안에 그릴 자리가 있다 */
+  showMore: boolean;
+  /** 행사 글자 줄 수(칸마다 같게) */
+  eventLines: number;
+  /** 공휴일 이름 줄 수 */
+  holidayLines: number;
+  /** 칸 안에 놓은 것들의 높이 합(px). 안쪽 높이 이하여야 한다 */
+  used: number;
+  inner: number;
+}
+
+type LayoutSource = Pick<PlanCell, 'adjacent' | 'weekNo' | 'holiday' | 'closure' | 'skipped' | 'events' | 'trials' | 'makeup'>;
+
+export function cellLayout(cell: LayoutSource, cellHeight: number = CELL_HEIGHT.phone): CellLayout {
+  const inner = innerHeight(cellHeight);
+  let used = 20; // 날짜 줄
+  const holidayLines = cell.holiday ? (cell.holiday.name.length > 5 ? 2 : 1) : 0;
+  if (cell.holiday) used += holidayLines * LINE + (cell.holiday.teaches && !cell.adjacent ? LINE : 0);
+  if (cell.weekNo && (!cell.holiday || cell.holiday.teaches)) used += 13; // 회차 색 줄(5) + 위아래 4
+  if (cell.closure) used += LINE + CHIP_CHROME;
+  if (cell.skipped) used += LINE + GAP;
+  const eventLines = cell.events.length === 0 ? 0 : cell.events.length === 1 && cell.trials.length <= 1 && !cell.makeup ? 2 : 1;
+  used += cell.events.length * (eventLines * LINE + GAP);
+  if (cell.makeup) used += LINE + GAP + (cell.makeup.range ? LINE * 2 + 8 : 0); // "보강데이" 한 줄 + 시작/끝 2줄 칸
+  const left = inner - used;
+  const n = cell.trials.length;
+  let trialLines: number[] = [];
+  let more = 0;
+  let showMore = false;
+  if (n === 1) {
+    const lines = Math.min(3, Math.floor((left - CHIP_CHROME) / LINE));
+    if (lines >= 1) {
+      trialLines = [lines];
+      used += lines * LINE + CHIP_CHROME;
+    } else more = 1;
+  } else if (n >= 2) {
+    const chip = LINE + CHIP_CHROME;
+    const fit = Math.max(0, Math.floor(left / chip));
+    if (n <= fit) trialLines = Array(n).fill(1);
+    else {
+      const visible = Math.max(0, fit - 1);
+      trialLines = Array(visible).fill(1);
+      more = n - visible;
+      showMore = fit >= 1;
+      if (showMore) used += chip; // "+N" 칩
+    }
+    used += trialLines.length * chip;
+  }
+  return { trialLines, more, showMore, eventLines, holidayLines, used, inner };
 }
 
 export interface PlanGrid {
@@ -103,7 +174,7 @@ export function gridDates(ym: string): string[][] {
   return weeks;
 }
 
-export function buildPlanGrid(data: AppData, roster: Pick<RosterData, 'trialLessons' | 'waitlist' | 'makeupBookings'>, ym: string, today: string): PlanGrid {
+export function buildPlanGrid(data: AppData, roster: Pick<RosterData, 'trialLessons' | 'waitlist' | 'makeupBookings'>, ym: string, today: string, cellHeight: number = CELL_HEIGHT.phone): PlanGrid {
   const weeks = gridDates(ym);
   const from = weeks[0][0];
   const to = weeks[weeks.length - 1][5];
@@ -121,7 +192,7 @@ export function buildPlanGrid(data: AppData, roster: Pick<RosterData, 'trialLess
     const sessionWeek = c.session?.weekNo ?? null;
     const prevClosure = prev ? byDate.get(prev)?.closureLabel : undefined;
     const closure = c.closureLabel && c.status !== 'holiday' ? (prevClosure === c.closureLabel ? '휴원' : c.closureLabel) : null;
-    return {
+    const base = {
       date,
       label: adjacent ? `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}` : String(Number(date.slice(8, 10))),
       weekday: weekdayOf(date),
@@ -136,6 +207,7 @@ export function buildPlanGrid(data: AppData, roster: Pick<RosterData, 'trialLess
       trials: adjacent ? [] : (trialsBy.get(date) ?? []).map((t) => trialText(roster, t)).filter((x) => x.trim()),
       makeup: adjacent || c.status !== 'makeup' ? null : makeupSummary(mkBy.get(date) ?? []),
     };
+    return { ...base, layout: cellLayout(base, cellHeight) };
   };
 
   return {

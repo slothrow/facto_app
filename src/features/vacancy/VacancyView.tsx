@@ -5,7 +5,8 @@ import { useAppData } from '../../app/AppDataContext.tsx';
 import { navigate } from '../../app/router.ts';
 import { todayStr, useRoster } from '../../app/RosterContext.tsx';
 import { BottomSheet, Button, Card, inputClass } from '../../components/ui.tsx';
-import { formatTimeKo, shortTime } from '../../engine/classTime.ts';
+import { shortTime } from '../../engine/classTime.ts';
+import { hhmm12, shortDateKo } from '../../engine/timeFmt.ts';
 import { addDays, weekdayOf } from '../../engine/dates.ts';
 import { gradeLabel, schoolYearOf } from '../../engine/grade.ts';
 import { WEEKDAY_NAMES } from '../../engine/label.ts';
@@ -268,7 +269,7 @@ export function VacancyView() {
                 <li key={id}>
                   <button type="button" className="min-h-12 w-full text-left text-base" onClick={() => navigate(`/roster/waitlist/${id}`)}>
                     {w.name}
-                    {w.inquiredOn && <span className="ml-2 text-sm text-ink3">문의 {w.inquiredOn}</span>}
+                    {w.inquiredOn && <span className="ml-2 text-sm text-ink3">{shortDateKo(w.inquiredOn, baseDate)} 문의</span>}
                   </button>
                 </li>
               );
@@ -308,7 +309,7 @@ function ClassLine({ v, on, wished, onPick, onWait }: { v: ClassVacancy; on: boo
     <li className={rowClass(on, wished)}>
       <button type="button" className="min-h-11 min-w-0 flex-1 text-left" onClick={onPick}>
         <div className="text-base font-semibold">
-          {WEEKDAY_NAMES[v.weekday]} {formatTimeKo(v.startTime)} {gradeLabel(v.grade)}반{v.alias ? ` ${v.alias}` : ''} {v.count}/4
+          {WEEKDAY_NAMES[v.weekday]} {hhmm12(v.startTime)} {gradeLabel(v.grade)}반{v.alias ? ` ${v.alias}` : ''} {v.count}/4
           {v.seats > 0 && <span className="ml-1 text-pri">· {v.seats}자리</span>}
         </div>
         {v.soon.map((s) => (
@@ -328,7 +329,7 @@ function SlotLine({ s, on, wished, onPick, onWait }: { s: SlotOption; on: boolea
   return (
     <li className={rowClass(on, wished)}>
       <button type="button" className="min-h-11 min-w-0 flex-1 text-left" onClick={onPick}>
-        <span className="text-base font-semibold">{formatTimeKo(s.startTime)}</span>
+        <span className="text-base font-semibold">{hhmm12(s.startTime)}</span>
         {s.preferred && <span className="ml-2 rounded bg-pri-soft px-1.5 text-xs font-bold text-pri">선호</span>}
         {hint && <div className="text-sm text-ink2">{hint}</div>}
       </button>

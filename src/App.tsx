@@ -78,8 +78,8 @@ function Shell() {
       {/* 폰·PC 모두 가운데 640px 한 줄. 좌우는 바탕색 */}
       <main className="mx-auto w-full max-w-[640px] px-3.5 pt-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
         <div key={`${tab.id}-${revision}`}>{tab.render(params)}</div>
+        {help && <HelpFooter key={`help-${tab.id}-${params[0] ?? ''}`} help={help} />}
       </main>
-      {help && <HelpFooter key={`help-${tab.id}-${params[0] ?? ''}`} help={help} />}
 
       {toast && <Toast text={toast} bottom="bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" />}
 

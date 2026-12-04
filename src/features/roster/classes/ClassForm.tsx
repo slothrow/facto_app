@@ -2,7 +2,8 @@
 import { useState } from 'react';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { Button, BottomSheet, Field, inputClass } from '../../../components/ui.tsx';
-import { checkClassTime, endTimeOf, formatTimeKo, startTimeOptions } from '../../../engine/classTime.ts';
+import { checkClassTime, endTimeOf, startTimeOptions } from '../../../engine/classTime.ts';
+import { hhmm12 } from '../../../engine/timeFmt.ts';
 import { classGradeCodeOn, gradeOptions, gradeToStore } from '../../../engine/grade.ts';
 import type { Weekday } from '../../../engine/types.ts';
 import { newId, type ClassRow } from '../../../storage/rosterTypes.ts';
@@ -85,12 +86,12 @@ export function ClassForm({
           </div>
         </Field>
 
-        <Field label="시작 시간" hint={`${formatTimeKo(startTime)} ~ ${formatTimeKo(endTimeOf(startTime, len.minutes))}`}>
+        <Field label="시작 시간" hint={`${hhmm12(startTime)} ~ ${hhmm12(endTimeOf(startTime, len.minutes))}`}>
           <div className="flex items-center justify-between rounded-ctl border border-line px-1.5">
             <button type="button" aria-label="10분 앞으로" onClick={() => shift(-1)} className="flex h-11 w-11 items-center justify-center rounded-ctl text-[20px] text-ink2 hover:bg-hover">
               −
             </button>
-            <b className="text-[17px]">{formatTimeKo(startTime)}</b>
+            <b className="text-[17px]">{hhmm12(startTime)}</b>
             <button type="button" aria-label="10분 뒤로" onClick={() => shift(1)} className="flex h-11 w-11 items-center justify-center rounded-ctl text-[20px] text-ink2 hover:bg-hover">
               +
             </button>
@@ -100,9 +101,9 @@ export function ClassForm({
         <LessonLengthFields state={len} />
 
         <Field label="학년">
-          <div className="flex flex-wrap gap-2">
+          <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1">
             {[{ code: -1, label: '미정' }, ...gradeOptions()].map((g) => (
-              <button key={g.code} type="button" aria-pressed={grade === g.code} onClick={() => setGrade(g.code)} className={`min-w-[3.6rem] px-3 ${chip(grade === g.code)}`}>
+              <button key={g.code} type="button" aria-pressed={grade === g.code} onClick={() => setGrade(g.code)} className={`min-w-[3.6rem] shrink-0 px-3 ${chip(grade === g.code)}`}>
                 {g.label}
               </button>
             ))}

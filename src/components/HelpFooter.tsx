@@ -17,18 +17,17 @@ function rich(line: string): ReactNode[] {
   );
 }
 
+/** 각 화면 내용 맨 아래 한 줄 "? 이 화면 사용법"(가운데, 13px 보조색). 누르면 사용법 시트. 떠 있는 버튼은 내용을 가려서 없앴다 */
 export function HelpFooter({ help }: { help: Help }) {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        aria-label={`${help.title} 사용법`}
-        className="fixed right-[max(0.875rem,calc(50%-320px+0.875rem))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink2 shadow-[0_2px_8px_rgba(16,24,40,.1)] hover:bg-hover"
-      >
-        <HelpIcon className="h-5 w-5" />
-      </button>
+      <div className="mt-6 flex justify-center">
+        <button type="button" onClick={() => setOpen(true)} className="flex min-h-11 items-center gap-1.5 rounded-ctl px-4 text-[13px] text-ink2 hover:bg-hover">
+          <HelpIcon className="h-4 w-4" />
+          이 화면 사용법
+        </button>
+      </div>
       {open && (
         <BottomSheet title={`${help.title} 사용법`} onClose={() => setOpen(false)}>
           <ol className="space-y-2.5 text-[15px] leading-snug text-ink2">

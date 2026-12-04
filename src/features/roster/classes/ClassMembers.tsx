@@ -4,9 +4,10 @@ import { useState } from 'react';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { NameParts } from '../../../components/NameParts.tsx';
-import { PlusIcon } from '../../../components/icons.tsx';
+import { ChevronRight, PlusIcon } from '../../../components/icons.tsx';
 import { BottomSheet, Button, inputClass } from '../../../components/ui.tsx';
 import { isClassActive } from '../../../engine/classTime.ts';
+import { shortDateKo } from '../../../engine/timeFmt.ts';
 import type { ClassRow, StudentRow } from '../../../storage/rosterTypes.ts';
 import { EnrollSheet } from '../students/EnrollSheet.tsx';
 import { QuickAddSheet } from '../students/QuickAddSheet.tsx';
@@ -28,6 +29,8 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
   const [enrollId, setEnrollId] = useState<string | null>(null);
   const [moveId, setMoveId] = useState<string | null>(null);
   const [removeId, setRemoveId] = useState<string | null>(null);
+  const [rowId, setRowId] = useState<string | null>(null);
+  const rowStudent = rowId ? roster.students.find((x) => x.id === rowId) : undefined;
   const active = isClassActive(cls, today);
 
   return (
@@ -37,21 +40,15 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
       ) : (
         <ul className="mb-2 divide-y divide-line2">
           {members.map((s) => (
-            <li key={s.id} className="flex items-center gap-1">
-              <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="flex min-h-12 min-w-0 flex-1 items-center gap-1 text-left">
-                <NameParts name={s.name} size={16} />
-                {leaving.has(s.id) && <span className="text-[13px] text-ink2">{leaving.get(s.id)}까지</span>}
+            <li key={s.id}>
+              {/* 학생 줄은 이름 + ›만. 누르면 작은 시트(학생 정보 / 다른 반으로 옮기기 / 이 반에서 빼기) */}
+              <button type="button" onClick={() => setRowId(s.id)} className="flex min-h-12 w-full items-center gap-1 text-left hover:bg-hover">
+                <span className="flex min-w-0 flex-1 items-center gap-1">
+                  <NameParts name={s.name} size={16} />
+                  {leaving.has(s.id) && <span className="text-[13px] text-ink2">{shortDateKo(leaving.get(s.id)!, today)}까지</span>}
+                </span>
+                <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink3" />
               </button>
-              {active && (
-                <>
-                  <Button variant="ghost" className="shrink-0 px-2.5 text-[14px]" onClick={() => setMoveId(s.id)}>
-                    반 옮기기
-                  </Button>
-                  <Button variant="ghost" className="shrink-0 px-2.5 text-[14px] !text-danger" onClick={() => setRemoveId(s.id)}>
-                    빼기
-                  </Button>
-                </>
-              )}
             </li>
           ))}
         </ul>
@@ -64,7 +61,7 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
             {upcoming.map(({ e, s }) => (
               <li key={e.id}>
                 <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="min-h-11 text-left text-[15px]">
-                  <NameParts name={s.name} size={15} /> <span className="text-[13px] text-ink2">{e.startDate.slice(5).replace('-', '/')}부터</span>
+                  <NameParts name={s.name} size={15} /> <span className="text-[13px] text-ink2">{shortDateKo(e.startDate, today)}부터</span>
                 </button>
               </li>
             ))}
@@ -96,6 +93,25 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
       {creating && <QuickAddSheet presetClassId={cls.id} onClose={() => setCreating(false)} />}
       {/* 이미 다른 반에 있는 학생도 넣을 수 있다: 다른 반 배정은 그대로 두고 이 반을 하나 더 */}
       {enrollId && <EnrollSheet studentId={enrollId} presetClassId={cls.id} keepOthers onClose={() => setEnrollId(null)} />}
+      {rowStudent && (
+        <BottomSheet title={<NameParts name={rowStudent.name} size={20} subSize={13} />} onClose={() => setRowId(null)}>
+          <div className="divide-y divide-line2 border-y border-line2">
+            <button type="button" className="flex min-h-[50px] w-full items-center text-left text-[15px] font-bold text-ink2 hover:bg-hover" onClick={() => navigate(`/roster/student/${rowStudent.id}`)}>
+              학생 정보
+            </button>
+            {active && (
+              <button type="button" className="flex min-h-[50px] w-full items-center text-left text-[15px] font-bold text-ink2 hover:bg-hover" onClick={() => { setMoveId(rowStudent.id); setRowId(null); }}>
+                다른 반으로 옮기기
+              </button>
+            )}
+            {active && (
+              <button type="button" className="flex min-h-[50px] w-full items-center text-left text-[15px] font-bold text-danger hover:bg-hover" onClick={() => { setRemoveId(rowStudent.id); setRowId(null); }}>
+                이 반에서 빼기
+              </button>
+            )}
+          </div>
+        </BottomSheet>
+      )}
       {moveId && <EnrollSheet studentId={moveId} fromClassId={cls.id} onClose={() => setMoveId(null)} />}
       {removeId && <UnenrollDialog studentId={removeId} classId={cls.id} onClose={() => setRemoveId(null)} />}
     </div>
