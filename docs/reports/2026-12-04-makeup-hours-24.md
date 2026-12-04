@@ -32,4 +32,4 @@ impeccable detect(`#/plan/settings`): nested-cards 1건 — 기존 행사·요�
 없음.
 
 ## 8. 커밋·배포
-캡처: `docs/screens/2026-12-04-makeup-hours-24/`(80 설정, 81 달력, 82 기본, 83 펼침, 84 3시까지, 85 줄였을 때 밖 예약 안내, 86 달력). 커밋·배포 결과는 아래.
+캡처: `docs/screens/2026-12-04-makeup-hours-24/`(80 설정, 81 달력, 82 기본, 83 펼침, 84 3시까지, 85 줄였을 때 밖 예약 안내, 86 달력). 커밋 `56128a1`, 푸시 완료, Vercel 배포 상태 success.
