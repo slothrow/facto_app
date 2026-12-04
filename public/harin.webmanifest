@@ -11,8 +11,8 @@
   "background_color": "#FBF8F3",
   "theme_color": "#C2185B",
   "icons": [
-    { "src": "/icons/harin-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "/icons/harin-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "/icons/harin-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "/icons/harin-v2-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icons/harin-v2-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icons/harin-v2-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

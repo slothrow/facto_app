@@ -22,8 +22,8 @@ export const APP_IDENTITY: AppIdentity = {
 
 export const HARIN_IDENTITY: AppIdentity = {
   manifest: '/harin.webmanifest',
-  appleIcon: '/icons/harin-apple-touch-180.png',
-  icon: '/icons/harin-icon.svg',
+  appleIcon: '/icons/harin-v2-apple-touch-180.png',
+  icon: '/icons/harin-v2-icon.svg',
   appTitle: '하린',
   title: '하린 시간표',
   themeColor: '#C2185B',
