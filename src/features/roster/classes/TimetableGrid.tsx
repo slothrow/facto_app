@@ -1,31 +1,29 @@
-// 한 페이지 주간 시간표: 월~금 × 1:30~5:30. 반은 시작 시간에 맞춰 10분 단위로 위치를 잡는다
-// (1:40반은 1:30반보다 10분만큼 아래, 새 줄을 만들지 않음). 칸마다 반 학년·인원과 아이 이름.
-// 왼쪽 눈금은 정시 반 시간만. 40분 시작 같은 반은 칸 머리에 시작 시간을 하늘색으로 적는다.
-// 폰(360px)에서도 가로 스크롤 없이 한 화면에 들어가게 작은 글씨로 그린다.
-// - 이름 탭 → 정보 수정 / 반 이동 / 학생 카드
-// - 반 머리(학년·인원) 탭 → 반 상세
-// - 빈 곳 탭 → 그 요일·시간(10분 단위)으로 반 추가
+// 한 페이지 주간 시간표(시안 v6 A안·v7·v9): 월~금 × 1:30~6:20. 반은 시작 시간에 맞춰 10분 단위로 위치를 잡는다.
+// - 반 머리줄 = 시작 시간 + 인원("5:40 4/4"), 연한 학년 바탕 + 같은 계열 1px 테두리. 왼쪽 색 줄 없음. 학년 이름은 머리줄에 쓰지 않는다(색 + 범례).
+// - 이름 13px 굵게, "박선우 초3"의 구분 글자는 9.5px 보조색. 빈자리는 빈 줄(글자 없음)
+// - 50분이 아닌 반은 블록 길이대로 + 아래 작은 "90분 수업"
+// - 눈금 16px(숫자만), 폰 좌우 여백 6px, 요일 사이 2px. PC도 폰과 같은 크기(가운데 640px 칸 안)
+// - 이름 탭 → 시트(정보 수정 / 반 이동 / 학생 카드), 반 머리 탭 → 반 시트, 빈 곳 탭 → 그 요일·시간(10분 단위)으로 반 추가
 import { useState, type MouseEvent } from 'react';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
+import { TONE_EDGE, TONE_HEAD, gradeTone } from '../../../components/ClassChip.tsx';
+import { NameParts } from '../../../components/NameParts.tsx';
 import { BottomSheet, Button, Field, inputClass } from '../../../components/ui.tsx';
 import { useClassLengthOn } from '../../../app/courseMonth.ts';
-import { CLASS_MINUTES, fromMinutes, shortTime, toMinutes } from '../../../engine/classTime.ts';
+import { CLASS_MINUTES, fromMinutes, toMinutes } from '../../../engine/classTime.ts';
 import { weekdayOf } from '../../../engine/dates.ts';
+import { classGradeCodeOn } from '../../../engine/grade.ts';
 import type { Weekday } from '../../../engine/types.ts';
 import type { ClassRow, EnrollmentRow, RosterChange, RosterData, StudentRow } from '../../../storage/rosterTypes.ts';
 import { EnrollSheet } from '../students/EnrollSheet.tsx';
 import { StudentForm } from '../students/StudentForm.tsx';
-import { waitlistMatchesForClass } from '../waitlist/waitlistModel.ts';
 import {
   CAPACITY,
   CLASS_WEEKDAYS,
-  MIN_HEADCOUNT,
-  STANDARD_SLOTS,
   WEEKDAY_NAMES,
-  classBadges,
   classDisplayName,
-  classGradeLabel,
+  classHeaderParts,
   classHeadcount,
   classMembersOn,
   freeStandardSlots,
@@ -36,7 +34,7 @@ import {
 import { ClassForm } from './ClassForm.tsx';
 
 type Range = { start: number; end: number };
-/** 분 → CSS 길이. --u = 1분의 높이(50분 칸에 이름 4~5명이 들어가는 크기) */
+/** 분 → CSS 길이. --u = 1분의 높이 */
 const px = (minutes: number) => `calc(${minutes} * var(--u))`;
 
 export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 날짜 기준 명단(반 편성 적용 후 "그날부터" 보기). 없으면 오늘 */ asOf?: string }) {
@@ -47,32 +45,26 @@ export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 
   const range = timetableRange(classes, lengthOf);
   const [picked, setPicked] = useState<StudentRow | null>(null);
   const [newAt, setNewAt] = useState<{ weekday: Weekday; startTime: string } | null>(null);
-  // 왼쪽 눈금은 기본 시간(정시 반)만. 기본 시간이 아닌 반(예: 3:40)은 반 칸 머리에 시간을 적는다
-  const labels = STANDARD_SLOTS.filter((t) => toMinutes(t) >= range.start && toMinutes(t) < range.end);
+  // 왼쪽 눈금은 정시(2·3·4·5)만. 숫자만 적는다
+  const hours: number[] = [];
+  for (let m = Math.ceil(range.start / 60) * 60; m < range.end; m += 60) hours.push(m);
 
   return (
     <>
-      <div className="[--u:1.75px] md:[--u:2.4px]">
-        <div className="flex gap-0.5 ">
-          <div className="w-8 shrink-0 md:w-14" />
+      <div className="-mx-2 [--u:1.8px]">
+        <div className="flex gap-0.5">
+          <div className="w-4 shrink-0" />
           {CLASS_WEEKDAYS.map((wd) => (
-            <div
-              key={wd}
-              className={`min-w-0 flex-1 rounded-md py-1 text-center text-sm font-bold md:text-base ${wd === todayWd ? 'bg-pri text-white' : 'text-ink2'}`}
-            >
+            <div key={wd} className={`min-w-0 flex-1 rounded-md py-0.5 text-center text-[12.5px] font-extrabold ${wd === todayWd ? 'bg-pri text-white' : 'text-ink2'}`}>
               {WEEKDAY_NAMES[wd]}
             </div>
           ))}
         </div>
-        <div className="mt-0.5 flex gap-0.5 ">
-          <div className="relative w-8 shrink-0 md:w-14" style={{ height: px(range.end - range.start) }}>
-            {labels.map((t) => (
-              <span
-                key={t}
-                className="absolute right-0.5 text-xs leading-none font-semibold text-ink3 md:text-sm"
-                style={{ top: px(toMinutes(t) - range.start + 3) }}
-              >
-                {shortTime(t)}
+        <div className="mt-0.5 flex gap-0.5">
+          <div className="relative w-4 shrink-0" style={{ height: px(range.end - range.start) }}>
+            {hours.map((m) => (
+              <span key={m} className="absolute right-0.5 -translate-y-1/2 text-[10.5px] leading-none text-ink3" style={{ top: px(m - range.start) }}>
+                {m / 60 > 12 ? m / 60 - 12 : m / 60}
               </span>
             ))}
           </div>
@@ -92,10 +84,6 @@ export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 
           ))}
         </div>
       </div>
-      <p className="mt-2 text-center text-xs text-ink3 md:text-sm">이름 → 수정·반 이동 · 반 머리 → 반 상세 · 빈 곳 → 반 추가</p>
-      <p className="mt-0.5 text-center text-xs text-ink3 md:text-sm">
-        흐린 <span className="italic">+이름</span> = 적용일이 아직 안 된(들어올 예정인) 학생
-      </p>
 
       {picked && <StudentActions student={picked} onClose={() => setPicked(null)} />}
       {newAt && <ClassForm preset={newAt} onClose={() => setNewAt(null)} />}
@@ -137,7 +125,7 @@ function DayColumn({
 
   return (
     <div
-      className={`relative min-w-0 flex-1 rounded-lg ${isToday ? 'bg-pri-soft/70' : 'bg-seg/70'}`}
+      className={`relative min-w-0 flex-1 rounded-md border border-line2 ${isToday ? 'bg-pri-soft/60' : 'bg-surface'}`}
       style={{ height: px(range.end - range.start) }}
       onClick={onBackground}
     >
@@ -145,103 +133,64 @@ function DayColumn({
         <button
           key={t}
           type="button"
-          aria-label={`${WEEKDAY_NAMES[weekday]} ${shortTime(t)} 반 추가`}
+          aria-label={`${WEEKDAY_NAMES[weekday]} ${t.replace(/^0/, '')} 반 추가`}
           onClick={() => onEmpty({ weekday, startTime: t })}
-          className="absolute inset-x-0 rounded-lg border border-dashed border-line active:bg-seg"
+          className="absolute inset-x-0 rounded-md hover:bg-hover"
           style={{ top: px(toMinutes(t) - range.start), height: px(CLASS_MINUTES) }}
         />
       ))}
       {classes.map((c) => (
-        <div key={c.id} className="absolute inset-x-0" style={{ top: px(toMinutes(c.startTime) - range.start), height: px(lengthOf(c)) }}>
-          <ClassCell cls={c} roster={roster} today={today} minutes={lengthOf(c)} tint={isToday ? 'bg-pri-soft' : 'bg-white'} onPick={onPick} />
+        <div key={c.id} className="absolute inset-x-0 px-px" style={{ top: px(toMinutes(c.startTime) - range.start), height: px(lengthOf(c)) }}>
+          <ClassCell cls={c} roster={roster} today={today} minutes={lengthOf(c)} onPick={onPick} />
         </div>
       ))}
     </div>
   );
 }
 
-function ClassCell({
-  cls,
-  roster,
-  today,
-  minutes,
-  tint,
-  onPick,
-}: {
-  cls: ClassRow;
-  roster: RosterData;
-  today: string;
-  /** 그날의 수업 길이(분). 50분이 아니면 배지 */
-  minutes: number;
-  tint: string;
-  onPick: (s: StudentRow) => void;
-}) {
+function ClassCell({ cls, roster, today, minutes, onPick }: { cls: ClassRow; roster: RosterData; today: string; minutes: number; onPick: (s: StudentRow) => void }) {
   const members = classMembersOn(roster, cls.id, today);
   const count = classHeadcount(roster, cls.id, today);
   const upcoming = roster.enrollments
     .filter((e) => e.classId === cls.id && e.startDate > today)
     .map((e) => roster.students.find((s) => s.id === e.studentId))
     .filter((s): s is StudentRow => Boolean(s && s.status !== 'left' && !members.some((m) => m.id === s.id)));
-  const warn = classBadges(roster, cls, today).length > 0;
-  const waiting = waitlistMatchesForClass(roster, cls, today).length;
-  const countColor = count > CAPACITY ? 'text-danger' : count < MIN_HEADCOUNT ? 'text-amber-700' : 'text-ink3';
+  const tone = gradeTone(classGradeCodeOn(cls, today));
+  const head = classHeaderParts(cls, count, minutes);
 
   return (
-    <div className={`h-full min-w-0 overflow-hidden rounded-lg border ${warn ? 'border-amber-300' : 'border-pri-soft'} ${tint}`}>
+    <div className={`relative h-full min-w-0 overflow-hidden rounded-[7px] border bg-surface ${TONE_EDGE[tone]}`}>
       <button
         type="button"
         onClick={() => navigate(`/roster/class/${cls.id}`)}
-        className={`mb-0.5 flex w-full items-baseline justify-between gap-0.5 px-1 py-px text-left ${warn ? 'bg-amber-50' : 'bg-pri-soft'}`}
-        aria-label={`${classDisplayName(cls, today)} 반 상세`}
+        className={`flex min-h-[18px] w-full items-center justify-between gap-0.5 px-1 py-px text-left ${TONE_HEAD[tone]}`}
+        aria-label={`${classDisplayName(cls, today)} 반`}
       >
-        {/* 기본 시간이 아닌 반: 폰은 학년 위 작은 줄, PC는 학년 앞에 시간 */}
-        <span className="flex min-w-0 flex-col md:flex-row md:items-baseline ">
-          {!STANDARD_SLOTS.includes(cls.startTime) && (
-            <span className="self-start rounded bg-sky-100 px-0.5 text-[10px] font-bold leading-tight text-sky-800 md:shrink-0  md:text-xs">
-              {shortTime(cls.startTime)}
-            </span>
-          )}
-          <span className="truncate text-xs font-bold text-pri md:text-sm">
-            {cls.gradeCode === null ? '미정' : classGradeLabel(cls, today)}
-            {minutes !== CLASS_MINUTES && (
-              <span className="ml-0.5 rounded bg-violet-100 px-0.5 align-middle text-[10px] font-bold text-violet-800 md:text-xs">{minutes}분</span>
-            )}
-          </span>
-        </span>
-        <span className={`shrink-0 text-[11px] font-semibold md:text-xs ${countColor}`}>
-          {count}/{CAPACITY}
-        </span>
+        <span className="text-[11px] font-extrabold">{head.time}</span>
+        <span className={`text-[11px] font-extrabold ${count > CAPACITY ? 'text-danger' : 'text-ink2'}`}>{head.count}</span>
       </button>
-      <ul className="px-0.5 pb-0.5">
+      <ul className="px-1 py-px">
         {members.map((s) => (
           <li key={s.id}>
-            <button
-              type="button"
-              onClick={() => onPick(s)}
-              className={`block w-full truncate rounded px-0.5 text-left text-[13px] leading-[15px] active:bg-seg md:text-base md:leading-snug ${
-                s.needsReview ? 'text-amber-800' : 'text-ink'
-              }`}
-            >
-              {s.name}
+            <button type="button" onClick={() => onPick(s)} className="block h-4 w-full overflow-hidden text-left leading-4 tracking-[-0.5px] whitespace-nowrap hover:bg-hover">
+              <NameParts name={s.name} size={13} subSize={9.5} className={s.needsReview ? 'text-[#7A4A00]' : ''} />
             </button>
           </li>
         ))}
         {upcoming.map((s) => (
           <li key={s.id}>
-            <button
-              type="button"
-              onClick={() => onPick(s)}
-              className="block w-full truncate px-0.5 text-left text-[12px] leading-[15px] text-ink3 italic md:text-sm"
-            >
-              +{s.name}
+            <button type="button" onClick={() => onPick(s)} className="block h-4 w-full truncate text-left text-[12px] leading-4 text-ink2 italic">
+              +{splitMain(s.name)}
             </button>
           </li>
         ))}
       </ul>
-      {waiting > 0 && <div className="px-1 pb-0.5 text-[11px] font-semibold text-sky-700 md:text-xs">대기 {waiting}</div>}
+      {head.long && <span className="absolute bottom-0.5 left-1 text-[10px] font-extrabold text-dev-ink">{head.long}</span>}
     </div>
   );
 }
+
+const splitMain = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 /** 이름을 눌렀을 때: 정보 수정 / 반 이동 / 학생 카드 */
 function StudentActions({ student, onClose }: { student: StudentRow; onClose: () => void }) {

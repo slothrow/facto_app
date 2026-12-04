@@ -10,6 +10,7 @@ import {
   type EnrollmentRow,
   type RosterChange,
   type RosterData,
+  type Guardian,
   type StudentRow,
 } from '../../../storage/rosterTypes.ts';
 import { classDisplayName, enrollmentCovers } from '../rosterModel.ts';
@@ -56,7 +57,9 @@ export function formatPhone(digits: string | null): string {
   return d;
 }
 
-export const RELATION_LABEL = { mom: '엄마', dad: '아빠', other: '기타' } as const;
+export const RELATION_LABEL = { mom: '엄마', dad: '아빠', student: '학생', other: '기타' } as const;
+/** 연락처 관계 칩 순서(첫 번째 연락처 = 엄마·기본) */
+export const RELATION_ORDER = ['mom', 'dad', 'student', 'other'] as const;
 
 /** 대표 연락처: 대표로 표시한 학부모 → 첫 학부모 → 학생 본인 */
 export function primaryContact(s: StudentRow): { label: string; phone: string } | null {
@@ -64,6 +67,37 @@ export function primaryContact(s: StudentRow): { label: string; phone: string } 
   if (g) return { label: g.name || RELATION_LABEL[g.relation], phone: g.phone };
   if (s.studentPhone) return { label: '학생', phone: s.studentPhone };
   return null;
+}
+
+/** 연락처 목록: 저장된 학부모 연락처 + (학생 본인 연락처가 따로 있고 아직 목록에 없으면) 관계 "학생" 연락처로 */
+export function contactsOf(s: Pick<StudentRow, 'guardians' | 'studentPhone'>): Guardian[] {
+  const list = s.guardians.map((g) => ({ ...g }));
+  const own = digitsOnly(s.studentPhone ?? '');
+  if (own && !list.some((g) => g.relation === 'student' && digitsOnly(g.phone) === own)) {
+    list.push({ name: '', relation: 'student', phone: own, isPrimary: false });
+  }
+  if (list.length && !list.some((g) => g.isPrimary)) list[0].isPrimary = true;
+  return list;
+}
+
+/** ★로 기본 연락처 바꾸기: 정확히 하나만 기본 */
+export const setPrimaryContact = (list: Guardian[], index: number): Guardian[] => list.map((g, i) => ({ ...g, isPrimary: i === index }));
+
+/** 비어 있는 연락처(번호 없음)를 빼고 번호는 숫자만, 기본이 없으면 첫 번째를 기본으로 */
+export function cleanContacts(list: Guardian[]): Guardian[] {
+  const out = list.filter((g) => digitsOnly(g.phone) || g.name.trim()).map((g) => ({ ...g, name: g.name.trim(), phone: digitsOnly(g.phone) }));
+  if (out.length && !out.some((g) => g.isPrimary)) out[0] = { ...out[0], isPrimary: true };
+  return out;
+}
+
+/**
+ * 이름 칸에 보일 값. 예전 "카톡 검색어"가 이름으로 시작하고 이름과 다르면(예: 이름 "박선우", 검색어 "박선우 초3")
+ * 그 검색어를 이름 칸에 보여 준다. 저장하면 이름도 같이 바뀐다.
+ */
+export function nameFieldOf(s: Pick<StudentRow, 'name' | 'kakaoSearch'>): string {
+  const name = s.name.trim();
+  const k = s.kakaoSearch?.trim() ?? '';
+  return k && k !== name && name && k.startsWith(name) ? k : name;
 }
 
 export const STATUS_LABEL = { active: '재원', paused: '휴원', left: '퇴원' } as const;
@@ -112,18 +146,32 @@ function endBefore(e: EnrollmentRow, applyDate: string, change: Required<RosterC
 
 const emptyChange = (): Required<RosterChange> => ({ upsert: {}, remove: {} });
 
-/** 반에 넣기(이미 다른 반에 있으면 이동과 같다) */
+/** 반 배정 방식(PROMPTS_19: 한 학생이 같은 요일 두 반에도 들어갈 수 있다) */
+export interface EnrollOptions {
+  /** 이 반의 배정만 끝내고 옮긴다(다른 반 배정은 그대로). 주면 "이동" */
+  fromClassId?: string | null;
+  /** true면 다른 배정을 건드리지 않고 이 반을 하나 더 넣는다("반 하나 더"). 이미 이 반이면 아무것도 안 한다 */
+  keepOthers?: boolean;
+}
+
+/** 반에 넣기. 옵션이 없으면 예전처럼 지금 배정을 모두 끝내고 옮긴다. */
 export function planEnroll(
   roster: RosterData,
   studentId: string,
   toClass: ClassRow,
   applyDate: string,
   today: string,
+  opts: EnrollOptions = {},
 ): RosterChange {
   const change = emptyChange();
   const open = openEnrollmentsAt(roster.enrollments, studentId, applyDate);
-  const from = open.find((e) => enrollmentCovers(e, applyDate) || e.startDate >= applyDate) ?? null;
-  for (const e of open) endBefore(e, applyDate, change);
+  if (opts.keepOthers) {
+    if (open.some((e) => e.classId === toClass.id)) return {};
+    return { upsert: { enrollments: [{ id: newId(), studentId, classId: toClass.id, startDate: applyDate, endDate: null }] } };
+  }
+  const ending = opts.fromClassId ? open.filter((e) => e.classId === opts.fromClassId) : open;
+  const from = ending.find((e) => enrollmentCovers(e, applyDate) || e.startDate >= applyDate) ?? null;
+  for (const e of ending) endBefore(e, applyDate, change);
   change.upsert.enrollments = [
     ...(change.upsert.enrollments ?? []),
     { id: newId(), studentId, classId: toClass.id, startDate: applyDate, endDate: null },

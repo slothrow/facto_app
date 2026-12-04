@@ -24,6 +24,8 @@ export default defineConfig({
         orientation: 'portrait',
         background_color: '#ffffff',
         theme_color: '#1F3A8A',
+        // 홈 화면 아이콘을 길게 누르면 나오는 바로가기
+        shortcuts: [{ name: '하린 시간표', short_name: '하린', url: '/#/harin', icons: [{ src: 'harin-192.png', sizes: '192x192', type: 'image/png' }] }],
         icons: [
           { src: 'pwa-64x64.png', sizes: '64x64', type: 'image/png' },
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png' },

@@ -1,160 +1,125 @@
-// 학생 목록: 이름 검색(초성 지원), 필터(상태, 학년, 요일, 반 미배정, 확인 필요). 기본은 재원 학생만.
-// 주소: #/roster/students, #/roster/students/review(확인 필요), #/roster/students/import(가져오기)
+// 학생 목록(시안 v3·v9): 위 검색칸 + [＋ 학생], 칩 [재원 n] [휴원 n], 2열 카드(이름 / 학년 칩 + 다니는 반 요약),
+// 퇴원은 맨 아래 접힌 줄 "퇴원한 학생 n명 ›". 주소: #/roster/students, #/roster/students/import(가져오기)
 import { useMemo, useState } from 'react';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
-import { PlusIcon, SearchIcon } from '../../../components/icons.tsx';
+import { TONE_EDGE, TONE_HEAD, gradeTone } from '../../../components/ClassChip.tsx';
+import { NameParts } from '../../../components/NameParts.tsx';
+import { ChevronRight, PlusIcon, SearchIcon } from '../../../components/icons.tsx';
 import { Button, inputClass } from '../../../components/ui.tsx';
-import { gradeCodeOn, gradeOptions } from '../../../engine/grade.ts';
+import { gradeCodeOn } from '../../../engine/grade.ts';
 import type { StudentRow } from '../../../storage/rosterTypes.ts';
-import { CLASS_WEEKDAYS, WEEKDAY_NAMES, classDisplayName, currentEnrollment, studentGradeLabel, studentStatusOn } from '../rosterModel.ts';
+import { classSummaryOf, splitStudentsByStatus, studentGradeLabel } from '../rosterModel.ts';
 import { ImportView } from './ImportView.tsx';
 import { QuickAddSheet } from './QuickAddSheet.tsx';
-import { STATUS_LABEL, matchesName } from './studentModel.ts';
-
-type StatusFilter = 'active' | 'paused' | 'left' | 'all';
+import { matchesName } from './studentModel.ts';
 
 export function StudentListView({ filterParam }: { filterParam?: string }) {
   if (filterParam === 'import') return <ImportView />;
-  return <StudentList initialReview={filterParam === 'review'} initialUnassigned={filterParam === 'unassigned'} />;
+  return <StudentList />;
 }
 
-function StudentList({ initialReview, initialUnassigned }: { initialReview: boolean; initialUnassigned: boolean }) {
+type Tab = 'active' | 'paused';
+
+function StudentList() {
   const { roster } = useRoster();
   const today = todayStr();
   const [query, setQuery] = useState('');
-  const [status, setStatus] = useState<StatusFilter>(initialReview ? 'all' : 'active');
-  const [grade, setGrade] = useState<number | 'all'>('all');
-  const [weekday, setWeekday] = useState<number | 'all'>('all');
-  const [unassigned, setUnassigned] = useState(initialUnassigned);
-  const [review, setReview] = useState(initialReview);
+  const [tab, setTab] = useState<Tab>('active');
   const [adding, setAdding] = useState(false);
+  const [showLeft, setShowLeft] = useState(false);
 
-  const rows = useMemo(() => {
-    const classById = new Map(roster.classes.map((c) => [c.id, c]));
-    return roster.students
-      .map((s) => {
-        const e = currentEnrollment(roster.enrollments, s.id, today);
-        return { s, cls: e ? (classById.get(e.classId) ?? null) : null, st: studentStatusOn(s, today) };
-      })
-      .filter(({ s, cls, st }) => {
-        if (!matchesName(s.name, query)) return false;
-        if (status !== 'all' && st !== status) return false;
-        if (grade !== 'all' && gradeCodeOn(s, today) !== grade) return false;
-        if (weekday !== 'all' && cls?.weekday !== weekday) return false;
-        if (unassigned && cls) return false;
-        if (review && !s.needsReview) return false;
-        return true;
-      })
-      .sort((a, b) => a.s.name.localeCompare(b.s.name, 'ko'));
-  }, [roster, query, status, grade, weekday, unassigned, review, today]);
-
-  const reviewCount = roster.students.filter((s) => s.needsReview).length;
+  const groups = useMemo(() => splitStudentsByStatus(roster.students.filter((s) => matchesName(s.name, query)), today), [roster.students, query, today]);
+  const all = useMemo(() => splitStudentsByStatus(roster.students, today), [roster.students, today]);
+  const shown = tab === 'active' ? groups.active : groups.paused;
 
   return (
-    <div className="space-y-3">
-      <div className="flex gap-2">
-        <Button variant="primary" className="flex flex-1 items-center justify-center gap-1" onClick={() => setAdding(true)}>
-          <PlusIcon className="h-5 w-5" /> 학생 추가
-        </Button>
-        <Button className="flex-1" onClick={() => navigate('/roster/students/import')}>
-          붙여넣기로 가져오기
+    <div>
+      <div className="mb-2.5 flex gap-2">
+        <label className="relative block min-w-0 flex-1">
+          <SearchIcon className="pointer-events-none absolute top-3 left-3 h-5 w-5 text-ink3" />
+          <input type="search" className={`${inputClass} pl-10`} placeholder="이름 찾기 (초성도 돼요)" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <Button variant="primary" className="flex shrink-0 items-center gap-1 px-3" onClick={() => setAdding(true)}>
+          <PlusIcon className="h-5 w-5" /> 학생
         </Button>
       </div>
 
-      <label className="relative block">
-        <SearchIcon className="pointer-events-none absolute top-3 left-3 h-5 w-5 text-ink3" />
-        <input
-          type="search"
-          className={`${inputClass} pl-10`}
-          placeholder="이름 검색 (초성 가능: ㄱㅅㅇ)"
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-      </label>
-
-      <div className="flex flex-wrap gap-2">
-        <select className={`${inputClass} w-auto`} value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="상태">
-          <option value="active">재원</option>
-          <option value="paused">휴원</option>
-          <option value="left">퇴원</option>
-          <option value="all">전체 상태</option>
-        </select>
-        <select
-          className={`${inputClass} w-auto`}
-          value={grade}
-          onChange={(e) => setGrade(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-          aria-label="학년"
-        >
-          <option value="all">전체 학년</option>
-          {gradeOptions().map((g) => (
-            <option key={g.code} value={g.code}>
-              {g.label}
-            </option>
-          ))}
-        </select>
-        <select
-          className={`${inputClass} w-auto`}
-          value={weekday}
-          onChange={(e) => setWeekday(e.target.value === 'all' ? 'all' : Number(e.target.value))}
-          aria-label="요일"
-        >
-          <option value="all">전체 요일</option>
-          {CLASS_WEEKDAYS.map((wd) => (
-            <option key={wd} value={wd}>
-              {WEEKDAY_NAMES[wd]}요일
-            </option>
-          ))}
-        </select>
-        <Toggle on={unassigned} onClick={() => setUnassigned((v) => !v)} label="반 미배정" />
-        <Toggle on={review} onClick={() => setReview((v) => !v)} label={`확인 필요${reviewCount ? ` ${reviewCount}` : ''}`} />
+      <div className="mb-2.5 flex gap-2" role="tablist">
+        {(
+          [
+            ['active', `재원 ${all.active.length}`],
+            ['paused', `휴원 ${all.paused.length}`],
+          ] as const
+        ).map(([id, label]) => (
+          <button
+            key={id}
+            type="button"
+            role="tab"
+            aria-selected={tab === id}
+            onClick={() => setTab(id)}
+            className={`min-h-11 rounded-ctl border px-4 text-[14px] font-bold ${tab === id ? 'border-pri bg-pri text-white' : 'border-line bg-surface text-ink2'}`}
+          >
+            {label}
+          </button>
+        ))}
       </div>
 
-      <p className="px-1 text-sm text-ink3">{rows.length}명</p>
-      {rows.length === 0 ? (
-        <p className="py-8 text-center text-base text-ink3">
-          {roster.students.length === 0 ? '아직 학생이 없어요. [학생 추가]나 [붙여넣기로 가져오기]로 시작하세요.' : '조건에 맞는 학생이 없어요.'}
-        </p>
+      {shown.length === 0 ? (
+        <p className="py-8 text-center text-[15px] text-ink2">{roster.students.length === 0 ? '아직 학생이 없어요. 위의 [학생]을 눌러 주세요.' : '찾는 학생이 없어요.'}</p>
       ) : (
-        <ul className="overflow-hidden rounded-2xl border border-line bg-white">
-          {rows.map(({ s, cls, st }) => (
-            <li key={s.id} className="border-b border-line2 md:border-r">
-              <StudentRowButton s={s} clsName={cls ? classDisplayName(cls, today) : null} status={st} today={today} />
+        <ul className="grid grid-cols-2 gap-2">
+          {shown.map((s) => (
+            <li key={s.id}>
+              <StudentCardButton s={s} today={today} summary={classSummaryOf(roster, s.id, today)} />
             </li>
           ))}
         </ul>
       )}
+
+      {all.left.length > 0 && (
+        <div className="mt-3">
+          <button type="button" onClick={() => setShowLeft((v) => !v)} aria-expanded={showLeft} className="flex min-h-12 w-full items-center justify-between rounded-box border border-line bg-surface px-4 text-[14px] font-bold text-ink2">
+            <span>퇴원한 학생 {all.left.length}명</span>
+            <ChevronRight className={`h-[18px] w-[18px] transition-transform ${showLeft ? 'rotate-90' : ''}`} />
+          </button>
+          {showLeft && (
+            <ul className="mt-2 grid grid-cols-2 gap-2">
+              {groups.left.map((s) => (
+                <li key={s.id}>
+                  <StudentCardButton s={s} today={today} summary="" muted />
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+
+      <button type="button" onClick={() => navigate('/roster/students/import')} className="mt-3 min-h-11 w-full text-center text-[14px] font-bold text-ink2 hover:bg-hover">
+        붙여넣기로 한꺼번에 가져오기
+      </button>
 
       {adding && <QuickAddSheet onClose={() => setAdding(false)} />}
     </div>
   );
 }
 
-function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; label: string }) {
+function StudentCardButton({ s, today, summary, muted }: { s: StudentRow; today: string; summary: string; muted?: boolean }) {
+  const tone = gradeTone(gradeCodeOn(s, today));
   return (
     <button
       type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`min-h-11 rounded-xl border px-3 text-base font-medium ${on ? 'border-pri bg-pri text-white' : 'border-line bg-white text-ink2'}`}
+      onClick={() => navigate(`/roster/student/${s.id}`)}
+      className={`flex min-h-[72px] w-full flex-col justify-center gap-1 rounded-box border border-line bg-surface px-3 py-2 text-left hover:bg-hover ${muted ? 'opacity-70' : ''}`}
     >
-      {label}
-    </button>
-  );
-}
-
-function StudentRowButton({ s, clsName, status, today }: { s: StudentRow; clsName: string | null; status: StudentRow['status']; today: string }) {
-  return (
-    <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-bg">
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5 text-base">
-          <span className="font-semibold text-ink">{s.name}</span>
-          <span className="text-ink3">{studentGradeLabel(s, today)}</span>
-          {status !== 'active' && <span className="rounded-full bg-seg px-2 text-sm text-ink2">{STATUS_LABEL[status]}</span>}
-          {s.needsReview && <span className="rounded-full bg-amber-100 px-2 text-sm text-amber-900">확인 필요</span>}
-        </div>
-        <div className="truncate text-sm text-ink3">{clsName ?? '반 미배정'}</div>
-      </div>
+      <span className="flex min-w-0 items-center gap-1">
+        <NameParts name={s.name} size={16} className="truncate" />
+        {s.needsReview && <span className="shrink-0 rounded-md bg-[#FFF1D6] px-1 text-[11px] font-extrabold text-[#7A4A00]">확인</span>}
+      </span>
+      <span className="flex min-w-0 items-center gap-1.5">
+        <span className={`inline-flex h-[22px] shrink-0 items-center rounded-lg border px-1.5 text-[12px] font-extrabold ${TONE_HEAD[tone]} ${TONE_EDGE[tone]}`}>{studentGradeLabel(s, today)}</span>
+        <span className="truncate text-[13px] text-ink2">{summary || (muted ? '퇴원' : '반 없음')}</span>
+      </span>
     </button>
   );
 }

@@ -1,8 +1,8 @@
-// 반 상세의 "진도" 영역(SPEC_briefing 3.4): 이번 수업월 단계·단원, 기준점 목록, 기준점 추가·수정·삭제.
+// 반 시트의 "진도 맞추기"(SPEC_briefing 3.4): 이번 수업월 단계·단원, "[달]에 [코드] 했음" 목록, 추가·수정·삭제. (예전 이름 "기준점")
 import { useMemo, useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import { todayStr, useRoster } from '../../app/RosterContext.tsx';
-import { BottomSheet, Button, Card, ConfirmDialog, Field, inputClass } from '../../components/ui.tsx';
+import { BottomSheet, Button, ConfirmDialog, Field, inputClass } from '../../components/ui.tsx';
 import { STAGES, STAGE_NAMES, UNITS_PER_STAGE, codeFor, formatAnchor, formatProgress, type StageId } from '../../engine/curriculum.ts';
 import { addMonthsYm, monthsBetween } from '../../engine/dates.ts';
 import { newId, type ClassRow, type ProgressAnchorRow } from '../../storage/rosterTypes.ts';
@@ -20,9 +20,9 @@ export function ClassProgress({ cls }: { cls: ClassRow }) {
   const [editing, setEditing] = useState<ProgressAnchorRow | 'new' | null>(null);
 
   return (
-    <Card title="진도">
+    <div>
       <div className="flex items-baseline gap-2">
-        <span className={`text-2xl font-bold ${now.progress.kind === 'unset' ? 'text-amber-700' : 'text-pri'}`}>
+        <span className={`text-[24px] font-extrabold ${now.progress.kind === 'unset' ? 'text-danger' : 'text-pri'}`}>
           {formatProgress(now.progress, settings)}
         </span>
         {now.session && <span className="text-base text-ink2">· {courseMonthLabel(now.session.courseMonth)}</span>}
@@ -32,19 +32,19 @@ export function ClassProgress({ cls }: { cls: ClassRow }) {
           이번 수업 <b className="text-pri">{nowCode.code}</b>
         </p>
       )}
-      {now.progress.kind === 'unset' && <p className="mt-1 text-sm text-ink2">기준점을 넣으면 달 진도마다 단원이 자동으로 올라가요.</p>}
-      {now.progress.kind === 'basic' && <p className="mt-1 text-sm text-ink2">베이직은 문구 관리 → 베이직 탭에서 날짜별 수업 내용을 미리 적어요.</p>}
+      {now.progress.kind === 'unset' && <p className="mt-1 text-[14px] text-ink2">어느 달에 어디까지 했는지 적으면 이후는 자동으로 계산돼요.</p>}
+      {now.progress.kind === 'basic' && <p className="mt-1 text-[14px] text-ink2">베이직은 문구 관리에서 날짜별로 적어요.</p>}
 
-      <h3 className="mt-4 mb-1 text-sm font-semibold text-ink2">기준점</h3>
+      <h3 className="mt-4 mb-1 text-[13px] font-extrabold text-ink2">했던 곳</h3>
       {anchors.length === 0 ? (
-        <p className="text-base text-ink3">아직 없어요.</p>
+        <p className="text-[15px] text-ink2">아직 없어요.</p>
       ) : (
         <ul className="divide-y divide-line2">
           {anchors.map((a) => (
             <li key={a.id}>
               <button type="button" onClick={() => setEditing(a)} className="flex min-h-11 w-full items-center gap-2 text-left active:bg-bg">
-                <span className="text-base text-ink2">{courseMonthFull(a.courseMonth)}</span>
-                <span className="text-base font-semibold">= {formatAnchor(a, settings)}</span>
+                <span className="text-[15px] text-ink2">{courseMonthFull(a.courseMonth)}에</span>
+                <span className="text-[15px] font-bold">{formatAnchor(a, settings)} 했음</span>
                 {a.memo && <span className="truncate text-sm text-ink3">{a.memo}</span>}
               </button>
             </li>
@@ -52,7 +52,7 @@ export function ClassProgress({ cls }: { cls: ClassRow }) {
         </ul>
       )}
       <Button className="mt-2 w-full" onClick={() => setEditing('new')}>
-        기준점 추가
+        진도 추가
       </Button>
 
       {editing && (
@@ -63,7 +63,7 @@ export function ClassProgress({ cls }: { cls: ClassRow }) {
           onClose={() => setEditing(null)}
         />
       )}
-    </Card>
+    </div>
   );
 }
 
@@ -104,13 +104,13 @@ function AnchorForm({
       memo: memo.trim() || null,
     };
     const remove = initial && sameMonth ? { progressAnchors: [initial] } : undefined;
-    if (await mutate({ upsert: { progressAnchors: [row] }, remove }, '진도 기준점을 저장했어요')) onClose();
+    if (await mutate({ upsert: { progressAnchors: [row] }, remove }, '진도를 저장했어요')) onClose();
   };
 
   return (
-    <BottomSheet title={initial ? '기준점 수정' : '기준점 추가'} onClose={onClose}>
+    <BottomSheet title={initial ? '진도 고치기' : '진도 추가'} onClose={onClose}>
       <div className="space-y-4">
-        <Field label="진도 월" hint="달력의 달이 아니라 ○월 진도(4번 수업 묶음) 기준이에요">
+        <Field label="언제 했나요" hint="○월 진도(4번 수업 묶음) 기준이에요">
           <select className={inputClass} value={month} onChange={(e) => setMonth(e.target.value)}>
             {months.map((m) => (
               <option key={m} value={m}>
@@ -147,7 +147,7 @@ function AnchorForm({
           </Field>
         )}
         {stage !== 'basic' && (
-          <Field label="주" hint="그 달 진도 첫 수업이 몇 주 수업인지 골라요">
+          <Field label="몇 주 수업" hint="그 달 진도 첫 수업이 몇 주 수업인지 골라요">
             <div className="grid grid-cols-4 gap-1">
               {[1, 2, 3, 4].map((w) => (
                 <button
@@ -178,7 +178,7 @@ function AnchorForm({
             이 반 학년의 기본 단계는 {expected === 'basic' ? STAGE_NAMES.basic : settings[expected].prefix}예요. 맞는지 확인하세요(저장은 돼요).
           </p>
         )}
-        {sameMonth && <p className="rounded-xl bg-seg p-3 text-base">이 달 진도에 기준점이 이미 있어서 그걸 바꿔요.</p>}
+        {sameMonth && <p className="rounded-ctl bg-seg p-3 text-[15px]">이 달에 이미 적은 게 있어서 그걸 바꿔요.</p>}
         <Field label="메모 (선택)">
           <input className={inputClass} value={memo} onChange={(e) => setMemo(e.target.value)} />
         </Field>
@@ -187,20 +187,20 @@ function AnchorForm({
         </Button>
         {initial && (
           <Button variant="ghost" className="w-full text-danger" onClick={() => setDeleting(true)}>
-            이 기준점 지우기
+            이 진도 지우기
           </Button>
         )}
       </div>
       {deleting && initial && (
         <ConfirmDialog
-          title="기준점을 지울까요?"
-          body="지우면 이 달 진도부터는 그 전 기준점으로 다시 계산돼요."
+          title="이 진도를 지울까요?"
+          body="이 달부터는 그 전 기록으로 다시 계산돼요."
           confirmLabel="지우기"
           danger
           onCancel={() => setDeleting(false)}
           onConfirm={async () => {
             setDeleting(false);
-            if (await mutate({ remove: { progressAnchors: [initial] } }, '기준점을 지웠어요')) onClose();
+            if (await mutate({ remove: { progressAnchors: [initial] } }, '진도를 지웠어요')) onClose();
           }}
         />
       )}

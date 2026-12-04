@@ -26,7 +26,8 @@ export interface ClassRow {
   minutesTo?: string | null;
 }
 
-export type GuardianRelation = 'mom' | 'dad' | 'other';
+/** 연락처 관계. 'student' = 학생 본인(PROMPTS_19). jsonb라 DB 변경 없음 */
+export type GuardianRelation = 'mom' | 'dad' | 'student' | 'other';
 
 export interface Guardian {
   name: string;

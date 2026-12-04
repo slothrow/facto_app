@@ -1,12 +1,11 @@
 // 학생 정보 전체 수정(SPEC 4.1). 이름만 필수.
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
 import { BottomSheet, Button, Field, inputClass } from '../../../components/ui.tsx';
+import { StarIcon } from '../../../components/icons.tsx';
 import { gradeCodeOn, gradeLabel, gradeOptions, gradeToStore } from '../../../engine/grade.ts';
-import type { Weekday } from '../../../engine/types.ts';
-import type { Availability, Guardian, GuardianRelation, SiblingRow, StudentRow } from '../../../storage/rosterTypes.ts';
-import { CLASS_WEEKDAYS, WEEKDAY_NAMES } from '../rosterModel.ts';
-import { RELATION_LABEL, digitsOnly, formatPhone, matchesName, siblingPair, siblingsOf } from './studentModel.ts';
+import type { Guardian, GuardianRelation, SiblingRow, StudentRow } from '../../../storage/rosterTypes.ts';
+import { RELATION_LABEL, RELATION_ORDER, cleanContacts, contactsOf, digitsOnly, formatPhone, matchesName, nameFieldOf, setPrimaryContact, siblingPair, siblingsOf } from './studentModel.ts';
 import { defaultCallName } from '../../../engine/personalBriefing.ts';
 
 interface PickedContact {
@@ -45,34 +44,30 @@ export function ContactPickButton({ onPick }: { onPick: (c: { name: string; phon
 export function StudentForm({ student, onClose }: { student: StudentRow; onClose: () => void }) {
   const { roster, mutate } = useRoster();
   const today = todayStr();
-  const [s, setS] = useState<StudentRow>(student);
+  const [s, setS] = useState<StudentRow>({ ...student, name: nameFieldOf(student) });
+  const [contacts, setContacts] = useState<Guardian[]>(() => contactsOf(student));
   const [gradePick, setGradePick] = useState<number | ''>(gradeCodeOn({ ...student, birthday: null }, today) ?? '');
   const [siblings, setSiblings] = useState<string[]>(siblingsOf(roster, student.id));
   const [sibQuery, setSibQuery] = useState('');
+  const [more, setMore] = useState(false);
   const set = <K extends keyof StudentRow>(k: K, v: StudentRow[K]) => setS((p) => ({ ...p, [k]: v }));
   const txt = (v: string) => (v.trim() ? v : null);
-
-  const guardians: Guardian[] = s.guardians.length ? s.guardians : [];
-  const setGuardian = (i: number, g: Partial<Guardian>) => {
-    let list = guardians.map((x, j) => (j === i ? { ...x, ...g } : x));
-    if (g.isPrimary) list = list.map((x, j) => ({ ...x, isPrimary: j === i }));
-    set('guardians', list);
-  };
-
-  // 생일 기준 학년과 입력한 학년이 다르면 알려 준다(SPEC 2.2)
+  const statusChanged = s.status !== student.status;
   const byBirthday = s.birthday ? gradeCodeOn(s, today) : null;
-  const byInput = gradeCodeOn({ ...s, birthday: null }, today);
-  const differs = byBirthday !== null && byInput !== null && byBirthday !== byInput;
+  const chip = (on: boolean) => `min-h-11 rounded-ctl border px-3 text-[15px] font-bold ${on ? 'border-pri bg-pri text-white' : 'border-line bg-surface text-ink'}`;
+
+  const setContact = (i: number, g: Partial<Guardian>) => setContacts((list) => list.map((x, j) => (j === i ? { ...x, ...g } : x)));
 
   const save = async () => {
-    const next: StudentRow = { ...s, name: s.name.trim() };
+    const next: StudentRow = { ...s, name: s.name.trim().replace(/\s+/g, ' ') };
+    // 예전 카톡 검색어를 이름 칸으로 합쳤으면 검색어도 같은 값으로 맞춘다(이름 칸 값으로 찾는다)
+    if (nameFieldOf(student) !== student.name.trim()) next.kakaoSearch = next.name;
     if (gradePick !== '') {
       const keep = gradeCodeOn({ ...student, birthday: null }, today) === gradePick;
       if (!keep) Object.assign(next, gradeToStore(gradePick, today));
     } else Object.assign(next, { gradeCode: null, gradeBasisYear: null });
-    next.guardians = guardians.filter((g) => g.name || g.phone).map((g) => ({ ...g, phone: digitsOnly(g.phone) }));
-    if (next.guardians.length && !next.guardians.some((g) => g.isPrimary)) next.guardians[0].isPrimary = true;
-    next.studentPhone = next.studentPhone ? digitsOnly(next.studentPhone) || null : null;
+    next.guardians = cleanContacts(contacts);
+    if (statusChanged && !next.statusFrom) next.statusFrom = today;
 
     const before = new Set(siblingsOf(roster, student.id));
     const after = new Set(siblings);
@@ -82,264 +77,120 @@ export function StudentForm({ student, onClose }: { student: StudentRow; onClose
     if (ok) onClose();
   };
 
-  const toggleDay = (wd: Weekday) => {
-    const a: Availability = { ...s.availability };
-    if (wd in a) delete a[wd];
-    else a[wd] = null;
-    set('availability', a);
-  };
-
-  const sibCandidates = sibQuery
-    ? roster.students.filter((x) => x.id !== student.id && !siblings.includes(x.id) && matchesName(x.name, sibQuery)).slice(0, 6)
-    : [];
+  const sibCandidates = sibQuery ? roster.students.filter((x) => x.id !== student.id && !siblings.includes(x.id) && matchesName(x.name, sibQuery)).slice(0, 6) : [];
 
   return (
-    <BottomSheet title="학생 정보 수정" onClose={onClose}>
-      <div className="space-y-5">
-        <Section title="기본">
-          <Field label="이름 *">
-            <input className={inputClass} value={s.name} onChange={(e) => set('name', e.target.value)} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="성별">
-              <select className={inputClass} value={s.gender ?? ''} onChange={(e) => set('gender', (e.target.value || null) as StudentRow['gender'])}>
-                <option value="">-</option>
-                <option value="M">남</option>
-                <option value="F">여</option>
-              </select>
-            </Field>
-            <Field label="생일">
-              <input type="date" className={inputClass} value={s.birthday ?? ''} onChange={(e) => set('birthday', e.target.value || null)} />
-            </Field>
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label={s.birthday ? '학년(생일로 계산)' : '학년'}>
-              {s.birthday ? (
-                <div className="flex min-h-11 items-center px-1 text-base font-semibold">{gradeLabel(byBirthday)}</div>
-              ) : (
-                <select className={inputClass} value={gradePick} onChange={(e) => setGradePick(e.target.value === '' ? '' : Number(e.target.value))}>
-                  <option value="">미정</option>
-                  {gradeOptions().map((g) => (
-                    <option key={g.code} value={g.code}>
-                      {g.label}
-                    </option>
-                  ))}
-                </select>
-              )}
-            </Field>
-            <Field label="학년 보정">
-              <select className={inputClass} value={s.gradeAdjust} onChange={(e) => set('gradeAdjust', Number(e.target.value))}>
-                <option value={0}>없음</option>
-                <option value={1}>조기입학 +1</option>
-                <option value={-1}>유예 -1</option>
-              </select>
-            </Field>
-          </div>
-          {differs && (
-            <p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">
-              생일 기준 학년({gradeLabel(byBirthday)})이 전에 입력한 학년({gradeLabel(byInput)})과 달라요. 앞으로는 생일 기준으로 계산해요.
-            </p>
-          )}
-          <Field label="다니는 학교·유치원">
-            <input className={inputClass} value={s.school ?? ''} onChange={(e) => set('school', txt(e.target.value))} />
-          </Field>
-          <Field label="부르는 이름" hint="개인브리핑 문구의 {이름} 자리에 들어가요. 비우면 회색 자동값을 써요.">
-            <input className={inputClass} value={s.callName ?? ''} placeholder={defaultCallName(s.name) || '자동'} onChange={(e) => set('callName', txt(e.target.value))} />
-          </Field>
-          <Field label="카톡 검색어" hint="카톡 대화방을 찾을 때 쓰는 말(예: 홍길동 7세). 비우면 이름으로 찾아요.">
-            <input className={inputClass} value={s.kakaoSearch ?? ''} placeholder={s.name || '이름'} onChange={(e) => set('kakaoSearch', txt(e.target.value))} />
-          </Field>
-        </Section>
+    <BottomSheet title="학생 정보 고치기" onClose={onClose}>
+      <div className="space-y-4">
+        <Field label="이름" hint="박선우 초3처럼 적으면 뒤는 작게 보여요.">
+          <input className={inputClass} value={s.name} onChange={(e) => set('name', e.target.value)} />
+        </Field>
+        <Field label="부르는 이름" hint="개인브리핑 {이름} 자리에 들어가요.">
+          <input className={inputClass} value={s.callName ?? ''} placeholder={defaultCallName(s.name) || '자동'} onChange={(e) => set('callName', txt(e.target.value))} />
+        </Field>
+        <Field label="등록일">
+          <input type="date" className={inputClass} value={s.registeredOn ?? ''} onChange={(e) => set('registeredOn', e.target.value || null)} />
+        </Field>
 
-        <Section title="연락처">
-          {[0, 1].map((i) => {
-            const g = guardians[i];
-            if (!g && i > guardians.length) return null;
-            if (!g)
-              return (
-                <Button
-                  key={i}
-                  className="w-full"
-                  onClick={() => set('guardians', [...guardians, { name: '', relation: i === 0 ? 'mom' : 'dad', phone: '', isPrimary: guardians.length === 0 }])}
-                >
-                  + 학부모 연락처 추가
-                </Button>
-              );
-            return (
-              <div key={i} className="space-y-2 rounded-xl border border-line p-3">
-                <div className="flex items-center gap-2">
-                  <span className="flex-1 text-sm font-semibold text-ink2">학부모 {i + 1}</span>
-                  <ContactPickButton onPick={(c) => setGuardian(i, { name: c.name, phone: c.phone })} />
-                </div>
-                <div className="grid grid-cols-[1fr_6rem] gap-2">
-                  <input className={inputClass} placeholder="이름" value={g.name} onChange={(e) => setGuardian(i, { name: e.target.value })} />
-                  <select className={inputClass} value={g.relation} onChange={(e) => setGuardian(i, { relation: e.target.value as GuardianRelation })}>
-                    {(Object.keys(RELATION_LABEL) as GuardianRelation[]).map((r) => (
-                      <option key={r} value={r}>
-                        {RELATION_LABEL[r]}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <input
-                  className={inputClass}
-                  inputMode="tel"
-                  placeholder="010-0000-0000"
-                  value={formatPhone(g.phone)}
-                  onChange={(e) => setGuardian(i, { phone: digitsOnly(e.target.value) })}
-                />
-                <div className="flex items-center justify-between">
-                  <label className="flex min-h-11 items-center gap-2 text-base">
-                    <input type="radio" checked={g.isPrimary} onChange={() => setGuardian(i, { isPrimary: true })} className="h-5 w-5" />
-                    대표 연락처
-                  </label>
-                  <Button variant="ghost" className="text-danger" onClick={() => set('guardians', guardians.filter((_, j) => j !== i))}>
-                    삭제
-                  </Button>
-                </div>
-              </div>
-            );
-          })}
-          <Field label="학생 본인 연락처">
-            <input
-              className={inputClass}
-              inputMode="tel"
-              value={formatPhone(s.studentPhone)}
-              onChange={(e) => set('studentPhone', digitsOnly(e.target.value) || null)}
-            />
-          </Field>
-          <Field label="주소">
-            <input className={inputClass} value={s.address ?? ''} onChange={(e) => set('address', txt(e.target.value))} />
-          </Field>
-        </Section>
-
-        <Section title="일정·상태">
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="등록일">
-              <input type="date" className={inputClass} value={s.registeredOn ?? ''} onChange={(e) => set('registeredOn', e.target.value || null)} />
-            </Field>
-            <Field label="첫 수업일">
-              <input type="date" className={inputClass} value={s.firstClassOn ?? ''} onChange={(e) => set('firstClassOn', e.target.value || null)} />
-            </Field>
-          </div>
-          <Field label="상태">
-            <select
-              className={inputClass}
-              value={s.status}
-              onChange={(e) => setS((p) => ({ ...p, status: e.target.value as StudentRow['status'], statusFrom: p.statusFrom ?? today }))}
-            >
-              <option value="active">재원</option>
-              <option value="paused">휴원</option>
-              <option value="left">퇴원</option>
-            </select>
-          </Field>
-          {s.status === 'paused' && (
-            <div className="grid grid-cols-2 gap-3">
-              <Field label="휴원 시작">
-                <input type="date" className={inputClass} value={s.statusFrom ?? ''} onChange={(e) => set('statusFrom', e.target.value || null)} />
-              </Field>
-              <Field label="휴원 종료">
-                <input type="date" className={inputClass} value={s.statusTo ?? ''} onChange={(e) => set('statusTo', e.target.value || null)} />
-              </Field>
+        <Field label="학년">
+          {s.birthday ? (
+            <p className="flex min-h-11 items-center text-[15px] font-bold">{gradeLabel(byBirthday)}</p>
+          ) : (
+            <div className="flex flex-wrap gap-2">
+              {[{ code: '' as const, label: '미정' }, ...gradeOptions()].map((g) => (
+                <button key={g.code} type="button" aria-pressed={gradePick === g.code} onClick={() => setGradePick(g.code)} className={`min-w-[3.6rem] ${chip(gradePick === g.code)}`}>
+                  {g.label}
+                </button>
+              ))}
             </div>
           )}
-          {s.status === 'left' && (
-            <>
-              <Field label="퇴원일">
-                <input type="date" className={inputClass} value={s.statusFrom ?? ''} onChange={(e) => set('statusFrom', e.target.value || null)} />
-              </Field>
-              <Field label="퇴원 사유">
-                <input className={inputClass} value={s.leaveReason ?? ''} onChange={(e) => set('leaveReason', txt(e.target.value))} />
-              </Field>
-            </>
-          )}
-          <div>
-            <span className="mb-1 block text-sm font-medium text-ink2">가능 시간</span>
-            <div className="space-y-2">
-              {CLASS_WEEKDAYS.map((wd) => {
-                const on = wd in s.availability;
-                return (
-                  <div key={wd} className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      aria-pressed={on}
-                      onClick={() => toggleDay(wd)}
-                      className={`h-11 w-11 shrink-0 rounded-full border text-base ${on ? 'border-pri bg-pri text-white' : 'border-line bg-white'}`}
-                    >
-                      {WEEKDAY_NAMES[wd]}
-                    </button>
-                    {on && (
-                      <input
-                        type="time"
-                        step={600}
-                        className={inputClass}
-                        value={s.availability[wd] ?? ''}
-                        onChange={(e) => set('availability', { ...s.availability, [wd]: e.target.value || null })}
-                        aria-label={`${WEEKDAY_NAMES[wd]}요일 몇 시 이후`}
-                      />
-                    )}
-                    {on && <span className="shrink-0 text-sm text-ink3">이후</span>}
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </Section>
+        </Field>
 
-        <Section title="형제자매">
-          <div className="flex flex-wrap gap-2">
-            {siblings.map((id) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setSiblings(siblings.filter((x) => x !== id))}
-                className="min-h-11 rounded-full bg-seg px-3 text-base"
-              >
-                {roster.students.find((x) => x.id === id)?.name ?? '?'} ×
+        <Field label="상태">
+          <div className="flex gap-2">
+            {(['active', 'paused', 'left'] as const).map((st) => (
+              <button key={st} type="button" aria-pressed={s.status === st} onClick={() => setS((p) => ({ ...p, status: st, statusFrom: st === student.status ? student.statusFrom : today, statusTo: st === student.status ? student.statusTo : null }))} className={`flex-1 ${chip(s.status === st)}`}>
+                {st === 'active' ? '재원' : st === 'paused' ? '휴원' : '퇴원'}
               </button>
             ))}
           </div>
-          <input className={inputClass} placeholder="이름으로 찾아서 연결" value={sibQuery} onChange={(e) => setSibQuery(e.target.value)} />
-          {sibCandidates.map((x) => (
-            <Button
-              key={x.id}
-              className="w-full text-left"
-              onClick={() => {
-                setSiblings([...siblings, x.id]);
-                setSibQuery('');
-              }}
-            >
-              {x.name} 연결
-            </Button>
-          ))}
-        </Section>
+        </Field>
+        {statusChanged && s.status !== 'active' && (
+          <div className={s.status === 'paused' ? 'grid grid-cols-2 gap-3' : ''}>
+            <Field label={s.status === 'paused' ? '휴원 시작' : '퇴원일'}>
+              <input type="date" className={inputClass} value={s.statusFrom ?? ''} onChange={(e) => set('statusFrom', e.target.value || null)} />
+            </Field>
+            {s.status === 'paused' && (
+              <Field label="돌아올 날 (선택)">
+                <input type="date" className={inputClass} value={s.statusTo ?? ''} onChange={(e) => set('statusTo', e.target.value || null)} />
+              </Field>
+            )}
+          </div>
+        )}
 
-        <Section title="특이사항">
-          <textarea
-            className={`${inputClass} min-h-24 py-2`}
-            placeholder="학생 카드 맨 위에 항상 보여요"
-            value={s.notice ?? ''}
-            onChange={(e) => set('notice', txt(e.target.value))}
-          />
-          <label className="flex min-h-11 items-center gap-2 text-base">
-            <input type="checkbox" className="h-5 w-5" checked={s.needsReview} onChange={(e) => set('needsReview', e.target.checked)} />
-            확인 필요 표시
-          </label>
-        </Section>
+        <div>
+          <span className="mb-1 block text-[13px] font-bold text-ink2">연락처</span>
+          <ul className="divide-y divide-line2 border-y border-line2">
+            {contacts.map((g, i) => (
+              <li key={i} className="space-y-2 py-2.5">
+                <div className="flex items-center gap-1.5">
+                  {RELATION_ORDER.map((r) => (
+                    <button key={r} type="button" aria-pressed={g.relation === r} onClick={() => setContact(i, { relation: r as GuardianRelation })} className={`flex-1 text-[14px] ${chip(g.relation === r)}`}>
+                      {RELATION_LABEL[r]}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <input className={inputClass} inputMode="tel" placeholder="010-0000-0000" value={formatPhone(g.phone)} onChange={(e) => setContact(i, { phone: digitsOnly(e.target.value) })} />
+                  <ContactPickButton onPick={(c) => setContact(i, { phone: c.phone, name: g.name || c.name })} />
+                  <button type="button" aria-pressed={g.isPrimary} aria-label={g.isPrimary ? '기본 연락처' : '기본 연락처로 바꾸기'} onClick={() => setContacts(setPrimaryContact(contacts, i))} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl ${g.isPrimary ? 'text-brand' : 'text-ink3 hover:bg-hover'}`}>
+                    <StarIcon className="h-5 w-5" filled={g.isPrimary} />
+                  </button>
+                  <button type="button" aria-label="연락처 지우기" onClick={() => setContacts(contacts.filter((_, j) => j !== i))} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-[18px] text-ink3 hover:bg-hover">
+                    ×
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ul>
+          <Button className="mt-2 w-full" onClick={() => setContacts([...contacts, { name: '', relation: contacts.length === 0 ? 'mom' : contacts.some((c) => c.relation === 'dad') ? 'other' : 'dad', phone: '', isPrimary: contacts.length === 0 }])}>
+            + 연락처 추가
+          </Button>
+        </div>
+
+        <Field label="메모" hint="학교·생일·주소 등은 여기에 적어요. 학생 정보 맨 위에 보여요.">
+          <textarea className={`${inputClass} min-h-24 py-2`} value={s.notice ?? ''} onChange={(e) => set('notice', txt(e.target.value))} />
+        </Field>
+
+        <button type="button" onClick={() => setMore((v) => !v)} aria-expanded={more} className="flex min-h-11 w-full items-center text-[14px] font-bold text-ink2">
+          더 보기 (형제자매·확인 표시)
+        </button>
+        {more && (
+          <div className="space-y-3">
+            <div className="flex flex-wrap gap-2">
+              {siblings.map((id) => (
+                <button key={id} type="button" onClick={() => setSiblings(siblings.filter((x) => x !== id))} className={chip(false)}>
+                  {roster.students.find((x) => x.id === id)?.name ?? '?'} ×
+                </button>
+              ))}
+            </div>
+            <input className={inputClass} placeholder="형제자매 이름 찾기" value={sibQuery} onChange={(e) => setSibQuery(e.target.value)} />
+            {sibCandidates.map((x) => (
+              <Button key={x.id} className="w-full text-left" onClick={() => { setSiblings([...siblings, x.id]); setSibQuery(''); }}>
+                {x.name} 연결
+              </Button>
+            ))}
+            <label className="flex min-h-11 items-center gap-2 text-[15px]">
+              <input type="checkbox" className="h-5 w-5 accent-pri" checked={s.needsReview} onChange={(e) => set('needsReview', e.target.checked)} />
+              확인 필요 표시
+            </label>
+          </div>
+        )}
 
         <Button variant="primary" className="w-full" disabled={!s.name.trim()} onClick={save}>
           저장
         </Button>
       </div>
     </BottomSheet>
-  );
-}
-
-function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
-    <section className="space-y-3">
-      <h3 className="border-b border-line pb-1 text-base font-bold text-ink">{title}</h3>
-      {children}
-    </section>
   );
 }

@@ -3,7 +3,8 @@
 import { useState } from 'react';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
-import { ChevronLeft, PlusIcon } from '../../../components/icons.tsx';
+import { ChevronLeft, ChevronRight, PlusIcon, SearchIcon } from '../../../components/icons.tsx';
+import { NameParts } from '../../../components/NameParts.tsx';
 import { BottomSheet, Button, Card, ConfirmDialog, Field, inputClass } from '../../../components/ui.tsx';
 import { shortTime } from '../../../engine/classTime.ts';
 import { gradeLabel, gradeOptions, gradeToStore } from '../../../engine/grade.ts';
@@ -21,7 +22,7 @@ import {
 import { CLASS_WEEKDAYS, WEEKDAY_NAMES, classDisplayName, compareClasses } from '../rosterModel.ts';
 import { QuickAddSheet } from '../students/QuickAddSheet.tsx';
 import { ContactPickButton } from '../students/StudentForm.tsx';
-import { RELATION_LABEL, digitsOnly, formatPhone } from '../students/studentModel.ts';
+import { RELATION_LABEL, digitsOnly, formatPhone, matchesName } from '../students/studentModel.ts';
 import { TrialForm } from './TrialForm.tsx';
 import { OPEN_STAGES, STAGE_LABEL, STAGE_ORDER, classMatchesForWaitlist, waitlistGradeOn, waitlistMatchesForClass } from './waitlistModel.ts';
 
@@ -29,7 +30,16 @@ const SOURCE_LABEL: Record<WaitlistSource, string> = { referral: '지인 소개'
 
 export function WaitlistView({ itemId, mode }: { itemId?: string; mode?: string }) {
   if (itemId === 'class' && mode) return <ClassMatches classId={mode} />;
-  if (itemId) return <WaitlistDetail id={itemId} />;
+  // 줄을 누르면 목록 위에 시트로 열린다(페이지 이동 없음)
+  if (itemId)
+    return (
+      <>
+        <WaitlistList />
+        <BottomSheet title="대기자" onClose={() => navigate('/roster/waitlist')}>
+          <WaitlistDetail id={itemId} inSheet />
+        </BottomSheet>
+      </>
+    );
   return <WaitlistList />;
 }
 
@@ -49,58 +59,57 @@ function WaitlistList() {
   const { roster } = useRoster();
   const today = todayStr();
   const [adding, setAdding] = useState(false);
-  const [addingTrial, setAddingTrial] = useState(false);
   const [showClosed, setShowClosed] = useState(false);
-  const open = roster.waitlist.filter((w) => OPEN_STAGES.includes(w.stage));
-  const closed = roster.waitlist.filter((w) => !OPEN_STAGES.includes(w.stage));
-  const upcomingTrials = roster.trialLessons.filter((t) => t.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const [query, setQuery] = useState('');
+  const [stage, setStage] = useState<WaitlistStage | 'all'>('all');
+  const match = (w: WaitlistRow) => matchesName(w.name, query);
+  const open = roster.waitlist.filter((w) => OPEN_STAGES.includes(w.stage) && match(w));
+  const closed = roster.waitlist.filter((w) => !OPEN_STAGES.includes(w.stage) && match(w));
+  const shown = open.filter((w) => stage === 'all' || w.stage === stage).sort((a, b) => (a.inquiredOn ?? '').localeCompare(b.inquiredOn ?? ''));
+  const countOf = (st: WaitlistStage) => roster.waitlist.filter((w) => w.stage === st).length;
 
   return (
-    <div className="space-y-4">
-      <div className="flex gap-2">
-        <Button variant="primary" className="flex flex-1 items-center justify-center gap-1" onClick={() => setAdding(true)}>
-          <PlusIcon className="h-5 w-5" /> 대기자 추가
-        </Button>
-        <Button className="flex-1" onClick={() => setAddingTrial(true)}>
-          체험수업 기록
+    <div>
+      <div className="mb-2.5 flex gap-2">
+        <label className="relative block min-w-0 flex-1">
+          <SearchIcon className="pointer-events-none absolute top-3 left-3 h-5 w-5 text-ink3" />
+          <input type="search" className={`${inputClass} pl-10`} placeholder="이름 찾기" value={query} onChange={(e) => setQuery(e.target.value)} />
+        </label>
+        <Button variant="primary" className="flex shrink-0 items-center gap-1 px-3" onClick={() => setAdding(true)}>
+          <PlusIcon className="h-5 w-5" /> 대기자
         </Button>
       </div>
 
-      {open.length === 0 && <p className="py-6 text-center text-base text-ink3">진행 중인 대기자가 없어요.</p>}
-      {OPEN_STAGES.map((stage) => {
-        const list = open.filter((w) => w.stage === stage).sort((a, b) => (a.inquiredOn ?? '').localeCompare(b.inquiredOn ?? ''));
-        if (list.length === 0) return null;
-        return (
-          <section key={stage}>
-            <h2 className="mb-2 px-1 text-base font-bold text-ink2">
-              {STAGE_LABEL[stage]} {list.length}
-            </h2>
-            <ul className="overflow-hidden rounded-2xl border border-line bg-white">
-              {list.map((w) => (
-                <li key={w.id} className="border-b border-line2 last:border-b-0">
-                  <WaitlistRowButton w={w} today={today} />
-                </li>
-              ))}
-            </ul>
-          </section>
-        );
-      })}
+      <div className="mb-2.5 flex flex-wrap gap-2" role="tablist">
+        {([['all', `전체 ${OPEN_STAGES.reduce((n, st) => n + countOf(st), 0)}`], ...OPEN_STAGES.map((st) => [st, `${STAGE_LABEL[st]} ${countOf(st)}`])] as [WaitlistStage | 'all', string][]).map(([id, label]) => (
+          <button key={id} type="button" role="tab" aria-selected={stage === id} onClick={() => setStage(id)} className={`min-h-11 rounded-ctl border px-3 text-[14px] font-bold ${stage === id ? 'border-pri bg-pri text-white' : 'border-line bg-surface text-ink2'}`}>
+            {label}
+          </button>
+        ))}
+      </div>
 
-      {upcomingTrials.length > 0 && (
-        <Card title="다가오는 체험수업">
-          <TrialList trials={upcomingTrials} />
-        </Card>
+      {shown.length === 0 ? (
+        <p className="py-6 text-center text-[15px] text-ink2">{roster.waitlist.length === 0 ? '아직 대기자가 없어요. 위의 [대기자]를 눌러 적어 주세요.' : '찾는 대기자가 없어요.'}</p>
+      ) : (
+        <ul className="divide-y divide-line2 overflow-hidden rounded-box border border-line bg-surface">
+          {shown.map((w) => (
+            <li key={w.id}>
+              <WaitlistRowButton w={w} today={today} />
+            </li>
+          ))}
+        </ul>
       )}
 
       {closed.length > 0 && (
-        <div>
-          <Button variant="ghost" className="w-full text-ink3" onClick={() => setShowClosed((v) => !v)}>
-            등록·포기 {closed.length}명 {showClosed ? '숨기기' : '보기'}
-          </Button>
+        <div className="mt-3">
+          <button type="button" onClick={() => setShowClosed((v) => !v)} aria-expanded={showClosed} className="flex min-h-12 w-full items-center justify-between rounded-box border border-line bg-surface px-4 text-[14px] font-bold text-ink2">
+            <span>등록·포기 {closed.length}명</span>
+            <ChevronRight className={`h-[18px] w-[18px] transition-transform ${showClosed ? 'rotate-90' : ''}`} />
+          </button>
           {showClosed && (
-            <ul className="overflow-hidden rounded-2xl border border-line bg-white opacity-70">
+            <ul className="mt-2 divide-y divide-line2 overflow-hidden rounded-box border border-line bg-surface opacity-80">
               {closed.map((w) => (
-                <li key={w.id} className="border-b border-line2 last:border-b-0">
+                <li key={w.id}>
                   <WaitlistRowButton w={w} today={today} />
                 </li>
               ))}
@@ -110,7 +119,6 @@ function WaitlistList() {
       )}
 
       {adding && <WaitlistForm onClose={() => setAdding(false)} />}
-      {addingTrial && <TrialForm onClose={() => setAddingTrial(false)} />}
     </div>
   );
 }
@@ -121,10 +129,10 @@ function WaitlistRowButton({ w, today }: { w: WaitlistRow; today: string }) {
   return (
     <button type="button" onClick={() => navigate(`/roster/waitlist/${w.id}`)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-bg">
       <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-1.5 text-base">
-          <span className="font-semibold">{w.name}</span>
-          <span className="text-ink3">{gradeLabel(waitlistGradeOn(w, today))}</span>
-          {!OPEN_STAGES.includes(w.stage) && <span className="rounded-full bg-seg px-2 text-sm">{STAGE_LABEL[w.stage]}</span>}
+        <div className="flex flex-wrap items-center gap-1.5">
+          <NameParts name={w.name} size={16} />
+          <span className="text-[13px] text-ink2">{gradeLabel(waitlistGradeOn(w, today))}</span>
+          {!OPEN_STAGES.includes(w.stage) && <span className="rounded-md bg-seg px-1.5 text-[12px] font-bold">{STAGE_LABEL[w.stage]}</span>}
         </div>
         <div className="truncate text-sm text-ink3">
           {wishText(w)}
@@ -132,7 +140,7 @@ function WaitlistRowButton({ w, today }: { w: WaitlistRow; today: string }) {
           {w.wishStartMonth && ` · ${Number(w.wishStartMonth.slice(5, 7))}월 시작 희망`}
         </div>
       </div>
-      {matches > 0 && <span className="shrink-0 rounded-full bg-sky-100 px-2 py-0.5 text-sm text-sky-900">가능한 반 {matches}</span>}
+      {matches > 0 && <span className="shrink-0 rounded-md bg-trial px-1.5 py-0.5 text-[12px] font-bold text-trial-ink">맞는 반 {matches}</span>}
     </button>
   );
 }
@@ -160,7 +168,7 @@ function ClassMatches({ classId }: { classId: string }) {
   );
 }
 
-function WaitlistDetail({ id }: { id: string }) {
+function WaitlistDetail({ id, inSheet }: { id: string; inSheet?: boolean }) {
   const { roster, mutate } = useRoster();
   const today = todayStr();
   const w = roster.waitlist.find((x) => x.id === id);
@@ -210,9 +218,11 @@ function WaitlistDetail({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => navigate('/roster/waitlist')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
-        <ChevronLeft className="h-7 w-7" /> 대기자 목록
-      </button>
+      {!inSheet && (
+        <button type="button" onClick={() => navigate('/roster/waitlist')} className="flex h-12 shrink-0 items-center gap-1 rounded-ctl border border-line bg-surface pr-4 pl-2 text-[16px] font-bold text-ink active:bg-seg">
+          <ChevronLeft className="h-6 w-6" /> 대기자 목록
+        </button>
+      )}
 
       <Card>
         <div className="flex items-start gap-2">

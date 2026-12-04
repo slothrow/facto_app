@@ -5,15 +5,22 @@ import { useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import { navigate } from '../../app/router.ts';
 import { todayStr, useRoster } from '../../app/RosterContext.tsx';
-import { ChevronLeft, ChevronRight, PlusIcon, ShareIcon } from '../../components/icons.tsx';
-import { Button, Card, ConfirmDialog, inputClass } from '../../components/ui.tsx';
+import { ClassChip, gradeTone } from '../../components/ClassChip.tsx';
+import { DateNav } from '../../components/DateNav.tsx';
+import { CheckIcon, PlusIcon, ShareIcon } from '../../components/icons.tsx';
+import { NameParts } from '../../components/NameParts.tsx';
+import { PageHeader } from '../../components/PageHeader.tsx';
+import { Segmented } from '../../components/Segmented.tsx';
+import { Button, Card, ConfirmDialog } from '../../components/ui.tsx';
+import { classGradeCodeOn } from '../../engine/grade.ts';
+import { WEEKDAY_NAMES } from '../../engine/label.ts';
+import { weekdayOf } from '../../engine/dates.ts';
 import { shortTime } from '../../engine/classTime.ts';
 import { addDays } from '../../engine/dates.ts';
 import type { BriefingRow, ClassRow, RosterData } from '../../storage/rosterTypes.ts';
 import type { AppData } from '../../storage/types.ts';
 import { classesOnDate } from '../attendance/attendanceModel.ts';
 import { curriculumOf } from '../curriculum/curriculumModel.ts';
-import { studentGradeLabel } from '../roster/rosterModel.ts';
 import { cancelSent, classBriefing, defaultClass, progressCount, recipients, recordSent, type Recipient } from './briefingModel.ts';
 import { CodeCard } from './CodeCard.tsx';
 import { Badges, SentMark } from './RecipientBits.tsx';
@@ -49,79 +56,62 @@ export function BriefingHome({ dateParam, classParam, modeParam }: { dateParam?:
     navigate(`/briefing/${d}${classId ? `/${classId}` : m === 'personal' ? '/-' : ''}${m === 'personal' ? '/personal' : ''}`);
 
   return (
-    <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-bold">수업 후 브리핑</h1>
-        <Button onClick={() => navigate(mode === 'personal' ? '/briefing/texts/P/personal' : '/briefing/texts')}>문구 관리</Button>
-      </div>
-
-      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-seg/70 p-1">
-        {(['class', 'personal'] as BriefingMode[]).map((m) => (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            aria-selected={mode === m}
-            onClick={() => go(date, selected?.id, m)}
-            className={`h-12 rounded-xl text-base font-bold ${mode === m ? 'bg-white text-pri shadow-sm' : 'text-ink2'}`}
-          >
-            {m === 'class' ? '전체브리핑' : '개인브리핑'}
-          </button>
-        ))}
-      </div>
-
-      <div className="flex items-center gap-1">
-        <Button variant="ghost" className="px-2" aria-label="전날" onClick={() => go(addDays(date, -1))}>
-          <ChevronLeft className="h-6 w-6" />
-        </Button>
-        <input type="date" className={`${inputClass} text-center font-semibold`} value={date} onChange={(e) => isDate(e.target.value) && go(e.target.value)} />
-        <Button variant="ghost" className="px-2" aria-label="다음 날" onClick={() => go(addDays(date, 1))}>
-          <ChevronRight className="h-6 w-6" />
-        </Button>
-        {/* 날짜칸 크기가 바뀌지 않게 [오늘]은 항상 두고, 오늘이면 눌리지 않게만 */}
-        <Button className="shrink-0 px-3" disabled={date === today} onClick={() => go(today)}>
-          오늘
-        </Button>
-      </div>
+    <div>
+      <PageHeader
+        title="브리핑"
+        shortcut={{ label: '문구 관리', onClick: () => navigate(mode === 'personal' ? '/briefing/texts/P/personal' : '/briefing/texts') }}
+        onGear={() => navigate('/settings/briefing')}
+      />
+      <DateNav
+        title={longDate(date)}
+        prevLabel="전날"
+        nextLabel="다음 날"
+        onPrev={() => go(addDays(date, -1))}
+        onNext={() => go(addDays(date, 1))}
+        onToday={() => go(today)}
+      />
+      <Segmented<BriefingMode>
+        value={mode}
+        onChange={(m) => go(date, selected?.id, m)}
+        options={[
+          { id: 'class', label: '전체' },
+          { id: 'personal', label: '개인' },
+        ]}
+      />
 
       {noClassReason || classes.length === 0 ? (
-        <Card>
-          <p className="text-base text-ink2">
-            {date === today ? '오늘은' : `${dateLabel(date)}은`} 수업이 없습니다{noClassReason && noClassReason !== '수업 없음' ? ` (${noClassReason})` : ''}.
-          </p>
-        </Card>
+        <p className="rounded-box border border-line bg-surface px-4 py-4 text-[15px] text-ink2">
+          {date === today ? '오늘은' : `${dateLabel(date)}은`} 수업이 없어요{noClassReason && noClassReason !== '수업 없음' ? ` (${noClassReason})` : ''}.
+        </p>
       ) : (
-        <>
-          <div className="flex flex-wrap gap-2">
+        <div className="space-y-3">
+          <div className="grid gap-1.5" style={{ gridTemplateColumns: `repeat(${Math.min(classes.length, 4)}, minmax(0, 1fr))` }}>
             {classes.map((c) => {
               const b = classBriefing(roster, c, cell, settings);
               const list = recipients(roster, c.id, date, guests[c.id] ?? [], dayClassIds);
-              const whole = progressCount(list);
-              const mine = progressCount(list, 'personal');
-              const cur = mode === 'class' ? whole : mine;
+              const cur = progressCount(list, mode === 'class' ? 'class' : 'personal');
               const done = cur.total > 0 && cur.sent === cur.total;
-              const on = selected?.id === c.id;
               return (
-                <button
+                <ClassChip
                   key={c.id}
-                  type="button"
-                  aria-pressed={on}
+                  tone={gradeTone(classGradeCodeOn(c, date))}
+                  selected={selected?.id === c.id}
                   onClick={() => go(date, c.id)}
-                  className={`flex min-h-16 min-w-[5.5rem] flex-col items-center justify-center rounded-2xl border-2 px-2 py-1 leading-tight ${
-                    on ? 'border-pri bg-pri text-white' : done ? 'border-pri bg-pri-soft text-pri' : 'border-line bg-white'
-                  }`}
-                >
-                  <span className="text-lg font-bold">{shortTime(c.startTime)}</span>
-                  {b.code === null ? (
-                    <span className={`text-sm ${on ? 'text-pri' : 'text-ink3'}`}>진도?</span>
-                  ) : (
-                    <span className={`text-xs ${on ? 'text-pri' : 'text-ink3'}`}>
-                      <span className={mode === 'class' ? 'font-bold' : ''}>전체 {whole.sent}/{whole.total}</span>
-                      <br />
-                      <span className={mode === 'personal' ? 'font-bold' : ''}>개인 {mine.sent}/{mine.total}</span>
-                    </span>
-                  )}
-                </button>
+                  title={shortTime(c.startTime)}
+                  ariaLabel={`${shortTime(c.startTime)} ${cur.sent}/${cur.total}`}
+                  sub={
+                    b.code === null ? (
+                      '진도?'
+                    ) : done ? (
+                      <span className="inline-flex items-center gap-0.5 font-extrabold text-ok">
+                        <CheckIcon className="h-3.5 w-3.5" />
+                        {cur.sent}/{cur.total}
+                      </span>
+                    ) : (
+                      `${cur.sent}/${cur.total}`
+                    )
+                  }
+                />
               );
             })}
           </div>
@@ -150,11 +140,13 @@ export function BriefingHome({ dateParam, classParam, modeParam }: { dateParam?:
                 onAddGuest={(id) => setGuests((g) => ({ ...g, [selected.id]: [...(g[selected.id] ?? []), id] }))}
               />
             ))}
-        </>
+        </div>
       )}
     </div>
   );
 }
+
+const longDate = (d: string) => `${Number(d.slice(5, 7))}월 ${Number(d.slice(8, 10))}일 (${WEEKDAY_NAMES[weekdayOf(d)]})`;
 
 export interface PanelProps {
   data: AppData;
@@ -195,7 +187,7 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
           </>
         ) : (
           <div className="mt-3 space-y-2 rounded-xl border border-dashed border-line p-3">
-            <p className="text-base text-ink2">{b.result.kind === 'basic' ? '이 날짜의 베이직 수업 내용이 아직 없어요.' : '이 코드의 전체 문구가 아직 없어요.'}</p>
+            <p className="text-base text-ink2">{b.result.kind === 'basic' ? '이 날짜의 수업 내용이 아직 없어요.' : '이 코드의 문구가 아직 없어요.'}</p>
             <Button variant="primary" className="w-full" onClick={() => setEditing(true)}>
               지금 작성
             </Button>
@@ -203,13 +195,12 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
         )}
       </CodeCard>
 
-      <Card title={`아이 ${list.filter((r) => !r.absent).length}명`}>
+      <Card title={`아이 ${list.length}명`}>
         <ul className="divide-y divide-line2">
           {list.map((r) => (
             <RecipientRow
               key={r.student.id}
               r={r}
-              date={date}
               canSend={Boolean(b.text && b.code)}
               twoStep={flow.twoStep}
               onSend={() => b.text && void flow.sendOneTap(r.student, b.text, recorder(r.student.id))}
@@ -220,10 +211,9 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
           ))}
         </ul>
         <Button className="mt-2 flex w-full items-center justify-center gap-1" onClick={() => setAdding(true)}>
-          <PlusIcon className="h-5 w-5" /> 아이 추가 (보강 등)
+          <PlusIcon className="h-5 w-5" /> 아이 추가
         </Button>
         <TwoStepToggle flow={flow} />
-        <p className="mt-2 text-center text-xs text-ink3">결석은 이름을 길게 눌러 표시해요.</p>
       </Card>
 
       {editing &&
@@ -247,7 +237,7 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
       {canceling && (
         <ConfirmDialog
           title="보냄을 취소할까요?"
-          body="앱의 보냄 표시만 지워요. 카톡으로 이미 보낸 메시지는 그대로예요."
+          body="카톡에 보낸 글은 그대로예요."
           confirmLabel="보냄 취소"
           danger
           onCancel={() => setCanceling(null)}
@@ -265,7 +255,6 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
 
 function RecipientRow({
   r,
-  date,
   canSend,
   twoStep,
   onSend,
@@ -274,7 +263,6 @@ function RecipientRow({
   onCancel,
 }: {
   r: Recipient;
-  date: string;
   canSend: boolean;
   twoStep: boolean;
   onSend: () => void;
@@ -284,14 +272,12 @@ function RecipientRow({
 }) {
   const s = r.student;
   return (
-    <li className={`flex min-h-14 items-center gap-2 py-1.5 ${r.absent ? 'text-ink3' : ''}`}>
-      <span className="min-w-0 flex-1 select-none [-webkit-touch-callout:none]">
-        <span className="text-lg font-semibold">{s.name}</span> <span className="text-sm text-ink3">{studentGradeLabel(s, date)}</span>
+    <li className="flex min-h-14 items-center gap-2 py-1.5">
+      <span className="min-w-0 flex-1">
+        <NameParts name={s.name} size={16} />
         <Badges r={r} />
       </span>
-      {r.absent ? (
-        <span className="shrink-0 text-base">결석</span>
-      ) : r.sent ? (
+      {r.sent ? (
         <SentMark row={r.sent} onCancel={onCancel} />
       ) : twoStep ? (
         <span className="flex shrink-0 gap-1">

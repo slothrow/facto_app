@@ -64,70 +64,77 @@ export function ClassForm({
     }
   };
 
+  const [more, setMore] = useState(Boolean(initial?.alias || initial?.openedOn));
+  const shift = (d: number) => {
+    const i = times.indexOf(startTime);
+    const next = times[Math.min(times.length - 1, Math.max(0, i + d))];
+    if (next) setStartTime(next);
+  };
+  const chip = (on: boolean) => `h-11 rounded-ctl border text-[15px] font-bold ${on ? 'border-pri bg-pri text-white' : 'border-line bg-surface text-ink'}`;
+
   return (
-    <BottomSheet title={initial ? '반 정보 수정' : '반 추가'} onClose={onClose}>
+    <BottomSheet title={initial ? '반 정보 고치기' : '반 추가'} onClose={onClose}>
       <div className="space-y-4">
         <Field label="요일">
           <div className="flex gap-2">
             {CLASS_WEEKDAYS.map((wd) => (
-              <button
-                key={wd}
-                type="button"
-                aria-pressed={weekday === wd}
-                onClick={() => setWeekday(wd)}
-                className={`h-11 flex-1 rounded-xl border text-base font-medium ${
-                  weekday === wd ? 'border-pri bg-pri text-white' : 'border-line bg-white'
-                }`}
-              >
+              <button key={wd} type="button" aria-pressed={weekday === wd} onClick={() => setWeekday(wd)} className={`flex-1 ${chip(weekday === wd)}`}>
                 {WEEKDAY_NAMES[wd]}
               </button>
             ))}
           </div>
         </Field>
 
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="시작 시간" hint={`${formatTimeKo(startTime)} ~ ${formatTimeKo(endTimeOf(startTime, len.minutes))}`}>
-            <select className={inputClass} value={startTime} onChange={(e) => setStartTime(e.target.value)}>
-              {times.map((t) => (
-                <option key={t} value={t}>
-                  {formatTimeKo(t)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="학년">
-            <select className={inputClass} value={grade} onChange={(e) => setGrade(Number(e.target.value))}>
-              <option value={-1}>학년 미정</option>
-              {gradeOptions().map((g) => (
-                <option key={g.code} value={g.code}>
-                  {g.label}
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
+        <Field label="시작 시간" hint={`${formatTimeKo(startTime)} ~ ${formatTimeKo(endTimeOf(startTime, len.minutes))}`}>
+          <div className="flex items-center justify-between rounded-ctl border border-line px-1.5">
+            <button type="button" aria-label="10분 앞으로" onClick={() => shift(-1)} className="flex h-11 w-11 items-center justify-center rounded-ctl text-[20px] text-ink2 hover:bg-hover">
+              −
+            </button>
+            <b className="text-[17px]">{formatTimeKo(startTime)}</b>
+            <button type="button" aria-label="10분 뒤로" onClick={() => shift(1)} className="flex h-11 w-11 items-center justify-center rounded-ctl text-[20px] text-ink2 hover:bg-hover">
+              +
+            </button>
+          </div>
+        </Field>
 
         <LessonLengthFields state={len} />
 
-        <Field label="별칭 (선택)" hint={`반 이름: ${classDisplayName(draft, today)}`}>
-          <input className={inputClass} value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="예: 심화" />
+        <Field label="학년">
+          <div className="flex flex-wrap gap-2">
+            {[{ code: -1, label: '미정' }, ...gradeOptions()].map((g) => (
+              <button key={g.code} type="button" aria-pressed={grade === g.code} onClick={() => setGrade(g.code)} className={`min-w-[3.6rem] px-3 ${chip(grade === g.code)}`}>
+                {g.label}
+              </button>
+            ))}
+          </div>
         </Field>
-        <Field label="개설일 (선택)">
-          <input type="date" className={inputClass} value={openedOn} onChange={(e) => setOpenedOn(e.target.value)} />
-        </Field>
+
         <Field label="메모 (선택)">
           <textarea className={`${inputClass} min-h-20 py-2`} value={memo} onChange={(e) => setMemo(e.target.value)} />
         </Field>
 
+        {!more ? (
+          <button type="button" onClick={() => setMore(true)} className="flex min-h-11 w-full items-center text-[14px] font-bold text-ink2">
+            더 보기 (별칭·개설일)
+          </button>
+        ) : (
+          <>
+            <Field label="별칭 (선택)" hint={`반 이름: ${classDisplayName(draft, today)}`}>
+              <input className={inputClass} value={alias} onChange={(e) => setAlias(e.target.value)} placeholder="예: 심화" />
+            </Field>
+            <Field label="개설일 (선택)">
+              <input type="date" className={inputClass} value={openedOn} onChange={(e) => setOpenedOn(e.target.value)} />
+            </Field>
+          </>
+        )}
+
         {conflicts.length > 0 && (
-          <p role="alert" className="rounded-xl bg-danger-soft p-3 text-base text-danger">
+          <p role="alert" className="rounded-ctl bg-danger-soft p-3 text-[15px] text-danger">
             시간이 겹쳐서 저장할 수 없어요: {conflicts.map((c) => classDisplayName(c, today)).join(', ')}
           </p>
         )}
         {conflicts.length === 0 && tight.length > 0 && (
-          <p className="rounded-xl bg-amber-50 p-3 text-base text-amber-900">
-            앞뒤 반과 쉬는 시간이 10분보다 짧아요: {tight.map((c) => classDisplayName(c, today)).join(', ')}. 저장은 할 수 있어요.
-          </p>
+          <p className="rounded-ctl bg-bg p-3 text-[15px] text-ink2">쉬는 시간이 10분보다 짧아요: {tight.map((c) => classDisplayName(c, today)).join(', ')}.</p>
         )}
 
         <Button variant="primary" className="w-full" disabled={conflicts.length > 0 || len.bad} onClick={save}>

@@ -37,15 +37,15 @@ export function TextsPage({ stage: stageParam, target }: { stage?: string; targe
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => navigate('/briefing')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
-        <ChevronLeft className="h-7 w-7" /> 브리핑
-      </button>
-      <div className="flex items-center gap-2">
-        <h1 className="flex-1 text-xl font-bold">문구 관리</h1>
+      <header className="flex min-h-11 items-center gap-1">
+        <button type="button" onClick={() => navigate('/briefing')} aria-label="브리핑으로 돌아가기" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-ctl text-ink2 hover:bg-hover">
+          <ChevronLeft className="h-[22px] w-[22px]" />
+        </button>
+        <h1 className="flex-1 text-[24px] font-extrabold tracking-[-0.4px]">문구 관리</h1>
         <Button onClick={() => setImporting(true)}>일괄 가져오기</Button>
-      </div>
+      </header>
 
-      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-seg/70 p-1">
+      <div role="tablist" className="grid grid-cols-2 gap-[3px] rounded-ctl bg-seg p-[3px]">
         {(['briefingTexts', 'personalBriefingTexts'] as TextStore[]).map((k) => (
           <button
             key={k}
@@ -53,7 +53,7 @@ export function TextsPage({ stage: stageParam, target }: { stage?: string; targe
             role="tab"
             aria-selected={store === k}
             onClick={() => navigate(textsPath(stage, k))}
-            className={`h-12 rounded-xl text-base font-bold ${store === k ? 'bg-white text-pri shadow-sm' : 'text-ink2'}`}
+            className={`min-h-11 rounded-[10px] text-[14.5px] font-bold ${store === k ? 'bg-surface text-ink shadow-[0_1px_3px_rgba(16,24,40,.1)]' : 'text-ink2'}`}
           >
             {STORE_LABEL[k]}
           </button>

@@ -17,6 +17,7 @@ import {
   classGradeLabel,
   classHeadcount,
   compareClasses,
+  rosterSummary,
   timetableChangeDates,
   timetableClasses,
 } from '../rosterModel.ts';
@@ -45,23 +46,8 @@ export function ClassListView({ mode }: { mode?: string }) {
     <div className="space-y-4">
       <NewSchoolYearNotice today={today} hasClasses={active.length > 0} />
 
-      <div className="flex items-center gap-2">
-        <div className="flex rounded-xl border border-line bg-white p-0.5">
-          {[
-            { on: timetable, label: '시간표', to: '/roster/classes' },
-            { on: !timetable, label: '목록', to: '/roster/classes/list' },
-          ].map((b) => (
-            <button
-              key={b.label}
-              type="button"
-              aria-pressed={b.on}
-              onClick={() => navigate(b.to)}
-              className={`h-10 rounded-lg px-3 text-base font-medium ${b.on ? 'bg-pri text-white' : 'text-ink2'}`}
-            >
-              {b.label}
-            </button>
-          ))}
-        </div>
+      <div className="flex items-center gap-3">
+        <GradeLegend />
         <Button className="ml-auto flex items-center gap-1 px-3" onClick={() => setAdding(true)} aria-label="반 추가">
           <PlusIcon className="h-5 w-5" /> 반
         </Button>
@@ -69,15 +55,13 @@ export function ClassListView({ mode }: { mode?: string }) {
 
       {active.length === 0 && (
         <Card>
-          <p className="text-base text-ink2">
-            아직 반이 없어요. [반 추가]로 만들거나, 학생 탭의 [붙여넣기로 가져오기]로 명단을 넣으면 반이 함께 만들어져요.
-          </p>
+          <p className="text-[15px] text-ink2">아직 반이 없어요. 위의 [반]을 눌러 만들어 주세요.</p>
         </Card>
       )}
 
       {changeDates.length > 0 && (
         <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="어느 날짜 시간표">
-          <span className="mr-1 text-sm text-ink3">시간표 바뀜:</span>
+          <span className="mr-1 text-[13px] text-ink2">시간표 바뀜</span>
           {[undefined, ...changeDates].map((dt) => (
             <button
               key={dt ?? 'now'}
@@ -85,7 +69,7 @@ export function ClassListView({ mode }: { mode?: string }) {
               role="tab"
               aria-selected={view === dt}
               onClick={() => setAsOf(dt)}
-              className={`h-9 rounded-full border px-3 text-sm font-semibold ${view === dt ? 'border-pri bg-pri text-white' : 'border-line bg-white text-ink2'}`}
+              className={`h-11 rounded-ctl border px-3 text-[13px] font-bold ${view === dt ? 'border-pri bg-pri text-white' : 'border-line bg-surface text-ink2'}`}
             >
               {dt ? `${Number(dt.slice(5, 7))}/${Number(dt.slice(8, 10))}부터` : '지금'}
             </button>
@@ -94,6 +78,7 @@ export function ClassListView({ mode }: { mode?: string }) {
       )}
 
       {timetable ? <TimetableGrid classes={shown} asOf={view} /> : <ClassList classes={view ? shown : active} roster={roster} today={view ?? today} />}
+      {timetable && <SummaryLine roster={roster} classes={shown} today={view ?? today} />}
       {!timetable && (
         <Button className="w-full" onClick={() => navigate('/roster/progress-import')}>
           진도 일괄 입력
@@ -111,6 +96,42 @@ export function ClassListView({ mode }: { mode?: string }) {
 
       {adding && <ClassForm onClose={() => setAdding(false)} />}
     </div>
+  );
+}
+
+/** 학년 색 범례(7세·초1·초2·초3) */
+function GradeLegend() {
+  const items = [
+    ['7세', 'bg-g0 border-g0-edge'],
+    ['초1', 'bg-g1 border-g1-edge'],
+    ['초2', 'bg-g2 border-g2-edge'],
+    ['초3', 'bg-g3 border-g3-edge'],
+  ];
+  return (
+    <div className="flex gap-2.5 text-[12px] text-ink2">
+      {items.map(([t, c]) => (
+        <span key={t} className="inline-flex items-center">
+          <i className={`mr-1 inline-block h-[11px] w-[11px] rounded-[3px] border ${c}`} />
+          {t}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** 시간표 맨 아래 가운데 한 줄: 반 16 · 학생 49 · 빈자리 15 · 대기 2(대기만 빨강) */
+function SummaryLine({ roster, classes, today }: { roster: RosterData; classes: ClassRow[]; today: string }) {
+  const n = rosterSummary(roster, classes, today);
+  return (
+    <p className="mt-2 text-center text-[13px] text-ink2">
+      반 {n.classes} · 학생 {n.students} · 빈자리 {n.vacancies}
+      {n.waiting > 0 && (
+        <>
+          {' '}
+          · <b className="font-extrabold text-danger">대기 {n.waiting}</b>
+        </>
+      )}
+    </p>
   );
 }
 

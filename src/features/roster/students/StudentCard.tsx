@@ -1,111 +1,144 @@
-// 학생 카드(SPEC 4.3): 이름·학년·현재 반·상태·특이사항, 대표 연락처 [전화][문자], 기본 정보, 반 이력, 상담 기록, 결석 기록.
-import { useState, type ReactNode } from 'react';
+// 학생 정보(시안 v3 학생 정보): 이름 한 칸, 부르는 이름, 등록일, 학년·상태, 연락처 여러 개(관계 칩, ★ 기본, 누르면 전화),
+// 다니는 반 목록 + [＋ 반 하나 더], 메모. 성별·생일·학교·주소·첫 수업일·반 이력·결석 기록은 화면에서 뺐다(데이터는 그대로).
+import { useState } from 'react';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
-import { ChevronLeft, MessageIcon, PhoneIcon } from '../../../components/icons.tsx';
+import { TONE_EDGE, TONE_HEAD, gradeTone } from '../../../components/ClassChip.tsx';
+import { NameParts } from '../../../components/NameParts.tsx';
+import { ChevronLeft, PlusIcon, StarIcon } from '../../../components/icons.tsx';
 import { Button, Card, ConfirmDialog, Field, inputClass } from '../../../components/ui.tsx';
+import { gradeCodeOn } from '../../../engine/grade.ts';
 import { newId, type CounselingNoteRow, type CounselingType, type StudentRow } from '../../../storage/rosterTypes.ts';
-import { WEEKDAY_NAMES, classDisplayName, currentEnrollment, studentGradeLabel, studentStatusOn } from '../rosterModel.ts';
+import { classDisplayName, enrollmentCovers, studentGradeLabel, studentStatusOn } from '../rosterModel.ts';
 import { EnrollSheet } from './EnrollSheet.tsx';
 import { StudentForm } from './StudentForm.tsx';
 import { LearnedSection } from '../../briefing/LearnedSections.tsx';
 import { CallNameInput } from '../../briefing/CallNameInput.tsx';
-import {
-  COUNSELING_LABEL,
-  RELATION_LABEL,
-  STATUS_LABEL,
-  formatPhone,
-  planDeleteStudent,
-  planUnenroll,
-  primaryContact,
-  siblingsOf,
-} from './studentModel.ts';
+import { COUNSELING_LABEL, RELATION_LABEL, STATUS_LABEL, contactsOf, formatPhone, planDeleteStudent, planUnenroll, setPrimaryContact } from './studentModel.ts';
 
 export function StudentCard({ studentId, mode }: { studentId: string; mode?: string }) {
   const { roster, mutate } = useRoster();
   const today = todayStr();
   const s = roster.students.find((x) => x.id === studentId);
   const [editing, setEditing] = useState(mode === 'edit');
-  const [enrolling, setEnrolling] = useState(false);
-  const [unenrolling, setUnenrolling] = useState(false);
+  const [adding, setAdding] = useState(false);
+  const [removeClassId, setRemoveClassId] = useState<string | null>(null);
 
   if (!s) {
     return (
       <Card>
-        <p className="mb-3 text-base">학생을 찾을 수 없어요.</p>
+        <p className="mb-3 text-[15px]">학생을 찾을 수 없어요.</p>
         <Button onClick={() => navigate('/roster/students')}>학생 목록으로</Button>
       </Card>
     );
   }
 
   const status = studentStatusOn(s, today);
-  const cur = currentEnrollment(roster.enrollments, s.id, today);
-  const curClass = cur ? roster.classes.find((c) => c.id === cur.classId) : null;
-  const contact = primaryContact(s);
+  const tone = gradeTone(gradeCodeOn(s, today));
+  const contacts = contactsOf(s);
+  // 지금 다니는(또는 들어올 예정인) 반들. 한 학생이 두 반에 있을 수 있다
+  const mine = roster.enrollments
+    .filter((e) => e.studentId === s.id && (!e.endDate || e.endDate >= today))
+    .map((e) => ({ e, c: roster.classes.find((c) => c.id === e.classId) }))
+    .filter((x): x is { e: (typeof x)['e']; c: NonNullable<(typeof x)['c']> } => Boolean(x.c));
+
+  const makePrimary = (i: number) => {
+    const next = setPrimaryContact(contacts, i);
+    void mutate({ upsert: { students: [{ ...s, guardians: next }] } }, '기본 연락처를 바꿨어요');
+  };
 
   return (
-    <div className="space-y-4">
-      <button type="button" onClick={() => navigate('/roster/students')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
-        <ChevronLeft className="h-7 w-7" /> 학생 목록
-      </button>
+    <div>
+      <header className="mb-2 flex min-h-11 items-center gap-1">
+        <button type="button" onClick={() => navigate('/roster/students')} aria-label="학생 목록으로" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-ctl text-ink2 hover:bg-hover">
+          <ChevronLeft className="h-[22px] w-[22px]" />
+        </button>
+        <h1 className="min-w-0 flex-1 truncate text-[24px] font-extrabold tracking-[-0.4px]">
+          <NameParts name={s.name} size={24} subSize={14} />
+        </h1>
+        <Button onClick={() => setEditing(true)}>정보 고치기</Button>
+      </header>
 
-      <Card>
-        <div className="flex items-start gap-2">
-          <div className="min-w-0 flex-1">
-            <h1 className="text-2xl font-bold">{s.name}</h1>
-            <p className="mt-1 text-base text-ink2">
-              {studentGradeLabel(s, today)} · {curClass ? classDisplayName(curClass, today) : '반 미배정'}
-              {cur && cur.startDate > today && <span className="text-sm"> ({cur.startDate}부터)</span>}
-            </p>
-          </div>
-          <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${status === 'active' ? 'bg-pri-soft text-pri' : 'bg-seg text-ink2'}`}>
-            {STATUS_LABEL[status]}
-          </span>
+      {s.notice && <p className="mb-3 whitespace-pre-wrap rounded-box border border-line bg-surface p-3.5 text-[15px]">{s.notice}</p>}
+      {s.needsReview && (
+        <div className="mb-3 flex items-center gap-2 rounded-box border border-line bg-surface p-3">
+          <span className="flex-1 text-[15px] font-bold">확인이 필요해요</span>
+          <Button onClick={() => mutate({ upsert: { students: [{ ...s, needsReview: false }] } }, '확인 표시를 지웠어요')}>확인 완료</Button>
         </div>
-        {s.needsReview && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-amber-50 p-3">
-            <span className="flex-1 text-base font-semibold text-amber-900">확인 필요</span>
-            <Button onClick={() => mutate({ upsert: { students: [{ ...s, needsReview: false }] } }, '확인 필요 표시를 지웠어요')}>확인 완료</Button>
-          </div>
-        )}
-        {s.notice && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-yellow-50 p-3 text-base text-ink">{s.notice}</p>}
+      )}
 
-        {contact ? (
-          <div className="mt-4 grid grid-cols-2 gap-2">
-            <a href={`tel:${contact.phone}`} className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-pri text-lg font-semibold text-white active:bg-pri-dark">
-              <PhoneIcon className="h-6 w-6" /> 전화
-            </a>
-            <a href={`sms:${contact.phone}`} className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-pri bg-white text-lg font-semibold text-pri">
-              <MessageIcon className="h-6 w-6" /> 문자
-            </a>
-            <p className="col-span-2 text-center text-sm text-ink3">
-              {contact.label} {formatPhone(contact.phone)}
-            </p>
+      <section className="rounded-box border border-line bg-surface px-4">
+        <dl className="divide-y divide-line2 text-[15px]">
+          <div className="flex min-h-12 items-center gap-3">
+            <dt className="w-20 shrink-0 text-[13px] font-extrabold text-ink2">부르는 이름</dt>
+            <dd className="min-w-0 flex-1">
+              <CallNameInput student={s} className="min-h-11 py-1" />
+            </dd>
           </div>
+          <div className="flex min-h-12 items-center gap-3">
+            <dt className="w-20 shrink-0 text-[13px] font-extrabold text-ink2">등록일</dt>
+            <dd>{s.registeredOn ?? '-'}</dd>
+          </div>
+          <div className="flex min-h-12 items-center gap-3">
+            <dt className="w-20 shrink-0 text-[13px] font-extrabold text-ink2">학년·상태</dt>
+            <dd className="flex items-center gap-2">
+              <span className={`inline-flex h-[24px] items-center rounded-lg border px-2 text-[13px] font-extrabold ${TONE_HEAD[tone]} ${TONE_EDGE[tone]}`}>{studentGradeLabel(s, today)}</span>
+              <span className="font-bold">{STATUS_LABEL[status]}</span>
+            </dd>
+          </div>
+        </dl>
+      </section>
+
+      <h2 className="mt-4 mb-2 text-[13px] font-extrabold text-ink2">연락처</h2>
+      <section className="rounded-box border border-line bg-surface px-4">
+        {contacts.length === 0 ? (
+          <p className="py-3.5 text-[15px] text-ink2">연락처가 없어요. [정보 고치기]에서 넣어 주세요.</p>
         ) : (
-          <p className="mt-3 text-sm text-ink3">연락처가 없어요. [정보 수정]에서 넣어 주세요.</p>
+          <ul className="divide-y divide-line2">
+            {contacts.map((g, i) => (
+              <li key={i} className="flex min-h-12 items-center gap-2">
+                <span className="inline-flex h-[26px] shrink-0 items-center rounded-lg bg-seg px-2 text-[13px] font-extrabold text-ink2">{RELATION_LABEL[g.relation]}</span>
+                <a href={`tel:${g.phone}`} className="min-w-0 flex-1 truncate text-[16px] font-bold text-pri underline-offset-2 hover:underline">
+                  {formatPhone(g.phone)}
+                </a>
+                <button type="button" onClick={() => makePrimary(i)} aria-pressed={g.isPrimary} aria-label={g.isPrimary ? '기본 연락처' : '기본 연락처로 바꾸기'} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl ${g.isPrimary ? 'text-brand' : 'text-ink3 hover:bg-hover'}`}>
+                  <StarIcon className="h-5 w-5" filled={g.isPrimary} />
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
-      </Card>
+      </section>
 
-      <BasicInfo s={s} onEdit={() => setEditing(true)} />
+      <h2 className="mt-4 mb-2 text-[13px] font-extrabold text-ink2">다니는 반</h2>
+      <section className="rounded-box border border-line bg-surface px-4">
+        {mine.length === 0 ? (
+          <p className="py-3.5 text-[15px] text-ink2">다니는 반이 없어요.</p>
+        ) : (
+          <ul className="divide-y divide-line2">
+            {mine.map(({ e, c }) => (
+              <li key={e.id} className="flex min-h-12 items-center gap-1">
+                <button type="button" onClick={() => navigate(`/roster/class/${c.id}`)} className="min-w-0 flex-1 truncate text-left text-[15px] font-bold">
+                  {classDisplayName(c, today)}
+                  {!enrollmentCovers(e, today) && <span className="ml-1 text-[13px] font-normal text-ink2">{e.startDate.slice(5).replace('-', '/')}부터</span>}
+                </button>
+                <Button variant="ghost" className="shrink-0 px-2.5 text-[14px] !text-danger" onClick={() => setRemoveClassId(c.id)}>
+                  빼기
+                </Button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <Button className="mb-3 flex w-full items-center justify-center gap-1" onClick={() => setAdding(true)}>
+          <PlusIcon className="h-[18px] w-[18px]" /> 반 하나 더
+        </Button>
+      </section>
 
-      <Card title="반 이력">
-        <div className="mb-3 flex gap-2">
-          <Button variant="primary" className="flex-1" onClick={() => setEnrolling(true)}>
-            {cur ? '반 이동' : '반 배정'}
-          </Button>
-          {cur && (
-            <Button className="flex-1" onClick={() => setUnenrolling(true)}>
-              반에서 빼기
-            </Button>
-          )}
-        </div>
-        <ClassHistory studentId={s.id} />
-      </Card>
-
-      <Counseling student={s} />
-      <LearnedSection studentId={s.id} />
-      <DeleteStudent student={s} />
+      <div className="mt-4 space-y-4">
+        <Counseling student={s} />
+        <LearnedSection studentId={s.id} />
+        <DeleteStudent student={s} />
+      </div>
 
       {editing && (
         <StudentForm
@@ -116,8 +149,8 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
           }}
         />
       )}
-      {enrolling && <EnrollSheet studentId={s.id} onClose={() => setEnrolling(false)} />}
-      {unenrolling && cur && <UnenrollDialog studentId={s.id} classId={cur.classId} onClose={() => setUnenrolling(false)} />}
+      {adding && <EnrollSheet studentId={s.id} keepOthers onClose={() => setAdding(false)} />}
+      {removeClassId && <UnenrollDialog studentId={s.id} classId={removeClassId} onClose={() => setRemoveClassId(null)} />}
     </div>
   );
 }
@@ -145,97 +178,6 @@ export function UnenrollDialog({ studentId, classId, onClose }: { studentId: str
         await mutate(planUnenroll(roster, studentId, classId, date), '반에서 뺐어요');
       }}
     />
-  );
-}
-
-function BasicInfo({ s, onEdit }: { s: StudentRow; onEdit: () => void }) {
-  const { roster } = useRoster();
-  const today = todayStr();
-  const sibs = siblingsOf(roster, s.id)
-    .map((id) => roster.students.find((x) => x.id === id))
-    .filter((x): x is StudentRow => Boolean(x));
-  const avail = Object.entries(s.availability)
-    .map(([wd, t]) => `${WEEKDAY_NAMES[Number(wd)]}${t ? ` ${t} 이후` : ''}`)
-    .join(', ');
-  const rows: [string, ReactNode][] = [
-    ['성별', s.gender === 'M' ? '남' : s.gender === 'F' ? '여' : null],
-    ['생일', s.birthday],
-    ['학년', s.gradeAdjust ? `${studentGradeLabel(s, today)} (보정 ${s.gradeAdjust > 0 ? '+1' : '-1'})` : null],
-    ['학교', s.school],
-    ['부르는 이름', <CallNameInput key="cn" student={s} className="min-h-11 py-1" />],
-    ['카톡 검색어', s.kakaoSearch || <span className="text-ink3">{s.name} (이름)</span>],
-    ...s.guardians.map(
-      (g, i) =>
-        [
-          `학부모 ${i + 1}`,
-          <a key={i} href={`tel:${g.phone}`} className="text-pri underline">
-            {g.name ? `${g.name}(${RELATION_LABEL[g.relation]})` : RELATION_LABEL[g.relation]} {formatPhone(g.phone)}
-            {g.isPrimary ? ' · 대표' : ''}
-          </a>,
-        ] as [string, ReactNode],
-    ),
-    ['학생 연락처', s.studentPhone ? <a href={`tel:${s.studentPhone}`} className="text-pri underline">{formatPhone(s.studentPhone)}</a> : null],
-    ['주소', s.address],
-    ['등록일', s.registeredOn],
-    ['첫 수업일', s.firstClassOn],
-    ['휴원', s.status === 'paused' ? `${s.statusFrom ?? ''} ~ ${s.statusTo ?? ''}` : null],
-    ['퇴원', s.status === 'left' ? `${s.statusFrom ?? ''} ${s.leaveReason ?? ''}` : null],
-    ['가능 시간', avail || null],
-    [
-      '형제자매',
-      sibs.length
-        ? sibs.map((x) => (
-            <button key={x.id} type="button" className="mr-2 text-pri underline" onClick={() => navigate(`/roster/student/${x.id}`)}>
-              {x.name}
-            </button>
-          ))
-        : null,
-    ],
-  ];
-  return (
-    <Card
-      title={
-        <span className="flex items-center justify-between">
-          기본 정보 <Button onClick={onEdit}>정보 수정</Button>
-        </span>
-      }
-    >
-      <dl className="grid grid-cols-[6rem_1fr] gap-x-3 gap-y-2 text-base">
-        {rows
-          .filter(([, v]) => v !== null && v !== '' && v !== undefined)
-          .map(([k, v]) => (
-            <div key={k} className="contents">
-              <dt className="text-ink3">{k}</dt>
-              <dd className="min-w-0 break-words">{v}</dd>
-            </div>
-          ))}
-      </dl>
-      {!s.birthday && s.gradeCode === null && <p className="mt-2 text-sm text-ink3">학년이 비어 있어요.</p>}
-    </Card>
-  );
-}
-
-function ClassHistory({ studentId }: { studentId: string }) {
-  const { roster } = useRoster();
-  const today = todayStr();
-  const list = roster.enrollments.filter((e) => e.studentId === studentId).sort((a, b) => b.startDate.localeCompare(a.startDate));
-  if (list.length === 0) return <p className="text-base text-ink3">아직 배정 기록이 없어요.</p>;
-  return (
-    <ul className="divide-y divide-line2">
-      {list.map((e) => {
-        const c = roster.classes.find((x) => x.id === e.classId);
-        return (
-          <li key={e.id} className="py-2">
-            <button type="button" className="text-left text-base font-medium text-ink" onClick={() => c && navigate(`/roster/class/${c.id}`)}>
-              {c ? classDisplayName(c, today) : '(삭제된 반)'}
-            </button>
-            <div className="text-sm text-ink3">
-              {e.startDate} ~ {e.endDate ?? '현재'}
-            </div>
-          </li>
-        );
-      })}
-    </ul>
   );
 }
 
@@ -348,7 +290,7 @@ function DeleteStudent({ student }: { student: StudentRow }) {
       <Button variant="ghost" className="w-full text-danger" onClick={() => setStep(1)}>
         개인정보 완전 삭제
       </Button>
-      <p className="mt-1 text-center text-sm text-ink3">그만둔 학생은 보통 [정보 수정]에서 퇴원으로 바꿔요(기록 보존).</p>
+      <p className="mt-1 text-center text-sm text-ink3">그만둔 학생은 보통 [정보 고치기]에서 퇴원으로 바꿔요(기록 보존).</p>
       {step === 1 && (
         <ConfirmDialog
           title="완전히 삭제할까요?"

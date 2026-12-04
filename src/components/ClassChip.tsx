@@ -7,6 +7,10 @@ export function gradeTone(gradeCode: number | null | undefined): 'g0' | 'g1' | '
   return gradeCode === 6 ? 'g0' : gradeCode === 7 ? 'g1' : gradeCode === 8 ? 'g2' : gradeCode === 9 ? 'g3' : 'gx';
 }
 
+/** 학년 색 클래스(시간표 블록·문구 카드 머리 등에서 같이 쓴다) */
+export const TONE_HEAD: Record<string, string> = { g0: 'bg-g0', g1: 'bg-g1', g2: 'bg-g2', g3: 'bg-g3', gx: 'bg-gx' };
+export const TONE_EDGE: Record<string, string> = { g0: 'border-g0-edge', g1: 'border-g1-edge', g2: 'border-g2-edge', g3: 'border-g3-edge', gx: 'border-gx-edge' };
+
 const TONE: Record<string, string> = {
   g0: 'bg-g0 border-g0-edge',
   g1: 'bg-g1 border-g1-edge',

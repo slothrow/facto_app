@@ -1,6 +1,6 @@
 // 설정 탭. SPEC 8.3.
 import { format } from 'date-fns';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import {
   addCustomHoliday,
@@ -12,9 +12,12 @@ import {
   upsertClosure,
 } from '../../app/mutations.ts';
 import { ClosureForm } from '../../components/ClosureForm.tsx';
+import { ChevronLeft, ChevronRight } from '../../components/icons.tsx';
 import { PageHeader } from '../../components/PageHeader.tsx';
 import { BottomSheet, Button, Card, ConfirmDialog, Field, Toggle, WeekdayPicker, inputClass } from '../../components/ui.tsx';
 import { MeSection } from '../dev/MeSection.tsx';
+import { useMe } from '../dev/useMe.ts';
+import { navigate } from '../../app/router.ts';
 import { builtInHolidays } from '../../data/holidays/index.ts';
 import { createSeedAppData } from '../../data/seedAppData.ts';
 import { weekdayOf } from '../../engine/dates.ts';
@@ -30,9 +33,6 @@ import { NoticeEditor } from '../export/NoticeEditor.tsx';
 import { cleanItems, noticeEqual, noticeOf, serializeNotice } from '../../engine/notice.ts';
 import { CurriculumSettingsSection } from '../curriculum/CurriculumSettingsSection.tsx';
 import { HoursSection } from './HoursSection.tsx';
-import { TaskRulesSection } from './TaskRulesSection.tsx';
-import { TemplatesSection } from './TemplatesSection.tsx';
-import { remindersOn } from '../todos/todoModel.ts';
 
 /** 예전 백업에 없으면 지금 데이터를 남기는 항목 */
 const KEEP_IF_MISSING = ['briefingTexts', 'personalBriefingTexts', 'tasks', 'taskStates', 'taskTemplates', 'todos', 'kidTimetables', 'kidCategories', 'kidActivities', 'kidBlocks', 'kidHomeworks', 'kidHomeworkChecks', 'devRequests', 'devRequestComments', 'kidBlockItems', 'kidWeekendItems'] as const;
@@ -40,40 +40,133 @@ const KEEP_IF_MISSING = ['briefingTexts', 'personalBriefingTexts', 'tasks', 'tas
 const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 const withDay = (date: string) => `${date.slice(0, 4)}.${md(date)} (${WEEKDAY_NAMES[weekdayOf(date)]})`;
 
-export function SettingsPage(_props: { params?: string[] } = {}) {
+// ---------------------------------------------------------------
+// 설정 탭(PROMPTS_19, 시안 v2 5장): 묶음 순서 = 탭 순서. 줄을 누르면 들어가서 고친다(‹ 뒤로). 각 탭의 ⚙는 같은 묶음 화면을 연다.
+//   #/settings                → 묶음 목록
+//   #/settings/briefing       → 교육과정 · 부르는 이름   (브리핑 ⚙)
+//   #/settings/roster         → 하린 시간표 · 운영 요일·수업 시간 · 반 편성·진도 가져오기   (시간표 ⚙)
+//   #/settings/dev            → 내 이름·역할
+//   #/settings/academy        → 공부방 정보 · 계정 · 백업
+//   #/plan/settings           → 공휴일·휴원·행사 · 요일반 시작점·안내 달력 문구   (체험/보강 ⚙)
+// ---------------------------------------------------------------
+
+const BackHeader = ({ title }: { title: string }) => (
+  <header className="mb-2 flex min-h-11 items-center gap-1">
+    <button type="button" onClick={() => navigate('/settings')} aria-label="설정으로 돌아가기" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-ctl text-ink2 hover:bg-hover">
+      <ChevronLeft className="h-[22px] w-[22px]" />
+    </button>
+    <h1 className="text-[24px] font-extrabold tracking-[-0.4px]">{title}</h1>
+  </header>
+);
+
+export function SettingsPage({ params = [] }: { params?: string[] }) {
+  const [group] = params;
+  if (group === 'briefing')
+    return (
+      <div>
+        <BackHeader title="브리핑 설정" />
+        <div className="space-y-4">
+          <CurriculumSettingsSection />
+          <CallNamesSection />
+        </div>
+      </div>
+    );
+  if (group === 'roster') return <RosterSettings />;
+  if (group === 'dev')
+    return (
+      <div>
+        <BackHeader title="앱개선 설정" />
+        <MeSection />
+      </div>
+    );
+  if (group === 'academy')
+    return (
+      <div>
+        <BackHeader title="공부방 · 계정" />
+        <div className="space-y-4">
+          <AcademySection />
+          <AccountSection />
+          <DataSection />
+        </div>
+      </div>
+    );
+  return <SettingsHome />;
+}
+
+function RosterSettings() {
   return (
     <div>
-      <PageHeader title="설정" />
+      <BackHeader title="시간표 설정" />
       <div className="space-y-4">
-      <MeSection />
-      <AcademySection />
-      <OperatingDaysSection />
-      <HoursSection />
-      <AnchorsSection />
-      <HolidaysSection />
-      <ClosuresSection kind="closed" />
-      <ClosuresSection kind="event" />
-      <NoticeSection />
-      <ThresholdSection />
-      <CurriculumSettingsSection />
-      <CallNamesSection />
-      {/* 예전 할 일 알림은 보관 중(26단계). settings.features.reminders = true일 때만 보인다 */}
-      <RemindersSettings />
-      <DataSection />
-      <AccountSection />
+        <ListGroup>
+          <SettingsRow title="하린 시간표" summary="가족용 화면" onClick={() => navigate('/harin')} />
+          <SettingsRow title="반 편성 시뮬레이터" summary="시안에서 반을 옮기고 합쳐 봐요" onClick={() => navigate('/roster/sim')} />
+          <SettingsRow title="진도 가져오기" summary="엑셀 표를 붙여넣어요" onClick={() => navigate('/roster/progress-import')} />
+          <SettingsRow title="학생 가져오기" summary="엑셀 표를 붙여넣어요" onClick={() => navigate('/roster/students/import')} />
+        </ListGroup>
+        <OperatingDaysSection />
+        <HoursSection />
       </div>
     </div>
   );
 }
 
-function RemindersSettings() {
-  const { data } = useAppData();
-  if (!remindersOn(data.settings)) return null;
+function ListGroup({ children }: { children: ReactNode }) {
+  return <div className="divide-y divide-line2 overflow-hidden rounded-box border border-line bg-surface">{children}</div>;
+}
+
+function SettingsRow({ title, summary, onClick }: { title: string; summary?: string; onClick: () => void }) {
   return (
-    <>
-      <TaskRulesSection />
-      <TemplatesSection />
-    </>
+    <button type="button" onClick={onClick} className="flex min-h-[58px] w-full items-center gap-3 px-4 py-2 text-left hover:bg-hover">
+      <span className="min-w-0 flex-1">
+        <b className="block text-[15px] font-extrabold">{title}</b>
+        {summary && <span className="block truncate text-[13px] text-ink2">{summary}</span>}
+      </span>
+      <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink3" />
+    </button>
+  );
+}
+
+const Group = ({ title, children }: { title: string; children: ReactNode }) => (
+  <section>
+    <h2 className="mb-2 px-1 text-[13px] font-extrabold text-ink2">{title}</h2>
+    <ListGroup>{children}</ListGroup>
+  </section>
+);
+
+function SettingsHome() {
+  const { data } = useAppData();
+  const { roster } = useRoster();
+  const me = useMe();
+  const closed = data.closures.filter((c) => c.kind === 'closed').length;
+  const events = data.closures.filter((c) => c.kind === 'event').length;
+  const holidays = builtInHolidays.filter((h) => h.date.startsWith(format(new Date(), 'yyyy'))).length + data.customHolidays.filter((h) => h.type === 'add').length;
+  const hours = data.settings.operatingWeekdays.map((w) => WEEKDAY_NAMES[w]).join('');
+  return (
+    <div>
+      <PageHeader title="설정" />
+      <div className="space-y-4">
+        <Group title="체험/보강">
+          <SettingsRow title="공휴일·휴원·행사" summary={`공휴일 ${holidays} · 휴원 ${closed} · 행사 ${events}`} onClick={() => navigate('/plan/settings')} />
+          <SettingsRow title="요일반 시작점 · 안내 달력 문구" onClick={() => navigate('/plan/settings')} />
+        </Group>
+        <Group title="브리핑">
+          <SettingsRow title="문구 관리" summary={`전체 ${roster.briefingTexts.length} · 개인 ${roster.personalBriefingTexts.length}`} onClick={() => navigate('/briefing/texts')} />
+          <SettingsRow title="교육과정 · 부르는 이름" onClick={() => navigate('/settings/briefing')} />
+        </Group>
+        <Group title="시간표">
+          <SettingsRow title="하린 시간표" summary="가족용" onClick={() => navigate('/harin')} />
+          <SettingsRow title="운영 요일 · 수업 시간" summary={`${hours}`} onClick={() => navigate('/settings/roster')} />
+          <SettingsRow title="반 편성 시뮬레이터 · 진도 가져오기" onClick={() => navigate('/settings/roster')} />
+        </Group>
+        <Group title="앱개선">
+          <SettingsRow title="내 이름 · 역할" summary={`${me.name || (me.role === 'developer' ? '개발자' : '원장님')} · ${me.role === 'developer' ? '개발자' : '선생님'}`} onClick={() => navigate('/settings/dev')} />
+        </Group>
+        <Group title="공부방 · 계정">
+          <SettingsRow title="공부방 정보 · 계정 · 백업" onClick={() => navigate('/settings/academy')} />
+        </Group>
+      </div>
+    </div>
   );
 }
 
@@ -349,37 +442,6 @@ export function NoticeSection() {
           void commit(updateSettings(data, { notice: clean, noticeTemplate: serializeNotice(clean) }), '안내 문구를 저장했어요');
           setNotice(clean);
         }}
-      >
-        저장
-      </Button>
-    </Card>
-  );
-}
-
-function ThresholdSection() {
-  const { data, commit } = useAppData();
-  const [value, setValue] = useState(String(data.settings.offsetWarningThreshold));
-  const n = Number(value);
-  const valid = Number.isInteger(n) && n >= 1 && n <= 8;
-  return (
-    <Card title="경고 기준">
-      <Field label="앞섬/밀림이 몇 회 이상이면 경고할까요?">
-        <input
-          type="number"
-          inputMode="numeric"
-          min={1}
-          max={8}
-          className={inputClass}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-      </Field>
-      {!valid && <p className="mt-1 text-sm text-danger">1~8 사이 숫자를 넣어 주세요.</p>}
-      <Button
-        variant="primary"
-        className="mt-2 w-full"
-        disabled={!valid || n === data.settings.offsetWarningThreshold}
-        onClick={() => commit(updateSettings(data, { offsetWarningThreshold: n }))}
       >
         저장
       </Button>

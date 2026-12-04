@@ -170,3 +170,10 @@ export const CloseIcon = ({ className }: P) => (
     <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 );
+
+/** 별(기본 표시). filled면 채운 별 */
+export const StarIcon = ({ className, filled }: P & { filled?: boolean }) => (
+  <svg {...base} className={className} fill={filled ? 'currentColor' : 'none'}>
+    <path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z" />
+  </svg>
+);

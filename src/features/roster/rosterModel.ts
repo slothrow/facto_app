@@ -159,3 +159,53 @@ export function classBadges(roster: RosterData, cls: ClassRow, today: string): C
   if (mismatch) out.push({ kind: 'gradeMismatch', text: '학년 다른 학생' });
   return out;
 }
+
+// ---------------------------------------------------------------
+// 시간표 탭(PROMPTS_19): 맨 아래 숫자 줄, 반 머리줄
+// ---------------------------------------------------------------
+
+/** 시간표 맨 아래 한 줄: "반 16 · 학생 49 · 빈자리 15 · 대기 2". 대기 = 진행 중인 대기자(문의·체험 예약·체험 완료) */
+export function rosterSummary(
+  roster: Pick<RosterData, 'students' | 'enrollments' | 'waitlist'>,
+  classes: Pick<ClassRow, 'id'>[],
+  today: string,
+): { classes: number; students: number; vacancies: number; waiting: number } {
+  const vacancies = classes.reduce((n, c) => n + Math.max(0, CAPACITY - classHeadcount(roster, c.id, today)), 0);
+  const openStages = ['inquiry', 'trial_booked', 'trial_done'];
+  return {
+    classes: classes.length,
+    students: roster.students.filter((s) => studentStatusOn(s, today) === 'active').length,
+    vacancies,
+    waiting: roster.waitlist.filter((w) => openStages.includes(w.stage)).length,
+  };
+}
+
+/** 반 머리줄: 시작 시간("5:40")과 인원("4/4"), 50분이 아니면 아래 작은 "90분 수업" */
+export function classHeaderParts(cls: Pick<ClassRow, 'startTime'>, count: number, minutes: number): { time: string; count: string; long: string | null } {
+  return { time: shortTime(cls.startTime), count: `${count}/${CAPACITY}`, long: minutes !== CLASS_MINUTES ? `${minutes}분 수업` : null };
+}
+
+/** 학생 목록 나누기: 재원 / 휴원 / 퇴원(맨 아래 접힘) */
+export function splitStudentsByStatus(students: StudentRow[], today: string): { active: StudentRow[]; paused: StudentRow[]; left: StudentRow[] } {
+  const byName = (a: StudentRow, b: StudentRow) => a.name.localeCompare(b.name, 'ko');
+  const st = (s: StudentRow) => studentStatusOn(s, today);
+  return {
+    active: students.filter((s) => st(s) === 'active').sort(byName),
+    paused: students.filter((s) => st(s) === 'paused').sort(byName),
+    left: students.filter((s) => st(s) === 'left').sort(byName),
+  };
+}
+
+/** 학생이 지금 다니는 반 요약: "화·목 3:30" (같은 시간이면 요일을 묶는다) */
+export function classSummaryOf(roster: Pick<RosterData, 'enrollments' | 'classes'>, studentId: string, today: string): string {
+  const mine = roster.enrollments
+    .filter((e) => e.studentId === studentId && enrollmentCovers(e, today))
+    .map((e) => roster.classes.find((c) => c.id === e.classId))
+    .filter((c): c is ClassRow => Boolean(c));
+  const byTime = new Map<string, number[]>();
+  for (const c of mine) byTime.set(shortTime(c.startTime), [...(byTime.get(shortTime(c.startTime)) ?? []), c.weekday]);
+  return [...byTime.entries()]
+    .sort((a, b) => toMinutes(a[0].padStart(5, '0')) - toMinutes(b[0].padStart(5, '0')))
+    .map(([t, wds]) => `${[...new Set(wds)].sort().map((w) => WEEKDAY_NAMES[w]).join('·')} ${t}`)
+    .join(' / ');
+}

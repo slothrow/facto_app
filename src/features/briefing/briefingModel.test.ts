@@ -4,7 +4,7 @@ import type { DayCell } from '../../engine/types.ts';
 import { emptyRoster, type ClassRow, type RosterData } from '../../storage/rosterTypes.ts';
 import { blankStudent } from '../roster/students/studentModel.ts';
 import { basicCode } from './basicModel.ts';
-import { cancelSent, classBriefing, defaultClass, kakaoSearchOf, progressCount, recipients, recordSent } from './briefingModel.ts';
+import { cancelSent, classBriefing, defaultClass, kakaoSearchOf, progressCount, recipients, recordSent, unsentClassCount } from './briefingModel.ts';
 
 const cls = (id: string, startTime: string, weekday: 1 | 2 | 3 | 4 | 5 = 2): ClassRow => ({
   id,
@@ -70,24 +70,24 @@ describe('오늘 코드와 문구', () => {
 });
 
 describe('아이 목록', () => {
-  it('명단 − 결석(맨 아래), 추가한 아이, 이미 받은 다른 반 아이도 다시 보인다', () => {
+  it('명단 + 추가한 아이(결석 표시·제외 없음), 이미 받은 다른 반 아이도 다시 보인다', () => {
     const r = base();
     const list = recipients(r, 'c1', DATE, ['d'], ['c1', 'c2']);
     expect(list.map((x) => [x.student.id, x.absent, x.guest])).toEqual([
       ['a', false, false],
+      ['b', false, false],
       ['c', false, false],
       ['d', false, true],
-      ['b', true, false],
     ]);
     // 화면을 새로 열어도(guestIds 없음) 이 반으로 브리핑 받은 다른 반 아이는 남는다
     r.briefings = [{ id: 'x', date: DATE, classId: 'c1', studentId: 'd', code: 'P9-3', textSnapshot: 't', sharedAt: '2027-01-05T08:00:00Z' }];
     expect(recipients(r, 'c1', DATE, [], ['c1', 'c2']).find((x) => x.student.id === 'd')).toMatchObject({ guest: true, sent: { id: 'x' } });
-    expect(progressCount(recipients(r, 'c1', DATE, [], ['c1', 'c2']))).toEqual({ sent: 1, total: 3 });
+    expect(progressCount(recipients(r, 'c1', DATE, [], ['c1', 'c2']))).toEqual({ sent: 1, total: 4 });
   });
-  it('같은 날 수업 오는 형제가 있으면 형제 표시(결석한 형제는 제외)', () => {
+  it('같은 날 수업 오는 형제가 있으면 형제 표시', () => {
     const r = { ...base(), siblings: [{ studentId: 'a', siblingId: 'd' }, { studentId: 'b', siblingId: 'c' }] };
     const list = recipients(r, 'c1', DATE, [], ['c1', 'c2']);
-    expect(Object.fromEntries(list.map((x) => [x.student.id, x.sibling]))).toEqual({ a: true, c: false, b: true });
+    expect(Object.fromEntries(list.map((x) => [x.student.id, x.sibling]))).toEqual({ a: true, c: true, b: true });
   });
 });
 
@@ -110,8 +110,8 @@ describe('보낸 기록', () => {
     expect(mine).toMatchObject({ kind: 'personal', textSnapshot: '하솜이는 오늘' });
     r.briefings = [whole, mine];
     const list = recipients(r, 'c1', DATE, [], ['c1']);
-    expect(progressCount(list)).toEqual({ sent: 1, total: 2 });
-    expect(progressCount(list, 'personal')).toEqual({ sent: 1, total: 2 });
+    expect(progressCount(list)).toEqual({ sent: 1, total: 3 });
+    expect(progressCount(list, 'personal')).toEqual({ sent: 1, total: 3 });
     expect(list.find((x) => x.student.id === 'a')).toMatchObject({ sent: { id: whole.id }, personalSent: { id: mine.id } });
   });
   it('예전 기록(kind 없음)은 전체브리핑으로 본다', () => {
@@ -119,11 +119,11 @@ describe('보낸 기록', () => {
     const a = recipients(r, 'c1', DATE, [], ['c1']).find((x) => x.student.id === 'a');
     expect(a).toMatchObject({ sent: { id: 'old' }, personalSent: null });
   });
-  it('개인브리핑 명단(SPEC_personal 8장): 결석 아이는 보낼 대상에서 빠지고, [+ 아이 추가] 아이는 들어간다', () => {
+  it('개인브리핑 명단: 명단 전부 + [+ 아이 추가] 아이가 보낼 대상', () => {
     const r = base();
     const list = recipients(r, 'c1', DATE, ['d'], ['c1', 'c2']);
-    const targets = list.filter((x) => !x.absent).map((x) => x.student.id);
-    expect(targets).toEqual(['a', 'c', 'd']);
+    const targets = list.map((x) => x.student.id);
+    expect(targets).toEqual(['a', 'b', 'c', 'd']);
     // 다른 반 아이가 이 반으로 개인브리핑만 받았어도 다음에 열면 남아 있다
     r.briefings = [{ id: 'p', date: DATE, classId: 'c1', studentId: 'd', kind: 'personal', code: 'P9-3', textSnapshot: 't', sharedAt: '2027-01-05T08:00:00Z' }];
     expect(recipients(r, 'c1', DATE, [], ['c1']).find((x) => x.student.id === 'd')).toMatchObject({ guest: true, sent: null, personalSent: { id: 'p' } });
@@ -135,7 +135,7 @@ describe('보낸 기록', () => {
 });
 
 describe('결석 보강으로 저장된 아이(classGuests)', () => {
-  it('그날 그 반 목록에만 보강 학생으로 들어가고, 그 아이도 결석 표시가 된다', () => {
+  it('그날 그 반 목록에만 보강 학생으로 들어간다', () => {
     const r = { ...base(), classGuests: [{ date: DATE, classId: 'c2', studentId: 'a' }] };
     const list = recipients(r, 'c2', DATE, [], ['c1', 'c2']);
     expect(list.map((x) => [x.student.id, x.guest])).toEqual([
@@ -145,11 +145,32 @@ describe('결석 보강으로 저장된 아이(classGuests)', () => {
     // 다른 날·다른 반에는 없다
     expect(recipients(r, 'c2', '2027-01-12', [], ['c2']).map((x) => x.student.id)).toEqual(['d']);
     expect(recipients(r, 'c1', DATE, [], ['c1']).map((x) => x.guest)).not.toContain(true);
-    // 보강 온 아이를 그 반에서 결석으로 표시하면 맨 아래로 간다
-    const off = { ...r, absences: [...r.absences, { date: DATE, classId: 'c2', studentId: 'a' }] };
-    expect(recipients(off, 'c2', DATE, [], ['c2']).map((x) => [x.student.id, x.absent])).toEqual([
-      ['d', false],
-      ['a', true],
-    ]);
+  });
+});
+
+describe('브리핑 탭 숫자(끝난 반 중 덜 보낸 반)', () => {
+  const day = (id: string, startTime: string): ClassRow => ({ ...cls(id, startTime) });
+  const sentRow = (classId: string, studentId: string, kind?: 'personal') => ({ id: `${classId}${studentId}${kind ?? ''}`, date: DATE, classId, studentId, kind, code: 'P9-3', textSnapshot: 't', sharedAt: '2027-01-05T08:00:00Z' });
+
+  it('아직 안 끝난 반은 세지 않는다(시작 + 수업 길이가 지나야 함)', () => {
+    const r = base();
+    const classes = [day('c1', '15:30')];
+    // c1은 15:30 시작 50분 → 16:20 끝
+    expect(unsentClassCount(r, classes, DATE, 16 * 60 + 19)).toBe(0);
+    expect(unsentClassCount(r, classes, DATE, 16 * 60 + 20)).toBe(1);
+  });
+
+  it('전체·개인 어느 한쪽이라도 덜 보냈으면 센다. 둘 다 다 보내면 0', () => {
+    const r = base();
+    const ids = ['a', 'b', 'c'];
+    r.briefings = ids.map((id) => sentRow('c1', id));
+    expect(unsentClassCount(r, [day('c1', '15:30')], DATE, 18 * 60)).toBe(1); // 개인 아직
+    r.briefings = [...ids.map((id) => sentRow('c1', id)), ...ids.map((id) => sentRow('c1', id, 'personal'))];
+    expect(unsentClassCount(r, [day('c1', '15:30')], DATE, 18 * 60)).toBe(0);
+  });
+
+  it('수업이 없는 날(반 없음)과 학생 없는 반은 0', () => {
+    expect(unsentClassCount(base(), [], DATE, 20 * 60)).toBe(0);
+    expect(unsentClassCount({ ...base(), enrollments: [] }, [day('c1', '15:30')], DATE, 20 * 60)).toBe(0);
   });
 });

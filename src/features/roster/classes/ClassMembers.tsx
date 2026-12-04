@@ -1,16 +1,18 @@
-// 반 상세의 현재 명단: 학생 추가·이동·빼기. 예정된 배정(다음 달부터 올 학생)도 따로 보여 준다.
+// 반 시트의 학생 목록: 이름 + [반 옮기기 · 빼기], 이름을 누르면 학생 정보. [＋ 학생 넣기](이미 다른 반에 있는 학생도 가능) [＋ 새 학생].
+// 들어올 예정인 배정(다음 달부터 올 학생)도 따로 보여 준다.
 import { useState } from 'react';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
-import { Button, BottomSheet, Card, inputClass } from '../../../components/ui.tsx';
+import { NameParts } from '../../../components/NameParts.tsx';
+import { PlusIcon } from '../../../components/icons.tsx';
+import { BottomSheet, Button, inputClass } from '../../../components/ui.tsx';
 import { isClassActive } from '../../../engine/classTime.ts';
 import type { ClassRow, StudentRow } from '../../../storage/rosterTypes.ts';
 import { EnrollSheet } from '../students/EnrollSheet.tsx';
 import { QuickAddSheet } from '../students/QuickAddSheet.tsx';
 import { UnenrollDialog } from '../students/StudentCard.tsx';
 import { matchesName } from '../students/studentModel.ts';
-import { waitlistMatchesForClass } from '../waitlist/waitlistModel.ts';
-import { classDisplayName, classMembersOn, currentEnrollment, studentGradeLabel } from '../rosterModel.ts';
+import { classDisplayName, classMembersOn, classSummaryOf } from '../rosterModel.ts';
 
 export function ClassMembers({ cls }: { cls: ClassRow }) {
   const { roster } = useRoster();
@@ -20,10 +22,7 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
     .filter((e) => e.classId === cls.id && e.startDate > today)
     .map((e) => ({ e, s: roster.students.find((s) => s.id === e.studentId) }))
     .filter((x): x is { e: (typeof x)['e']; s: StudentRow } => Boolean(x.s && x.s.status !== 'left'));
-  const leaving = new Map(
-    roster.enrollments.filter((e) => e.classId === cls.id && e.endDate && e.endDate >= today).map((e) => [e.studentId, e.endDate!]),
-  );
-  const waiting = waitlistMatchesForClass(roster, cls, today);
+  const leaving = new Map(roster.enrollments.filter((e) => e.classId === cls.id && e.endDate && e.endDate >= today).map((e) => [e.studentId, e.endDate!]));
   const [picking, setPicking] = useState(false);
   const [creating, setCreating] = useState(false);
   const [enrollId, setEnrollId] = useState<string | null>(null);
@@ -32,24 +31,23 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
   const active = isClassActive(cls, today);
 
   return (
-    <Card title={`현재 명단 ${members.length}명`}>
+    <div>
       {members.length === 0 ? (
-        <p className="mb-3 text-base text-ink3">배정된 학생이 없어요.</p>
+        <p className="mb-2 text-[15px] text-ink2">학생이 없어요.</p>
       ) : (
-        <ul className="mb-3 divide-y divide-line2">
+        <ul className="mb-2 divide-y divide-line2">
           {members.map((s) => (
-            <li key={s.id} className="flex items-center gap-2 py-1">
-              <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="flex min-h-12 flex-1 items-center gap-2 text-left text-base">
-                <span className="font-medium">{s.name}</span>
-                <span className="text-ink3">{studentGradeLabel(s, today)}</span>
-                {leaving.has(s.id) && <span className="text-sm text-amber-700">{leaving.get(s.id)}까지</span>}
+            <li key={s.id} className="flex items-center gap-1">
+              <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="flex min-h-12 min-w-0 flex-1 items-center gap-1 text-left">
+                <NameParts name={s.name} size={16} />
+                {leaving.has(s.id) && <span className="text-[13px] text-ink2">{leaving.get(s.id)}까지</span>}
               </button>
               {active && (
                 <>
-                  <Button className="px-3" onClick={() => setMoveId(s.id)}>
-                    이동
+                  <Button variant="ghost" className="shrink-0 px-2.5 text-[14px]" onClick={() => setMoveId(s.id)}>
+                    반 옮기기
                   </Button>
-                  <Button variant="ghost" className="px-3 text-danger" onClick={() => setRemoveId(s.id)}>
+                  <Button variant="ghost" className="shrink-0 px-2.5 text-[14px] !text-danger" onClick={() => setRemoveId(s.id)}>
                     빼기
                   </Button>
                 </>
@@ -60,13 +58,13 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
       )}
 
       {upcoming.length > 0 && (
-        <div className="mb-3">
-          <h3 className="mb-1 text-sm font-semibold text-ink2">들어올 예정</h3>
-          <ul className="space-y-1">
+        <div className="mb-2">
+          <h3 className="mb-1 text-[13px] font-extrabold text-ink2">들어올 예정</h3>
+          <ul>
             {upcoming.map(({ e, s }) => (
               <li key={e.id}>
-                <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="min-h-11 text-left text-base">
-                  {s.name} <span className="text-sm text-ink3">{e.startDate}부터</span>
+                <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="min-h-11 text-left text-[15px]">
+                  <NameParts name={s.name} size={15} /> <span className="text-[13px] text-ink2">{e.startDate.slice(5).replace('-', '/')}부터</span>
                 </button>
               </li>
             ))}
@@ -76,23 +74,13 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
 
       {active && (
         <div className="flex gap-2">
-          <Button variant="primary" className="flex-1" onClick={() => setPicking(true)}>
-            + 학생 넣기
+          <Button className="flex flex-1 items-center justify-center gap-1" onClick={() => setPicking(true)}>
+            <PlusIcon className="h-[18px] w-[18px]" /> 학생 넣기
           </Button>
-          <Button className="flex-1" onClick={() => setCreating(true)}>
-            새 학생 등록
+          <Button className="flex flex-1 items-center justify-center gap-1" onClick={() => setCreating(true)}>
+            <PlusIcon className="h-[18px] w-[18px]" /> 새 학생
           </Button>
         </div>
-      )}
-
-      {waiting.length > 0 && (
-        <button
-          type="button"
-          onClick={() => navigate(`/roster/waitlist/class/${cls.id}`)}
-          className="mt-3 min-h-11 w-full rounded-xl bg-sky-50 px-3 text-left text-base text-sky-900"
-        >
-          이 반에 맞는 대기자 {waiting.length}명 보기 →
-        </button>
       )}
 
       {picking && (
@@ -106,10 +94,11 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
         />
       )}
       {creating && <QuickAddSheet presetClassId={cls.id} onClose={() => setCreating(false)} />}
-      {enrollId && <EnrollSheet studentId={enrollId} presetClassId={cls.id} onClose={() => setEnrollId(null)} />}
-      {moveId && <EnrollSheet studentId={moveId} onClose={() => setMoveId(null)} />}
+      {/* 이미 다른 반에 있는 학생도 넣을 수 있다: 다른 반 배정은 그대로 두고 이 반을 하나 더 */}
+      {enrollId && <EnrollSheet studentId={enrollId} presetClassId={cls.id} keepOthers onClose={() => setEnrollId(null)} />}
+      {moveId && <EnrollSheet studentId={moveId} fromClassId={cls.id} onClose={() => setMoveId(null)} />}
       {removeId && <UnenrollDialog studentId={removeId} classId={cls.id} onClose={() => setRemoveId(null)} />}
-    </Card>
+    </div>
   );
 }
 
@@ -119,28 +108,23 @@ function StudentPicker({ cls, onClose, onPick }: { cls: ClassRow; onClose: () =>
   const [q, setQ] = useState('');
   const list = roster.students
     .filter((s) => s.status !== 'left' && matchesName(s.name, q))
-    .map((s) => {
-      const e = currentEnrollment(roster.enrollments, s.id, today);
-      return { s, e, cur: e ? roster.classes.find((c) => c.id === e.classId) : null };
-    })
-    .filter(({ e }) => e?.classId !== cls.id)
-    // 반 미배정 학생을 먼저
-    .sort((a, b) => Number(Boolean(a.e)) - Number(Boolean(b.e)) || a.s.name.localeCompare(b.s.name, 'ko'));
+    // 이 반에 이미 있는 학생만 뺀다(다른 반에 있어도 넣을 수 있다)
+    .filter((s) => !roster.enrollments.some((e) => e.studentId === s.id && e.classId === cls.id && (!e.endDate || e.endDate >= today)))
+    .sort((a, b) => Number(classSummaryOf(roster, a.id, today) !== '') - Number(classSummaryOf(roster, b.id, today) !== '') || a.name.localeCompare(b.name, 'ko'));
 
   return (
     <BottomSheet title={`${classDisplayName(cls, today)}에 넣을 학생`} onClose={onClose}>
-      <input className={`${inputClass} mb-3`} placeholder="이름 검색 (초성 가능)" value={q} onChange={(e) => setQ(e.target.value)} />
+      <input className={`${inputClass} mb-3`} placeholder="이름 찾기 (초성도 돼요)" value={q} onChange={(e) => setQ(e.target.value)} />
       <ul className="divide-y divide-line2">
-        {list.map(({ s, cur }) => (
+        {list.map((s) => (
           <li key={s.id}>
-            <button type="button" onClick={() => onPick(s.id)} className="flex min-h-12 w-full items-center gap-2 text-left text-base">
-              <span className="font-medium">{s.name}</span>
-              <span className="text-ink3">{studentGradeLabel(s, today)}</span>
-              <span className="ml-auto text-sm text-ink3">{cur ? classDisplayName(cur, today) : '반 미배정'}</span>
+            <button type="button" onClick={() => onPick(s.id)} className="flex min-h-12 w-full items-center gap-2 text-left hover:bg-hover">
+              <NameParts name={s.name} size={16} />
+              <span className="ml-auto text-[13px] text-ink2">{classSummaryOf(roster, s.id, today) || '반 없음'}</span>
             </button>
           </li>
         ))}
-        {list.length === 0 && <li className="py-4 text-center text-ink3">넣을 수 있는 학생이 없어요.</li>}
+        {list.length === 0 && <li className="py-4 text-center text-[15px] text-ink2">넣을 수 있는 학생이 없어요.</li>}
       </ul>
     </BottomSheet>
   );

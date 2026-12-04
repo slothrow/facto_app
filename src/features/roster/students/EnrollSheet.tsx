@@ -13,10 +13,16 @@ import { nextSessionDate, nextWeek1Date, planEnroll } from './studentModel.ts';
 export function EnrollSheet({
   studentId,
   presetClassId,
+  fromClassId,
+  keepOthers,
   onClose,
 }: {
   studentId: string;
   presetClassId?: string;
+  /** 이 반에서 옮긴다(다른 반 배정은 그대로) */
+  fromClassId?: string;
+  /** 다른 반은 그대로 두고 반을 하나 더 넣는다 */
+  keepOthers?: boolean;
   onClose: () => void;
 }) {
   const { data } = useAppData();
@@ -24,14 +30,17 @@ export function EnrollSheet({
   const today = todayStr();
   const student = roster.students.find((s) => s.id === studentId);
   const current = currentEnrollment(roster.enrollments, studentId, today);
-  const classes = roster.classes.filter((c) => isClassActive(c, today) && c.id !== current?.classId).sort(compareClasses);
+  // 이미 다니는 반은 고를 수 없다(같은 반에 두 번 넣지 않는다)
+  const mine = new Set(roster.enrollments.filter((e) => e.studentId === studentId && (!e.endDate || e.endDate >= today)).map((e) => e.classId));
+  const classes = roster.classes.filter((c) => isClassActive(c, today) && !mine.has(c.id)).sort(compareClasses);
+  const moving = Boolean(fromClassId) || (!keepOthers && Boolean(current));
   const [classId, setClassId] = useState(presetClassId ?? classes[0]?.id ?? '');
   const target = roster.classes.find((c) => c.id === classId) ?? null;
 
   const suggested = useMemo(() => {
     if (!target) return today;
-    return (current ? nextWeek1Date(data, target.weekday, today) : nextSessionDate(data, target.weekday, today)) ?? today;
-  }, [data, target, current, today]);
+    return (moving ? nextWeek1Date(data, target.weekday, today) : nextSessionDate(data, target.weekday, today)) ?? today;
+  }, [data, target, moving, today]);
   const [dateEdited, setDateEdited] = useState<string | null>(null);
   const applyDate = dateEdited ?? suggested;
   const [confirmOver, setConfirmOver] = useState(false);
@@ -43,27 +52,27 @@ export function EnrollSheet({
 
   const save = async () => {
     if (!target || blocked) return;
-    const change = planEnroll(roster, studentId, target, applyDate, today);
+    const change = planEnroll(roster, studentId, target, applyDate, today, { fromClassId: fromClassId ?? null, keepOthers });
     // 첫 배정이면 첫 수업일을 제안값으로 채운다
     if (!current && !student.firstClassOn) {
       change.upsert = { ...change.upsert, students: [{ ...student, firstClassOn: applyDate }] };
     }
-    const ok = await mutate(change, current ? '반을 옮겼어요' : '반에 넣었어요');
+    const ok = await mutate(change, moving ? '반을 옮겼어요' : '반에 넣었어요');
     if (ok) onClose();
   };
 
   const currentClass = current ? roster.classes.find((c) => c.id === current.classId) : null;
 
   return (
-    <BottomSheet title={current ? '반 이동' : '반 배정'} onClose={onClose}>
+    <BottomSheet title={moving ? '반 옮기기' : '반에 넣기'} onClose={onClose}>
       <div className="space-y-4">
-        {currentClass && (
-          <p className="text-base text-ink2">
-            지금 반: <b>{classDisplayName(currentClass, today)}</b>
+        {currentClass && moving && (
+          <p className="text-[15px] text-ink2">
+            지금 반: <b>{classDisplayName(roster.classes.find((c) => c.id === fromClassId) ?? currentClass, today)}</b>
           </p>
         )}
         {!presetClassId && (
-          <Field label={current ? '옮길 반' : '반'}>
+          <Field label={moving ? '옮길 반' : '반'}>
             <select className={inputClass} value={classId} onChange={(e) => {
                 setClassId(e.target.value);
                 setDateEdited(null);
@@ -81,17 +90,17 @@ export function EnrollSheet({
             <b>{classDisplayName(target, today)}</b>에 <b>{student.name}</b> 넣기
           </p>
         )}
-        <Field label="적용일" hint={current ? '기본값: 새 반 요일의 다음 달 진도 1주' : '기본값: 그 반의 다음 수업일'}>
+        <Field label="적용일" hint={moving ? '기본값: 새 반 요일의 다음 달 진도 1주' : '기본값: 그 반의 다음 수업일'}>
           <input type="date" className={inputClass} value={applyDate} onChange={(e) => setDateEdited(e.target.value || null)} />
         </Field>
-        {blocked && <p className="rounded-xl bg-danger-soft p-3 text-base text-danger">이 반은 이미 {count}명이라 더 넣을 수 없어요(최대 {CAPACITY_MAX}명).</p>}
+        {blocked && <p className="rounded-ctl bg-danger-soft p-3 text-[15px] text-danger">이 반은 {count}명이라 더 넣을 수 없어요.</p>}
         <Button
           variant="primary"
           className="w-full"
           disabled={!target || blocked}
           onClick={() => (after > CAPACITY ? setConfirmOver(true) : save())}
         >
-          {current ? '옮기기' : '넣기'}
+          {moving ? '옮기기' : '넣기'}
         </Button>
       </div>
       {confirmOver && (

@@ -3,6 +3,7 @@ import { navigate, redirectFor, useHashRoute } from './app/router.ts';
 import { useEffect } from 'react';
 import { useRoster } from './app/RosterContext.tsx';
 import { useDevBadge } from './features/dev/devSeen.ts';
+import { useBriefingBadge } from './features/briefing/useBriefingBadge.ts';
 import { useMe } from './features/dev/useMe.ts';
 import { TABS } from './app/tabs.tsx';
 import { helpFor } from './app/help.ts';
@@ -53,7 +54,7 @@ function Shell() {
   const me = useMe();
   const tab = TABS.find((t) => t.id === tabId) ?? TABS[0];
   const help = helpFor(tab.id, tab.id === tabId ? params : []);
-  const badges: Record<string, number> = { dev: useDevBadge(roster, me.role) };
+  const badges: Record<string, number> = { dev: useDevBadge(roster, me.role), briefing: useBriefingBadge() };
 
   // 예전 주소(할 일·출석·토요보강 등)는 새 화면으로 옮긴다
   const moved = redirectFor(segments);

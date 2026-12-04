@@ -9,13 +9,13 @@ import { NAME_SLOT, callNameOf } from '../../engine/personalBriefing.ts';
 import type { BriefingRow, StudentRow } from '../../storage/rosterTypes.ts';
 import { classesOnDate } from '../attendance/attendanceModel.ts';
 import { curriculumOf } from '../curriculum/curriculumModel.ts';
-import { studentGradeLabel } from '../roster/rosterModel.ts';
 import type { PanelProps } from './BriefingHome.tsx';
 import { cancelSent, classBriefing, recipients, recordSent, type Recipient } from './briefingModel.ts';
 import { CallNameInput } from './CallNameInput.tsx';
 import { CodeCard } from './CodeCard.tsx';
 import { GuestSheet } from './GuestSheet.tsx';
 import { cardStatus, loadLocalCards, personalText, saveLocalCards, type LocalCard, type LocalCards } from './personalModel.ts';
+import { NameParts } from '../../components/NameParts.tsx';
 import { Badges, SentMark } from './RecipientBits.tsx';
 import { TextSheet } from './TextsPage.tsx';
 import { TwoStepToggle, useSendFlow, type SendFlow } from './useSendFlow.tsx';
@@ -47,7 +47,7 @@ export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, on
     await mutate(recordSent(roster, date, cls.id, studentId, b.code, text, new Date().toISOString(), 'personal'), '개인브리핑 보냄으로 기록했어요');
   };
 
-  const targets = list.filter((r) => !r.absent);
+  const targets = list;
 
   return (
     <div className="space-y-4">
@@ -78,20 +78,11 @@ export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, on
 
       <Card title={`아이 ${targets.length}명`}>
         <ul className="divide-y divide-line2">
-          {list.map((r) =>
-            r.absent ? (
-              <li key={r.student.id} className="flex min-h-12 items-center gap-2 py-1.5 text-ink3">
-                <span className="flex-1 select-none text-lg font-semibold [-webkit-touch-callout:none]">
-                  {r.student.name}
-                </span>
-                <span className="text-base">결석</span>
-              </li>
-            ) : (
+          {list.map((r) => (
               <PersonalCard
                 key={r.student.id}
                 r={r}
-                date={date}
-                template={hasTemplate ? template : null}
+                  template={hasTemplate ? template : null}
                 local={cards[r.student.id]}
                 flow={flow}
                 onConfirm={(text) => updateCard(r.student.id, { ...cards[r.student.id], confirmedText: text })}
@@ -101,14 +92,12 @@ export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, on
                 onShare={(text) => void flow.share(text, recorder(r.student.id, text))}
                 onCancel={() => r.personalSent && setCanceling(r.personalSent)}
               />
-            ),
-          )}
+            ))}
         </ul>
         <Button className="mt-2 flex w-full items-center justify-center gap-1" onClick={() => setAdding(true)}>
-          <PlusIcon className="h-5 w-5" /> 아이 추가 (보강 등)
+          <PlusIcon className="h-5 w-5" /> 아이 추가
         </Button>
         <TwoStepToggle flow={flow} />
-        <p className="mt-2 text-center text-xs text-ink3">결석은 이름을 길게 눌러 표시해요.</p>
       </Card>
 
       {editingTemplate && b.code && <TextSheet code={b.code} store="personalBriefingTexts" onClose={() => setEditingTemplate(false)} />}
@@ -159,7 +148,6 @@ export function PersonalPanel({ data, roster, cls, date, guests, dayClassIds, on
 
 function PersonalCard({
   r,
-  date,
   template,
   local,
   flow,
@@ -171,7 +159,6 @@ function PersonalCard({
   onCancel,
 }: {
   r: Recipient;
-  date: string;
   template: string | null;
   local: LocalCard | undefined;
   flow: SendFlow;
@@ -191,12 +178,9 @@ function PersonalCard({
   return (
     <li className="space-y-2 py-3">
       <div className="flex flex-wrap items-center gap-x-1 gap-y-1">
-        <span className="select-none text-lg font-semibold [-webkit-touch-callout:none]">
-          {s.name}
-        </span>
-        <span className="text-sm text-ink3">{studentGradeLabel(s, date)}</span>
+        <NameParts name={s.name} size={16} />
         <Badges r={r} />
-        {!r.sent && <span className="rounded-full bg-amber-50 px-2 py-0.5 text-xs font-semibold text-amber-800">전체 아직</span>}
+        {!r.sent && <span className="ml-1.5 rounded-md bg-seg px-1.5 py-0.5 text-[12px] font-bold text-ink2">전체 아직</span>}
         <button
           type="button"
           onClick={onEditName}
