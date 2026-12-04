@@ -1,13 +1,14 @@
-// 공통 UI: 버튼, 바텀시트, 확인 대화상자, 카드, 입력칸.
-// 모바일 기준: 터치 영역 44px 이상(h-11), 기본 글씨 16px.
+// 공통 UI: 버튼, 바텀시트, 확인 대화상자, 카드, 입력칸. 색·글자·둥글기는 docs/academy/DESIGN.md 토큰.
+// 모바일 기준: 누르는 영역 44px 이상(min-h-11), 본문 15px.
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { CloseIcon } from './icons.tsx';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 const VARIANTS: Record<Variant, string> = {
-  primary: 'bg-emerald-700 text-white active:bg-emerald-800 disabled:bg-stone-300',
-  secondary: 'bg-white text-stone-800 border border-stone-300 active:bg-stone-100 disabled:text-stone-400',
-  danger: 'bg-red-600 text-white active:bg-red-700 disabled:bg-stone-300',
-  ghost: 'bg-transparent text-stone-700 active:bg-stone-100',
+  primary: 'bg-pri text-white active:bg-pri-dark disabled:bg-line disabled:text-ink3',
+  secondary: 'bg-surface text-ink border border-line active:bg-hover disabled:text-ink3',
+  danger: 'bg-danger text-white active:opacity-90 disabled:bg-line disabled:text-ink3',
+  ghost: 'bg-transparent text-ink2 active:bg-hover hover:bg-hover',
 };
 
 export function Button({
@@ -19,7 +20,7 @@ export function Button({
     <button
       type="button"
       {...props}
-      className={`min-h-11 rounded-xl px-4 text-base font-medium transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
+      className={`min-h-11 rounded-ctl px-4 text-[15px] font-bold transition-colors disabled:cursor-not-allowed ${VARIANTS[variant]} ${className}`}
     />
   );
 }
@@ -28,10 +29,13 @@ export function BottomSheet({
   title,
   onClose,
   children,
+  right,
 }: {
   title: ReactNode;
   onClose: () => void;
   children: ReactNode;
+  /** 제목 옆(닫기 버튼 앞)에 둘 것 */
+  right?: ReactNode;
 }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -40,19 +44,20 @@ export function BottomSheet({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(17,20,28,.38)]" onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
-        className="max-h-[88vh] w-full max-w-[480px] overflow-y-auto rounded-t-2xl bg-white px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-xl"
+        className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-t-sheet bg-surface px-4 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(16,24,40,.14)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-stone-300" />
-        <div className="mb-3 flex items-center justify-between gap-2">
-          <h2 className="text-lg font-bold">{title}</h2>
-          <Button variant="ghost" onClick={onClose} aria-label="닫기" className="px-3">
-            닫기
-          </Button>
+        <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-[#D6D9DE]" />
+        <div className="mb-3 flex items-center gap-2">
+          <h2 className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-[20px] font-extrabold">{title}</h2>
+          {right}
+          <button type="button" onClick={onClose} aria-label="닫기" className="-mr-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-ctl text-ink2 hover:bg-hover">
+            <CloseIcon className="h-5 w-5" />
+          </button>
         </div>
         {children}
       </div>
@@ -69,23 +74,23 @@ export function ConfirmDialog({
   onCancel,
 }: {
   title: string;
-  body: ReactNode;
+  body?: ReactNode;
   confirmLabel: string;
   danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(17,20,28,.38)] px-4" onClick={onCancel}>
       <div
         role="alertdialog"
         aria-modal="true"
-        className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl"
+        className="w-full max-w-sm rounded-box bg-surface p-5 shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 className="mb-2 text-lg font-bold">{title}</h2>
-        <div className="mb-5 text-base leading-relaxed text-stone-700">{body}</div>
-        <div className="flex justify-end gap-2">
+        <h2 className="mb-1.5 text-[20px] font-extrabold">{title}</h2>
+        {body && <div className="mb-5 text-[15px] text-ink2">{body}</div>}
+        <div className={`flex justify-end gap-2 ${body ? '' : 'mt-4'}`}>
           <Button onClick={onCancel}>취소</Button>
           <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm}>
             {confirmLabel}
@@ -98,22 +103,22 @@ export function ConfirmDialog({
 
 export function Card({ title, children, className = '' }: { title?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={`rounded-2xl border border-stone-200 bg-white p-4 ${className}`}>
-      {title && <h2 className="mb-3 text-base font-bold text-stone-800">{title}</h2>}
+    <section className={`rounded-box border border-line bg-surface p-4 ${className}`}>
+      {title && <h2 className="mb-3 text-[13px] font-extrabold text-ink2">{title}</h2>}
       {children}
     </section>
   );
 }
 
 export const inputClass =
-  'min-h-11 w-full rounded-xl border border-stone-300 bg-white px-3 text-base focus:border-emerald-600 focus:outline-none';
+'min-h-11 w-full rounded-ctl border border-line bg-surface px-3 text-[15px] focus:border-pri focus:outline-none';
 
 export function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-1 block text-sm font-medium text-stone-600">{label}</span>
+      <span className="mb-1 block text-[13px] font-bold text-ink2">{label}</span>
       {children}
-      {hint && <span className="mt-1 block text-sm text-stone-500">{hint}</span>}
+      {hint && <span className="mt-1 block text-[13px] text-ink2">{hint}</span>}
     </label>
   );
 }
@@ -139,8 +144,8 @@ export function WeekdayPicker({
             type="button"
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((v) => v !== wd) : [...value, wd].sort((a, b) => a - b))}
-            className={`h-11 w-11 rounded-full border text-base font-medium ${
-              on ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-white text-stone-700'
+            className={`h-11 w-11 rounded-ctl border text-[15px] font-bold ${
+              on ? 'border-pri bg-pri text-white' : 'border-line bg-surface text-ink2'
             }`}
           >
             {names[wd]}
@@ -150,3 +155,30 @@ export function WeekdayPicker({
     </div>
   );
 }
+
+/** 켜고 끄는 스위치(남색). 누르는 영역 44px */
+export function Toggle({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={on}
+      aria-label={label}
+      disabled={disabled}
+      onClick={() => onChange(!on)}
+      className="flex h-11 w-14 shrink-0 items-center justify-center disabled:opacity-50"
+    >
+      <span className={`flex h-[26px] w-[46px] items-center rounded-[13px] p-[3px] transition-colors ${on ? 'bg-pri' : 'bg-[#C9CDD4]'}`}>
+        <span className={`h-5 w-5 rounded-full bg-white shadow transition-transform ${on ? 'translate-x-5' : ''}`} />
+      </span>
+    </button>
+  );
+}
+
+/** 시트 안 묶음 이름(13/800) */
+export const SectionLabel = ({ children, right }: { children: ReactNode; right?: ReactNode }) => (
+  <div className="mt-4 mb-2 flex items-center justify-between text-[13px] font-extrabold text-ink2">
+    <h3>{children}</h3>
+    {right}
+  </div>
+);

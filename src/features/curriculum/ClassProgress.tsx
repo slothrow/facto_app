@@ -22,30 +22,30 @@ export function ClassProgress({ cls }: { cls: ClassRow }) {
   return (
     <Card title="진도">
       <div className="flex items-baseline gap-2">
-        <span className={`text-2xl font-bold ${now.progress.kind === 'unset' ? 'text-amber-700' : 'text-emerald-800'}`}>
+        <span className={`text-2xl font-bold ${now.progress.kind === 'unset' ? 'text-amber-700' : 'text-pri'}`}>
           {formatProgress(now.progress, settings)}
         </span>
-        {now.session && <span className="text-base text-stone-600">· {courseMonthLabel(now.session.courseMonth)}</span>}
+        {now.session && <span className="text-base text-ink2">· {courseMonthLabel(now.session.courseMonth)}</span>}
       </div>
       {nowCode.kind === 'code' && (
-        <p className="mt-1 text-base text-stone-700">
-          이번 수업 <b className="text-emerald-800">{nowCode.code}</b>
+        <p className="mt-1 text-base text-ink2">
+          이번 수업 <b className="text-pri">{nowCode.code}</b>
         </p>
       )}
-      {now.progress.kind === 'unset' && <p className="mt-1 text-sm text-stone-600">기준점을 넣으면 달 진도마다 단원이 자동으로 올라가요.</p>}
-      {now.progress.kind === 'basic' && <p className="mt-1 text-sm text-stone-600">베이직은 문구 관리 → 베이직 탭에서 날짜별 수업 내용을 미리 적어요.</p>}
+      {now.progress.kind === 'unset' && <p className="mt-1 text-sm text-ink2">기준점을 넣으면 달 진도마다 단원이 자동으로 올라가요.</p>}
+      {now.progress.kind === 'basic' && <p className="mt-1 text-sm text-ink2">베이직은 문구 관리 → 베이직 탭에서 날짜별 수업 내용을 미리 적어요.</p>}
 
-      <h3 className="mt-4 mb-1 text-sm font-semibold text-stone-600">기준점</h3>
+      <h3 className="mt-4 mb-1 text-sm font-semibold text-ink2">기준점</h3>
       {anchors.length === 0 ? (
-        <p className="text-base text-stone-500">아직 없어요.</p>
+        <p className="text-base text-ink3">아직 없어요.</p>
       ) : (
-        <ul className="divide-y divide-stone-100">
+        <ul className="divide-y divide-line2">
           {anchors.map((a) => (
             <li key={a.id}>
-              <button type="button" onClick={() => setEditing(a)} className="flex min-h-11 w-full items-center gap-2 text-left active:bg-stone-50">
-                <span className="text-base text-stone-600">{courseMonthFull(a.courseMonth)}</span>
+              <button type="button" onClick={() => setEditing(a)} className="flex min-h-11 w-full items-center gap-2 text-left active:bg-bg">
+                <span className="text-base text-ink2">{courseMonthFull(a.courseMonth)}</span>
                 <span className="text-base font-semibold">= {formatAnchor(a, settings)}</span>
-                {a.memo && <span className="truncate text-sm text-stone-500">{a.memo}</span>}
+                {a.memo && <span className="truncate text-sm text-ink3">{a.memo}</span>}
               </button>
             </li>
           ))}
@@ -127,7 +127,7 @@ function AnchorForm({
                 type="button"
                 aria-pressed={stage === s}
                 onClick={() => setStage(s)}
-                className={`h-11 rounded-xl border text-base font-semibold ${stage === s ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-white'} ${s === 'basic' ? 'text-sm' : ''}`}
+                className={`h-11 rounded-xl border text-base font-semibold ${stage === s ? 'border-pri bg-pri text-white' : 'border-line bg-white'} ${s === 'basic' ? 'text-sm' : ''}`}
               >
                 {s === 'basic' ? STAGE_NAMES.basic : settings[s].prefix || s}
               </button>
@@ -155,14 +155,14 @@ function AnchorForm({
                   type="button"
                   aria-pressed={unitWeek === w}
                   onClick={() => setUnitWeek(w)}
-                  className={`h-11 rounded-xl border text-base font-semibold ${unitWeek === w ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-white'}`}
+                  className={`h-11 rounded-xl border text-base font-semibold ${unitWeek === w ? 'border-pri bg-pri text-white' : 'border-line bg-white'}`}
                 >
                   {settings[stage].prefix}
                   {unit}-{w}
                 </button>
               ))}
             </div>
-            <p className="mt-2 rounded-xl bg-emerald-50 p-3 text-base text-emerald-900">
+            <p className="mt-2 rounded-xl bg-pri-soft p-3 text-base text-pri">
               {Number(month.slice(5, 7))}월 진도:{' '}
               {([1, 2, 3, 4] as const)
                 .map((w) => {
@@ -178,7 +178,7 @@ function AnchorForm({
             이 반 학년의 기본 단계는 {expected === 'basic' ? STAGE_NAMES.basic : settings[expected].prefix}예요. 맞는지 확인하세요(저장은 돼요).
           </p>
         )}
-        {sameMonth && <p className="rounded-xl bg-stone-100 p-3 text-base">이 달 진도에 기준점이 이미 있어서 그걸 바꿔요.</p>}
+        {sameMonth && <p className="rounded-xl bg-seg p-3 text-base">이 달 진도에 기준점이 이미 있어서 그걸 바꿔요.</p>}
         <Field label="메모 (선택)">
           <input className={inputClass} value={memo} onChange={(e) => setMemo(e.target.value)} />
         </Field>
@@ -186,7 +186,7 @@ function AnchorForm({
           저장
         </Button>
         {initial && (
-          <Button variant="ghost" className="w-full text-red-700" onClick={() => setDeleting(true)}>
+          <Button variant="ghost" className="w-full text-danger" onClick={() => setDeleting(true)}>
             이 기준점 지우기
           </Button>
         )}

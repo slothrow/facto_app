@@ -12,7 +12,7 @@ export function CodeCard({ b, cls, date, children }: { b: ClassBriefing; cls: Cl
   const session = b.result.kind !== 'noSession' ? b.result : null;
   return (
     <Card>
-      <p className="text-base text-stone-600">
+      <p className="text-base text-ink2">
         {formatTimeKo(cls.startTime)} {classGradeLabel(cls, date)}
         {session && <> · {courseMonthLabel(session.courseMonth)} {session.weekNo}주</>}
       </p>
@@ -24,10 +24,10 @@ export function CodeCard({ b, cls, date, children }: { b: ClassBriefing; cls: Cl
           </Button>
         </div>
       ) : b.result.kind === 'done' ? (
-        <p className="mt-2 rounded-xl bg-stone-100 p-3 text-base">이 반은 과정 완료예요(S12 다음). 반 진도에서 기준점을 확인하세요.</p>
+        <p className="mt-2 rounded-xl bg-seg p-3 text-base">이 반은 과정 완료예요(S12 다음). 반 진도에서 기준점을 확인하세요.</p>
       ) : (
         <>
-          <p className="mt-1 text-4xl font-extrabold tracking-tight text-emerald-800">{b.result.kind === 'code' ? b.result.code : STAGE_NAMES.basic}</p>
+          <p className="mt-1 text-4xl font-extrabold tracking-tight text-pri">{b.result.kind === 'code' ? b.result.code : STAGE_NAMES.basic}</p>
           {b.result.kind === 'basic' && <p className="text-lg font-semibold">{b.plan?.title || '(제목 없음)'}</p>}
           {children}
         </>

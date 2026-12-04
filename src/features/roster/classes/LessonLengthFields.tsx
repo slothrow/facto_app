@@ -42,7 +42,7 @@ export function LessonLengthFields({ state, hint }: { state: LessonLengthState; 
           <label className="flex min-h-11 items-center gap-3">
             <input type="checkbox" className="h-6 w-6 accent-violet-700" checked={limited} onChange={(e) => setLimited(e.target.checked)} />
             <span className="text-base">
-              기간 한정 <span className="text-sm text-stone-600">(끝나면 50분으로 자동 복귀)</span>
+              기간 한정 <span className="text-sm text-ink2">(끝나면 50분으로 자동 복귀)</span>
             </span>
           </label>
           {limited && (
@@ -68,12 +68,12 @@ export function LessonLengthFields({ state, hint }: { state: LessonLengthState; 
             </div>
           )}
           {bad && (
-            <p role="alert" className="text-base text-red-700">
+            <p role="alert" className="text-base text-danger">
               끝 수업월이 시작보다 빠를 수 없어요.
             </p>
           )}
           {periodOn && !bad && (
-            <p className="text-sm text-stone-600">
+            <p className="text-sm text-ink2">
               {ymLabel(from)}부터 {ymLabel(to)}까지 {minutes}분, 그 밖은 50분이에요.
             </p>
           )}

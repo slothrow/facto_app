@@ -3,10 +3,9 @@ import { describe, expect, it } from 'vitest';
 import { helpFor } from './help.ts';
 
 const ROUTES: [string, string[], string][] = [
-  ['home', [], '할 일'],
-  ['briefing', [], '수업 후 브리핑'],
+  ['briefing', [], '브리핑'],
   ['briefing', ['texts'], '문구 관리'],
-  ['briefing', ['2026-11-10', 'c', 'personal'], '수업 후 브리핑'],
+  ['briefing', ['2026-11-10', 'c', 'personal'], '브리핑'],
   ['roster', [], '시간표'],
   ['roster', ['classes', 'list'], '시간표'],
   ['roster', ['class', 'x'], '반 상세'],
@@ -19,11 +18,10 @@ const ROUTES: [string, string[], string][] = [
   ['roster', ['sim', 'x'], '시안 고치기'],
   ['roster', ['sim', 'x', 'apply'], '시안 적용'],
   ['roster', ['sim-compare'], '시안 비교'],
-  ['plan', [], '수업 달력'],
-  ['makeup', [], '토요 보강데이'],
-  ['export', [], '안내 달력 만들기'],
-  ['attend', ['2026-11-10'], '출석'],
-  ['attend', ['2026-11-10', 'c'], '반 출석'],
+  ['plan', [], '체험/보강'],
+  ['plan', ['settings'], '체험/보강 설정'],
+  ['export', [], '안내 달력'],
+  ['dev', [], '앱개선'],
   ['settings', [], '설정'],
 ];
 
@@ -33,5 +31,13 @@ describe('helpFor', () => {
     expect(h?.title).toBe(title);
     expect(h!.lines.length).toBeGreaterThan(0);
     expect(h!.lines.length).toBeLessThanOrEqual(5);
+    // 이모지 아이콘 금지
+    expect(h!.lines.join('')).not.toMatch(/\p{Extended_Pictographic}/u);
+  });
+});
+
+describe('없어진 화면', () => {
+  it.each(['home', 'makeup', 'attend'])('%s 도움말은 없다', (tab) => {
+    expect(helpFor(tab, [])).toBeNull();
   });
 });

@@ -1,45 +1,46 @@
-// 화면 맨 아래 간단한 사용법(접기 가능). 접은 상태는 이 기기에 기억한다.
-import { useState } from 'react';
+// 오른쪽 아래 ? 도움말 버튼. 누르면 아래에서 짧은 사용법 시트(3줄 이하, 쉬운 말, 버튼 이름은 굵게).
+import { useState, type ReactNode } from 'react';
 import type { Help } from '../app/help.ts';
+import { HelpIcon } from './icons.tsx';
+import { BottomSheet } from './ui.tsx';
 
-const KEY = 'facto-app:help-collapsed';
-
-const readCollapsed = () => {
-  try {
-    return window.localStorage.getItem(KEY) === '1';
-  } catch {
-    return false;
-  }
-};
+/** "**굵게**" 표시를 글자 굵기로 바꾼다 */
+function rich(line: string): ReactNode[] {
+  return line.split(/(\*\*[^*]+\*\*)/g).map((part, i) =>
+    part.startsWith('**') ? (
+      <b key={i} className="font-extrabold text-ink">
+        {part.slice(2, -2)}
+      </b>
+    ) : (
+      part
+    ),
+  );
+}
 
 export function HelpFooter({ help }: { help: Help }) {
-  const [collapsed, setCollapsed] = useState(readCollapsed);
-  const toggle = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    try {
-      window.localStorage.setItem(KEY, next ? '1' : '0');
-    } catch {
-      /* 저장 못 해도 화면에서는 접힌다 */
-    }
-  };
+  const [open, setOpen] = useState(false);
   return (
-    <section className="mt-8 rounded-2xl border border-dashed border-stone-300 bg-white/60 px-4 py-3 md:max-w-3xl">
-      <button type="button" onClick={toggle} aria-expanded={!collapsed} className="flex min-h-10 w-full items-center gap-2 text-left">
-        <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-stone-200 text-sm font-bold text-stone-700">?</span>
-        <span className="flex-1 text-base font-bold text-stone-700">{help.title} 사용법</span>
-        <span className="text-sm text-stone-500">{collapsed ? '펼치기' : '접기'}</span>
+    <>
+      <button
+        type="button"
+        onClick={() => setOpen(true)}
+        aria-label={`${help.title} 사용법`}
+        className="fixed right-[max(0.875rem,calc(50%-320px+0.875rem))] bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 flex h-11 w-11 items-center justify-center rounded-full border border-line bg-surface text-ink2 shadow-[0_2px_8px_rgba(16,24,40,.1)] hover:bg-hover"
+      >
+        <HelpIcon className="h-5 w-5" />
       </button>
-      {!collapsed && (
-        <ul className="mt-2 space-y-1.5 pl-1 text-[15px] leading-snug text-stone-600">
-          {help.lines.map((l) => (
-            <li key={l} className="flex gap-2">
-              <span className="shrink-0 text-stone-400">·</span>
-              <span>{l}</span>
-            </li>
-          ))}
-        </ul>
+      {open && (
+        <BottomSheet title={`${help.title} 사용법`} onClose={() => setOpen(false)}>
+          <ol className="space-y-2.5 text-[15px] leading-snug text-ink2">
+            {help.lines.map((l, i) => (
+              <li key={l} className="flex gap-2">
+                <span className="w-4 shrink-0 font-bold text-ink3">{i + 1}</span>
+                <span>{rich(l)}</span>
+              </li>
+            ))}
+          </ol>
+        </BottomSheet>
       )}
-    </section>
+    </>
   );
 }

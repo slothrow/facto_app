@@ -1,12 +1,15 @@
 // 달력 만들기 탭. SPEC 8.2.
-import { PlanSwitch } from '../plan/PlanSwitch.tsx';
 import { format } from 'date-fns';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import { scheduleFor } from '../../app/scheduleInput.ts';
-import { AlertIcon } from '../../components/icons.tsx';
-import { Button, Card, Field, inputClass } from '../../components/ui.tsx';
-import { addMonthsYm, monthEnd, monthStart, monthsBetween } from '../../engine/dates.ts';
+import { navigate } from '../../app/router.ts';
+import { confirmMonth, isConfirmedMonth } from '../../app/mutations.ts';
+import { snapshotMonth } from '../../engine/schedule.ts';
+import { DateNav } from '../../components/DateNav.tsx';
+import { AlertIcon, ChevronLeft, ChevronRight } from '../../components/icons.tsx';
+import { BottomSheet, Button, Field, inputClass } from '../../components/ui.tsx';
+import { addMonthsYm, monthEnd, monthStart } from '../../engine/dates.ts';
 import { monthName } from '../../engine/label.ts';
 import type { ExportHistoryRow } from '../../storage/types.ts';
 import {
@@ -24,7 +27,7 @@ import {
   pairOf,
 } from './exportModel.ts';
 import { NoticeEditor } from './NoticeEditor.tsx';
-import { noticeEqual, noticeOf, parseNoticeText, serializeNotice } from '../../engine/notice.ts';
+import { noticeEqual, noticeOf, parseNoticeText, serializeNotice, type NoticeItems } from '../../engine/notice.ts';
 import { downloadBlob, renderPng, shareOrDownload } from './imageExport.ts';
 import { ScaledPreview } from './ScaledPreview.tsx';
 import { Poster } from './Poster.tsx';
@@ -66,6 +69,7 @@ export function ExportPage() {
   const drafts = draftMonthsIn(data, startMonth);
 
   const posterRef = useRef<HTMLDivElement | null>(null);
+  const [editing, setEditing] = useState<null | 'title' | 'highlight' | 'notice' | 'events'>(null);
 
   const record = () =>
     commit(
@@ -110,122 +114,43 @@ export function ExportPage() {
     showToast('지난 문구를 불러왔어요');
   };
 
-  const monthOptions = monthsBetween(addMonthsYm(todayYm, -3), addMonthsYm(todayYm, 12));
+  const last = data.exportHistory[0];
+  const rows: { id: 'title' | 'highlight' | 'notice' | 'events'; label: string; value: string }[] = [
+    { id: 'title', label: '제목', value: title },
+    { id: 'highlight', label: '강조 안내', value: highlight.trim() ? highlight.trim().replace(/\n/g, ' ') : '없음' },
+    { id: 'notice', label: '보강·결제 안내', value: noticeSummary(notice) },
+    { id: 'events', label: '행사 표시', value: periodEvents.length === 0 ? '행사 없음' : `${selectedEvents.size}/${periodEvents.length}개 표시` },
+  ];
+
+  const confirmDrafts = async () => {
+    let next = data;
+    for (const ym of drafts) {
+      if (isConfirmedMonth(next, ym)) continue;
+      const out = scheduleFor(next, { from: monthStart(ym), to: monthEnd(ym) });
+      next = confirmMonth(next, ym, snapshotMonth(out, ym), new Date().toISOString());
+    }
+    await commit(next, `${drafts.map(monthName).join('·')}을 확정했어요`);
+  };
 
   return (
-    <div className="space-y-4">
-      <div className="md:max-w-md">
-        <PlanSwitch active="export" />
-      </div>
-      <h1 className="text-xl font-bold">안내 달력 만들기</h1>
+    <div>
+      <header className="mb-1 flex min-h-11 items-center gap-1">
+        <button type="button" onClick={() => navigate('/plan')} aria-label="체험/보강으로 돌아가기" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-ctl text-ink2 hover:bg-hover">
+          <ChevronLeft className="h-[22px] w-[22px]" />
+        </button>
+        <h1 className="text-[24px] font-extrabold tracking-[-0.4px]">안내 달력</h1>
+      </header>
+      <DateNav title={pairLabel(startMonth)} prevLabel="이전 달" nextLabel="다음 달" onPrev={() => changeStart(addMonthsYm(startMonth, -1))} onNext={() => changeStart(addMonthsYm(startMonth, 1))} />
 
-      {/* 폰: 한 줄(order로 순서 지정) / PC: 왼쪽 미리보기, 오른쪽 기간·문구·기록 */}
-      <div className="flex flex-col gap-4 md:grid md:grid-cols-[minmax(0,1fr)_380px] md:items-start md:gap-6">
-      <div className="contents md:col-start-2 md:row-start-1 md:flex md:flex-col md:gap-4">
-      <Card className="order-1 md:order-none">
-        <Field label="기간(두 달)">
-          <select className={inputClass} value={startMonth} onChange={(e) => changeStart(e.target.value)}>
-            {monthOptions.map((ym) => (
-              <option key={ym} value={ym}>
-                {pairLabel(ym)}
-              </option>
-            ))}
-          </select>
-        </Field>
-        {drafts.length > 0 && (
-          <p className="mt-2 flex items-start gap-1.5 rounded-xl bg-amber-50 p-3 text-base text-amber-900">
-            <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
-            아직 확정되지 않은 달이 있습니다: {drafts.map(monthName).join(', ')}
-          </p>
-        )}
-      </Card>
-
-
-      <Card title="문구" className="order-4 md:order-none">
-        <div className="space-y-3">
-          <Field label="제목">
-            <input
-              className={inputClass}
-              value={title}
-              onChange={(e) => {
-                setTitle(e.target.value);
-                setTitleEdited(true);
-              }}
-            />
-          </Field>
-          <Field label="강조 안내 (이번 안내 공지)" hint="행사, 시간표 조정 등. 비워 두면 표시하지 않습니다.">
-            <textarea
-              className={`${inputClass} min-h-24 py-2 leading-relaxed`}
-              value={highlight}
-              onChange={(e) => setHighlight(e.target.value)}
-              placeholder="예: 1월 4일~8일은 겨울방학입니다."
-            />
-          </Field>
-          <div>
-            <span className="mb-1 block text-sm font-medium text-stone-600">보강·결제 안내 (이번만 수정)</span>
-            <NoticeEditor value={notice} onChange={setNotice} />
-          </div>
-          {!noticeEqual(notice, settingsNotice) && (
-            <Button className="w-full" onClick={() => setNotice(settingsNotice)}>
-              설정의 기본 문구로 되돌리기
-            </Button>
-          )}
+      {drafts.length > 0 && (
+        <div className="mb-2 flex items-center gap-2 rounded-ctl border border-line bg-surface pl-3">
+          <span className="min-w-0 flex-1 text-[15px] font-bold">{drafts.map(monthName).join('·')}이 아직 초안이에요</span>
+          <Button variant="ghost" className="shrink-0 !text-pri" onClick={() => void confirmDrafts()}>
+            확정
+          </Button>
         </div>
-      </Card>
+      )}
 
-      <Card title="행사 표시" className="order-5 md:order-none">
-        {periodEvents.length === 0 ? (
-          <p className="text-stone-500">이 기간에 등록된 행사가 없습니다.</p>
-        ) : (
-          <ul className="space-y-1">
-            {periodEvents.map((e) => (
-              <li key={e.id}>
-                <label className="flex min-h-11 items-center gap-3 text-base">
-                  <input
-                    type="checkbox"
-                    className="h-5 w-5"
-                    checked={selectedEvents.has(e.id)}
-                    onChange={(ev) => {
-                      const next = new Set(selectedEvents);
-                      if (ev.target.checked) next.add(e.id);
-                      else next.delete(e.id);
-                      setSelectedEvents(next);
-                    }}
-                  />
-                  <span>
-                    <span className="text-stone-500">{md(e.startDate)}</span> {e.label}
-                  </span>
-                </label>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card title="내보낸 기록" className="order-6 md:order-none">
-        {data.exportHistory.length === 0 ? (
-          <p className="text-stone-500">아직 없습니다. 이미지를 저장하거나 공유하면 여기에 남습니다.</p>
-        ) : (
-          <ul className="divide-y divide-stone-100">
-            {data.exportHistory.map((h) => (
-              <li key={h.id} className="flex items-center justify-between gap-2 py-2">
-                <span className="min-w-0">
-                  <span className="block truncate font-medium">{h.title}</span>
-                  <span className="text-sm text-stone-500">
-                    {pairLabel(h.startMonth)} · {format(new Date(h.createdAt), 'yyyy.M.d HH:mm')}
-                  </span>
-                </span>
-                <Button className="shrink-0" onClick={() => loadHistory(h)}>
-                  불러오기
-                </Button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-      </div>
-
-      <div className="order-3 space-y-4 md:order-none md:col-start-1 md:row-start-1">
       <ScaledPreview width={POSTER_WIDTH} height={POSTER_HEIGHT}>
         <Poster
           ref={posterRef}
@@ -242,13 +167,25 @@ export function ExportPage() {
       </ScaledPreview>
 
       {overflow && (
-        <p className="flex items-start gap-1.5 rounded-xl bg-red-50 p-3 text-base text-red-800">
+        <p className="mt-2 flex items-start gap-1.5 rounded-ctl bg-danger-soft p-3 text-[15px] text-danger">
           <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
-          내용이 이미지 밖으로 넘칩니다. 강조 안내나 보강·결제 안내 항목을 줄여 보세요.
+          내용이 이미지 밖으로 넘쳐요. 안내 항목을 줄여 보세요.
         </p>
       )}
 
-      <div className="grid grid-cols-2 gap-2">
+      <ul className="mt-3 divide-y divide-line2 overflow-hidden rounded-box border border-line bg-surface">
+        {rows.map((r) => (
+          <li key={r.id}>
+            <button type="button" onClick={() => setEditing(r.id)} className="flex min-h-[54px] w-full items-center gap-3 px-4 text-left hover:bg-hover">
+              <span className="w-[6.5rem] shrink-0 text-[13px] font-extrabold text-ink2">{r.label}</span>
+              <span className="min-w-0 flex-1 truncate text-[15px]">{r.value}</span>
+              <ChevronRight className="h-[18px] w-[18px] shrink-0 text-ink3" />
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-3 grid grid-cols-2 gap-2">
         <Button onClick={() => run('save')} disabled={busy !== null}>
           {busy === 'save' ? '만드는 중…' : '이미지 저장'}
         </Button>
@@ -256,8 +193,83 @@ export function ExportPage() {
           {busy === 'share' ? '만드는 중…' : '공유하기'}
         </Button>
       </div>
-      </div>
-      </div>
+
+      {last && (
+        <div className="mt-3 flex items-center gap-2 text-[13px] text-ink2">
+          <span className="min-w-0 flex-1 truncate">
+            지난번 보낸 것 · {pairLabel(last.startMonth)} · {format(new Date(last.createdAt), 'M/d')}
+          </span>
+          <Button variant="ghost" className="shrink-0" onClick={() => loadHistory(last)}>
+            불러오기
+          </Button>
+        </div>
+      )}
+
+      {editing === 'title' && (
+        <BottomSheet title="제목" onClose={() => setEditing(null)}>
+          <input
+            className={inputClass}
+            value={title}
+            aria-label="제목"
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setTitleEdited(true);
+            }}
+          />
+        </BottomSheet>
+      )}
+      {editing === 'highlight' && (
+        <BottomSheet title="강조 안내" onClose={() => setEditing(null)}>
+          <Field label="행사, 시간표 조정 등" hint="비워 두면 표시하지 않아요.">
+            <textarea className={`${inputClass} min-h-24 py-2 leading-relaxed`} value={highlight} onChange={(e) => setHighlight(e.target.value)} placeholder="예: 1월 4일~8일은 겨울방학입니다." />
+          </Field>
+        </BottomSheet>
+      )}
+      {editing === 'notice' && (
+        <BottomSheet title="보강·결제 안내" onClose={() => setEditing(null)}>
+          <NoticeEditor value={notice} onChange={setNotice} />
+          {!noticeEqual(notice, settingsNotice) && (
+            <Button className="mt-3 w-full" onClick={() => setNotice(settingsNotice)}>
+              기본 문구로 되돌리기
+            </Button>
+          )}
+        </BottomSheet>
+      )}
+      {editing === 'events' && (
+        <BottomSheet title="행사 표시" onClose={() => setEditing(null)}>
+          {periodEvents.length === 0 ? (
+            <p className="text-[15px] text-ink2">이 기간에 등록된 행사가 없어요.</p>
+          ) : (
+            <ul>
+              {periodEvents.map((e) => (
+                <li key={e.id}>
+                  <label className="flex min-h-11 items-center gap-3 text-[15px]">
+                    <input
+                      type="checkbox"
+                      className="h-5 w-5 accent-pri"
+                      checked={selectedEvents.has(e.id)}
+                      onChange={(ev) => {
+                        const next = new Set(selectedEvents);
+                        if (ev.target.checked) next.add(e.id);
+                        else next.delete(e.id);
+                        setSelectedEvents(next);
+                      }}
+                    />
+                    <span>
+                      <span className="text-ink2">{md(e.startDate)}</span> {e.label}
+                    </span>
+                  </label>
+                </li>
+              ))}
+            </ul>
+          )}
+        </BottomSheet>
+      )}
     </div>
   );
+}
+
+/** 보강·결제 안내를 한 줄로("보강 3 · 결제 3") */
+function noticeSummary(n: NoticeItems): string {
+  return `보강 ${n.makeup.length} · 결제 ${n.payment.length}`;
 }

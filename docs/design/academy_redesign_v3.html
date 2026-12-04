@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학사운영 앱 개편 시안 v3</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#FAFAF9;--line:#E7E5E4;--line2:#F1F0EE;--ink:#1C1917;--ink2:#57534E;--ink3:#A8A29E;--acc:#047857;--accs:#ECFDF5;--red:#DC2626;
+--w1:#FFE48A;--w2:#C3E6C9;--w3:#BBDDF3;--w4:#DCD0F4;--trial:#DCEEFB;--trialInk:#1D4E7A;--mkS:#FCE4E2;--mkInk:#9B2C24;
+--g0:#FCE7F3;--g0i:#9D174D;--g1:#FEF3C7;--g1i:#854D0E;--g2:#D1FAE5;--g2i:#065F46;--g3:#DBEAFE;--g3i:#1E40AF}
+*{box-sizing:border-box}
+body{margin:0;background:#E7E3DD;font-family:Pretendard,system-ui,sans-serif;color:var(--ink)}
+.ph{padding:22px 16px 4px;text-align:center}
+.ph h1{margin:0 0 6px;font-size:22px}
+.ph p{margin:0 auto;font-size:13.5px;color:#444;line-height:1.65;max-width:880px}
+h2.sec{max-width:1300px;margin:34px auto 0;padding:0 16px;font-size:19px}
+h2.sec small{display:block;font-size:13px;font-weight:500;color:#555;margin-top:4px;line-height:1.6}
+h3.sub{max-width:1300px;margin:22px auto 0;padding:0 16px;font-size:15.5px;color:#333}
+.stage{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:flex-start;padding:16px}
+.cap{font-size:13px;color:#444;text-align:center;margin-top:8px;line-height:1.55;max-width:390px}
+.note{max-width:1100px;margin:4px auto 0;padding:0 16px;font-size:13.5px;color:#333;line-height:1.7}
+.note ul{margin:4px 0 0;padding-left:20px}
+.box{max-width:1100px;margin:12px auto 0;padding:14px 18px;background:#fff;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,.07);font-size:13.5px;line-height:1.7}
+.box h4{margin:0 0 6px;font-size:15px}
+.box table{width:100%;border-collapse:collapse;font-size:13px}
+.box td,.box th{border-top:1px solid #eee;padding:7px 8px;vertical-align:top;text-align:left}
+.box th{background:#FAFAF9;font-size:12.5px;color:#555}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;margin-bottom:6px;background:var(--acc);color:#fff}
+.tag.n{background:#B45309}
+/* 폰 */
+.phone{width:390px;height:844px;background:var(--bg);border-radius:36px;border:8px solid #222;box-shadow:0 10px 30px rgba(0,0,0,.18);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.body{flex:1;overflow:hidden;padding:14px 14px 0;position:relative}
+.tabbar{height:66px;border-top:1px solid var(--line);background:#fff;display:flex;flex-shrink:0}
+.tabbar b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:600;color:#8A847E;position:relative}
+.tabbar b i{font-style:normal;font-size:20px;line-height:1;filter:grayscale(1);opacity:.75}
+.tabbar b.on{color:var(--acc)}.tabbar b.on i{filter:none;opacity:1}
+.tabbar .bdg{position:absolute;top:8px;right:calc(50% - 20px);background:var(--red);color:#fff;font-size:10px;font-weight:800;border-radius:999px;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.hd{display:flex;align-items:center;gap:6px;height:40px;margin-bottom:6px}
+.hd h3{margin:0;font-size:22px;font-weight:800;flex:1;letter-spacing:-.3px}
+.hbtn{height:36px;padding:0 12px;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;font-size:14px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.gear{width:36px;height:36px;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:17px}
+.nav{display:flex;align-items:center;gap:4px;margin-bottom:10px}
+.nav .ar{width:34px;height:36px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--ink2)}
+.nav .t{flex:1;text-align:center;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.state{height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:3px}
+.state.draft{background:#F1F0EE;color:var(--ink2);border:1px dashed #CFC9C2}
+.state.ok{background:var(--accs);color:var(--acc)}
+.nav .today{height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:700;color:var(--ink2);display:flex;align-items:center}
+.seg{display:flex;background:#EFEDEA;border-radius:12px;padding:3px;margin-bottom:10px}
+.seg b{flex:1;height:36px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:14.5px;font-weight:700;color:var(--ink2)}
+.seg b.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.grp{font-size:12.5px;font-weight:700;color:var(--ink3);margin:14px 4px 6px;display:flex;justify-content:space-between}
+.row{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 14px;border-top:1px solid var(--line2)}
+.row:first-child{border-top:none}
+.row .lb{flex:1;min-width:0}
+.row .lb b{display:block;font-size:15px;font-weight:650}
+.row .lb span{display:block;font-size:12.5px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .ch{color:#C9C3BC;font-size:20px}
+.row .v{font-size:14px;color:var(--ink2)}
+.tile{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;background:#F3F1EE}
+.btn{height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.btn.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.dash{border:1.5px dashed #D6D1CA;color:var(--ink2)}
+.btn.sm{height:38px;font-size:14px}
+.sw{width:44px;height:26px;border-radius:999px;background:#E4DED6;position:relative;flex-shrink:0}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw.on{background:var(--acc)}.sw.on::after{left:21px}
+.help{position:absolute;right:14px;bottom:78px;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--ink2);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+/* 달력 */
+.cal{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.cal .wd{display:grid;grid-template-columns:repeat(5,1fr) 1.4fr;font-size:12px;font-weight:700;color:var(--ink3);text-align:center;padding:6px 0;border-bottom:1px solid var(--line2)}
+.cal .wd span:last-child{color:#2563EB}
+.cal .g{display:grid;grid-template-columns:repeat(5,1fr) 1.4fr}
+.c{height:96px;border-top:1px solid var(--line2);border-left:1px solid var(--line2);padding:3px 3px;font-size:12px;position:relative;overflow:hidden}
+.cal .g .c:nth-child(6n+1){border-left:none}
+.c .d{font-weight:700;font-size:12.5px;display:flex;align-items:center;gap:2px;margin-bottom:2px;height:18px}
+.c.sat .d{color:#2563EB}
+.c.hol .d{color:var(--red)}
+.c.off{background:#FAFAF9}
+.c.today .d .n{background:var(--ink);color:#fff;border-radius:999px;width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px}
+.wk{display:block;height:5px;border-radius:3px;margin:0 0 3px}
+.hn{display:block;font-size:10px;font-weight:700;color:var(--red);line-height:1.15;letter-spacing:-.4px;margin-bottom:2px}
+.hn.cls{color:var(--red)}
+.hn small{display:inline-block;margin-top:1px;font-size:9.5px;color:var(--acc);background:var(--accs);border-radius:3px;padding:0 2px}
+.chip{display:block;border-radius:5px;font-size:10px;font-weight:700;padding:1px 3px;margin-top:2px;letter-spacing:-.4px;line-height:1.25}
+.chip.t{background:var(--trial);color:var(--trialInk);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.chip.m{background:var(--mkS);color:var(--mkInk)}
+.chip.m b{display:block;font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.5px}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--ink2);margin:8px 2px}
+.lgd i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:3px}
+/* 시트 */
+.dim{position:absolute;inset:0;background:rgba(28,25,23,.35)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:10px 16px 18px;max-height:90%;overflow:hidden}
+.grab{width:40px;height:4px;border-radius:4px;background:#DDD;margin:0 auto 10px}
+.sheet h4{margin:0 0 2px;font-size:19px;display:flex;align-items:center;gap:8px}
+.sheet .s2{font-size:13px;color:var(--ink2);margin-bottom:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sh{font-size:13px;font-weight:800;color:var(--ink2);margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center}
+.sh em{font-style:normal;font-weight:600;color:var(--ink3);font-size:12px}
+.tcard{border:1px solid #BFDDF5;background:#F4F9FE;border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.tcard .tm{font-size:15px;font-weight:800;color:var(--trialInk)}
+.tcard .tx{font-size:14px;margin-top:3px;line-height:1.45}
+.pill{display:inline-flex;height:22px;align-items:center;padding:0 8px;border-radius:999px;font-size:12px;font-weight:800}
+.redbox{background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:10px 12px;font-size:14px;color:#7F1D1D;display:flex;align-items:center;gap:10px}
+.redbox .lb{flex:1}
+.redbox .lb small{display:block;font-size:12px;color:#991B1B;opacity:.8;margin-top:2px}
+.opt{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.opt.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt b{font-size:15px;display:block}
+.opt span{font-size:12.5px;color:var(--ink2);display:block;margin-top:2px;line-height:1.45}
+.prev{background:#F7F6F4;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;margin:6px 0 10px}
+.prev b{display:block;font-size:13px;margin-bottom:2px}
+.sel{height:44px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:15px;font-weight:600;background:#fff}
+.inp{min-height:44px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;padding:8px 12px;font-size:14.5px;background:#fff;line-height:1.45}
+.inp.ph{color:var(--ink3)}
+.fl{font-size:12.5px;font-weight:700;color:var(--ink3);margin:10px 2px 5px}
+.slot{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-top:1px solid var(--line2)}
+.slot:first-of-type{border-top:none}
+.slot .st{width:52px;font-size:14px;font-weight:800;padding-top:5px;font-variant-numeric:tabular-nums}
+.slot .ns{flex:1;display:flex;flex-wrap:wrap;gap:5px}
+.nm{height:30px;padding:0 10px;border-radius:999px;background:var(--mkS);color:var(--mkInk);font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:4px}
+.nm small{font-size:10.5px;background:#fff;border-radius:999px;padding:1px 5px}
+.add{height:30px;padding:0 10px;border-radius:999px;border:1.5px dashed #D6D1CA;color:var(--ink2);font-size:13px;font-weight:700;display:flex;align-items:center}
+.dlg{position:absolute;left:24px;right:24px;top:240px;background:#fff;border-radius:20px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.dlg h4{margin:0 0 8px;font-size:18px}
+.dlg p{margin:0 0 14px;font-size:14px;line-height:1.6;color:var(--ink2)}
+.dlg .bs{display:flex;gap:8px}
+.dlg .bs .btn{flex:1}
+/* 브리핑 */
+.cls{display:flex;gap:6px;margin-bottom:10px}
+.cls b{flex:1;height:54px;border-radius:14px;border:1.5px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;font-weight:800}
+.cls b small{font-size:11.5px;font-weight:600;color:var(--ink3);margin-top:1px}
+.cls b.on{background:var(--ink);color:#fff;border-color:var(--ink)}.cls b.on small{color:#D6D3D1}
+.cls b.done{background:var(--accs);border-color:#A7F3D0}.cls b.done small{color:var(--acc)}
+.code{padding:12px 14px}
+.code .k{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+.code .k b{font-size:17px;color:var(--ink)}
+.code p{margin:8px 0 0;background:#F7F6F4;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.6;max-height:96px;overflow:hidden}
+.kid{display:flex;align-items:center;gap:10px;height:50px;padding:0 14px;border-top:1px solid var(--line2)}
+.kid b{flex:1;font-size:15.5px}
+.kid .s{height:34px;padding:0 14px;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center}
+.kid .s.ok{background:var(--accs);color:var(--acc)}
+.hs h5{margin:0 0 8px;font-size:17px}
+.hs ol{margin:0;padding-left:18px;font-size:14.5px;line-height:1.7}
+/* 시간표 */
+.sum{display:flex;gap:6px;margin-bottom:10px}
+.sum div{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 8px;text-align:center}
+.sum b{display:block;font-size:19px;font-weight:800}
+.sum span{font-size:11.5px;color:var(--ink2);font-weight:600}
+.sum div.w{border-color:#FCA5A5;background:#FEF2F2}.sum div.w b{color:var(--red)}
+.ggd{display:flex;gap:8px;font-size:11.5px;color:var(--ink2);margin:0 2px 6px;flex-wrap:wrap}
+.ggd i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:3px}
+.tg{display:flex;gap:3px}
+.tg .ax{width:26px;position:relative;flex-shrink:0}
+.tg .ax span{position:absolute;right:2px;font-size:10.5px;color:var(--ink3);transform:translateY(-50%)}
+.tg .dc{flex:1;min-width:0}
+.tg .dh{text-align:center;font-size:12.5px;font-weight:800;color:var(--ink2);height:18px}
+.tg .col{position:relative;background:#fff;border:1px solid var(--line2);border-radius:8px}
+.kb{position:absolute;left:1px;right:1px;border-radius:7px;overflow:hidden;border:1px solid rgba(0,0,0,.08);background:#fff}
+.kb .kh{display:flex;justify-content:space-between;align-items:center;padding:1px 3px;font-size:10.5px;font-weight:800;letter-spacing:-.4px}
+.kb ul{list-style:none;margin:0;padding:1px 3px}
+.kb li{font-size:10.5px;line-height:13.5px;white-space:nowrap;overflow:hidden;letter-spacing:-.6px;color:var(--ink)}
+.kb li.e{color:#B7B0A8}
+.kb .mn{font-size:9px;font-weight:800;background:#EDE9FE;color:#5B21B6;border-radius:3px;padding:0 2px}
+/* 학생 */
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-height:56px}
+.sc b{display:block;font-size:14.5px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc span{display:block;font-size:11.5px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc .gb{display:inline-block;font-size:10.5px;font-weight:800;border-radius:4px;padding:0 4px;margin-right:4px}
+.fold{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 14px;background:#fff;border:1px solid var(--line);border-radius:14px;font-size:14.5px;font-weight:650;color:var(--ink2);margin-top:10px}
+.chips{display:flex;gap:6px;margin-bottom:10px}
+.chips b{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13.5px;font-weight:700;color:var(--ink2);display:flex;align-items:center}
+.chips b.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* 앱개선 */
+.ask{display:flex;gap:8px;margin-bottom:12px}
+.ask .in{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;padding:0 12px;color:var(--ink3);font-size:14px}
+.ask .go{padding:0 14px;height:44px;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;display:flex;align-items:center}
+.req{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.req.dev{border-color:#C7D2FE;background:#FAFAFF}
+.req .top{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.dot{width:9px;height:9px;border-radius:50%}
+.req .stt{font-size:12.5px;font-weight:800}
+.req .who{font-size:12px;color:var(--ink3);margin-left:auto}
+.req .tx{font-size:15px;line-height:1.5;font-weight:600}
+.th{margin-top:8px;display:flex;flex-direction:column;gap:5px}
+.bub{max-width:88%;padding:7px 10px;border-radius:12px;font-size:13.5px;line-height:1.45}
+.bub.t{background:#F3F1EE;align-self:flex-start;border-top-left-radius:4px}
+.bub.d{background:#E0E7FF;align-self:flex-end;border-top-right-radius:4px}
+.bub small{display:block;font-size:11px;font-weight:700;color:var(--ink2);margin-bottom:1px}
+.rep{margin-top:8px;display:flex;gap:6px}
+.rep .in{flex:1;height:38px;border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;padding:0 10px;color:var(--ink3);font-size:13.5px}
+.rep .ok{height:38px;padding:0 12px;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;font-size:13.5px;display:flex;align-items:center;white-space:nowrap}
+/* 보강 표시 비교 */
+.cmp{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.cmpc{background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.cmpc h5{margin:0 0 2px;font-size:14.5px}
+.cmpc p{margin:0 0 8px;font-size:12px;color:#666;max-width:230px;line-height:1.45;min-height:34px}
+.cmpg{display:flex;gap:10px}
+.zc{transform:scale(1.8);transform-origin:0 0;width:var(--cw)}
+.zw{width:calc(var(--cw)*1.8);height:120px;overflow:hidden}
+.zl{font-size:11px;color:#666;text-align:center;margin-top:2px}
+.c.adj{background:repeating-linear-gradient(135deg,#F1EFEC 0 4px,#F8F7F5 4px 8px)}
+.c.adj .d{color:#A8A29E;font-weight:600;font-size:11px}
+.c.adj .wk{opacity:.4}
+.chip.m.cc{text-align:center;padding:2px 1px}
+.chip.m.cc b{display:block;font-size:10.5px;letter-spacing:-.3px}
+.chip.m.cc span{display:block;font-size:10px;font-weight:700;opacity:.85}
+.crow{display:flex;gap:6px}
+.cb{flex:1;height:50px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15.5px;font-weight:800;border:1.5px solid transparent}
+.cb small{font-size:11px;font-weight:700;opacity:.85}
+.cb.g0{background:var(--g0);color:var(--g0i)}.cb.g1{background:var(--g1);color:var(--g1i)}.cb.g2{background:var(--g2);color:var(--g2i)}.cb.g3{background:var(--g3);color:var(--g3i)}
+.cb.on{border-color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.cexp{background:#F7F6F4;border-radius:12px;padding:10px 12px;margin-top:8px}
+.ce-h{display:flex;justify-content:space-between;font-size:14px}
+.ce-h span{color:var(--ink2);font-size:13px}
+.ce-n{font-size:14.5px;font-weight:700;margin-top:4px}
+.ce-n small{font-size:11px;color:var(--ink3);margin-left:2px;font-weight:600}
+.fold2{display:flex;justify-content:space-between;align-items:center;height:46px;border-top:1px solid var(--line2);font-size:14.5px;font-weight:650;color:var(--ink2);margin-top:12px}
+.diag{background:#F7F6F4;border-radius:14px;padding:12px 10px}
+.dl{display:flex;align-items:flex-end;gap:5px}
+.dlb{width:44px;font-size:11.5px;font-weight:800;color:var(--ink2);padding-bottom:7px}
+.dd{flex:1;text-align:center}
+.dd i{display:block;font-style:normal;font-size:11.5px;color:var(--ink2);margin-bottom:3px}
+.dd b{display:flex;align-items:center;justify-content:center;height:30px;border-radius:8px;font-size:12.5px;font-weight:800;color:#3A332D;border:2px solid transparent}
+.dd b.x{background:#fff;border:1.5px dashed #D6433A;color:#B42318}
+.dd.ch b{border-color:var(--ink)}
+.arr{text-align:center;font-size:16px;color:var(--ink3);margin:4px 0 4px 44px}
+.dnote{font-size:12px;color:var(--ink2);margin-top:8px;text-align:center}
+.warn1{background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:8px 12px;font-size:13.5px;color:#92400E;display:flex;justify-content:space-between;margin-top:8px}
+.warn1 b{color:#B45309}
+.bk{display:flex;align-items:center;gap:10px}
+.bcode{font-size:26px;font-weight:900;letter-spacing:-.5px;color:var(--ink);background:#FFF7E0;border:1.5px solid #F5D77A;border-radius:10px;padding:2px 10px}
+.bt{margin-left:auto;display:flex;align-items:center;gap:6px}
+.bt b{font-size:17px}
+.gch{font-size:13px;font-weight:800;border-radius:7px;padding:3px 8px}
+.gch.g3{background:#1E40AF;color:#fff}
+.tg2{font-size:11.5px;color:var(--ink3);font-weight:600;margin-left:3px}
+.kid .s.ok{font-variant-numeric:tabular-nums}
+.stp2{height:44px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:space-between;padding:0 6px;background:#fff}
+.stp2 span{width:32px;height:32px;border-radius:9px;background:#F4F1EC;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--ink2)}
+.stp2 b{font-size:16px}
+.kb li{font-size:13px;line-height:16px;font-weight:700;letter-spacing:-.5px}
+.kb li small{font-size:9.5px;color:#A8A29E;font-weight:600;margin-left:1px;letter-spacing:-.3px}
+.kb li.e{height:16px}
+.kb .kh{font-size:11px}
+.kb.full .kh{font-weight:900}
+</style></head><body>
+<div class="ph">
+  <h1>학사운영 앱 개편 시안 v3</h1>
+  <p>v2 피드백 반영분만 다시 그렸습니다. 나머지(앱개선·설정 구조 등)는 v2 그대로. 학생 이름은 모두 가짜.</p>
+</div>
+
+<div class="box">
+<h4>앱 전체 문장 규칙 (새로 추가)</h4>
+<ul style="margin:0;padding-left:20px">
+<li>확인 창·안내 문장은 <b>한 문장, 폰 한 줄(약 25자) 안</b>. 줄바꿈으로 단락을 나누지 않음.</li>
+<li>줄이되 <b>무엇이 어떻게 되는지</b>는 남김. 예) "확정하면 앞 달을 바꿔도 12월은 그대로예요."</li>
+<li>설명이 더 필요하면 문장 대신 <b>그림(도식)</b>이나 ? 도움말로.</li>
+</ul>
+</div>
+
+<!-- ============ 1. 체험/보강 ============ -->
+<h2 class="sec">1. 체험/보강
+<small>6칸 같은 폭 유지 + 보강은 C안(가운데 정렬, 시작/~끝/인원 3줄). 앞·뒤 달 날짜는 <b>회색 바탕 + "11/30"처럼 월 표시 + 색 줄만 흐리게</b>(체험·보강 글자는 안 보임)로 확실히 구분.</small></h2>
+<div class="stage">
+  <div><div class="phone"><div class="body">
+    <div class="hd"><h3>체험/보강</h3><span class="hbtn">안내 달력</span><span class="gear">⚙</span></div>
+    <div class="nav"><span class="ar">‹</span><span class="t">2026년 12월 <span class="state draft">초안</span></span><span class="ar">›</span><span class="today">오늘</span></div>
+    <div class="cal"><div class="wd"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="g" id="calA"></div></div>
+    <div class="lgd"><span><i style="background:var(--w1)"></i>1주</span><span><i style="background:var(--w2)"></i>2주</span><span><i style="background:var(--w3)"></i>3주</span><span><i style="background:var(--w4)"></i>4주</span><span><i style="background:var(--trial)"></i>체험</span><span><i style="background:var(--mkS)"></i>보강</span><span><i style="background:repeating-linear-gradient(135deg,#ECEAE6 0 3px,#F6F5F3 3px 6px)"></i>다른 달</span></div>
+  </div><span class="help">?</span><div class="tabbar" id="tb1"></div></div>
+  <div class="cap"><span class="tag">첫 화면</span><br>11/30(월), 1/1~1/2는 <b>빗금 회색 칸 + "11/30" 월 표시 + 흐린 색 줄</b> → 앞뒤 달 주차는 보이지만 이 달과 헷갈리지 않음. 토요일 보강은 <b>칸 가운데</b>에 "10:00 / ~1:00 / 5명".</div></div>
+
+  <div><div class="phone"><div class="body"><div class="hd"><h3>체험/보강</h3></div></div><div class="tabbar" id="tb2"></div>
+  <div class="dim"></div><div class="sheet" style="max-height:93%">
+    <div class="grab"></div>
+    <h4>12월 9일 (수) <span class="pill" style="background:var(--w2);color:#1E4D2B">12월 2주</span></h4>
+    <div class="sh">이 날 수업 <em>반을 누르면 그 반에 체험 넣기</em></div>
+    <div class="crow"><b class="cb g2">2:30<small>초2 4</small></b><b class="cb g3 on">3:30<small>초3 3</small></b><b class="cb g1">4:30<small>초1 2</small></b><b class="cb g0">5:30<small>7세 4</small></b></div>
+    <div class="cexp">
+      <div class="ce-h"><b>3:30반 · 초3</b><span>3/4명</span></div>
+      <div class="ce-n">박선우<small>초3</small> · 서지안 · 장하은</div>
+      <div class="tcard" style="margin:8px 0 0"><div class="tm">3:30반에 체험 <span class="pill" style="background:#fff;color:var(--trialInk);margin-left:4px">반 체험</span></div><div class="tx">강하람 초3 · 친구 따라옴</div></div>
+      <div class="btn dash sm" style="margin-top:6px;background:#fff">＋ 이 반에 체험 넣기</div>
+    </div>
+    <div class="sh">따로 하는 체험 <em>보통 6:30 이후</em></div>
+    <div class="tcard"><div class="tm">6:40</div><div class="tx">이서윤 7세 · 엄마 010-****-1234<br>지인 소개, 연산 관심</div></div>
+    <div class="btn dash sm">＋ 체험 칸 추가</div>
+    <div class="fold2"><span>이 날 수업 바꾸기 (휴강·진도)</span><span>›</span></div>
+  </div></div><div class="cap"><span class="tag">날짜 누름</span><br>맨 위 <b>그날 반 한 줄</b>(시간 + 학년 색 + 인원). 반을 누르면 명단이 펼쳐지고 <b>[＋ 이 반에 체험 넣기]</b> → 그 반 안에 체험 카드(달력엔 "3:30 강하람"). 아래는 정규 시간 이후 <b>따로 하는 체험</b>. 시간표 탭에 갈 필요 없음.</div></div>
+
+  <div><div class="phone"><div class="body"><div class="hd"><h3>체험/보강</h3></div></div><div class="tabbar" id="tb3"></div>
+  <div class="dim"></div><div class="sheet">
+    <div class="grab"></div>
+    <h4>‹ 12월 9일 (수) 휴강</h4>
+    <div class="s2">수요일반이 한 주씩 밀려요</div>
+    <div class="diag">
+      <div class="dl"><span class="dlb">지금</span>
+        <span class="dd"><i>12/9</i><b style="background:var(--w2)">2주</b></span><span class="dd"><i>12/16</i><b style="background:var(--w3)">3주</b></span><span class="dd"><i>12/23</i><b style="background:var(--w4)">4주</b></span><span class="dd"><i>12/30</i><b style="background:var(--w1)">1월 1주</b></span></div>
+      <div class="arr">↓</div>
+      <div class="dl"><span class="dlb">휴강 후</span>
+        <span class="dd"><i>12/9</i><b class="x">휴강</b></span><span class="dd ch"><i>12/16</i><b style="background:var(--w2)">2주</b></span><span class="dd ch"><i>12/23</i><b style="background:var(--w3)">3주</b></span><span class="dd ch"><i>12/30</i><b style="background:var(--w4)">4주</b></span></div>
+      <div class="dnote">테두리 = 바뀌는 날 · 1월 1주는 1/6로 밀림</div>
+    </div>
+    <div class="btn p" style="margin-top:12px">휴강하기</div>
+    <div class="btn" style="margin-top:6px;border:none;color:var(--ink2)">취소</div>
+  </div></div><div class="cap"><span class="tag">휴강 누름</span><br>글 목록 대신 <b>그림</b>: 같은 요일 4주를 "지금 → 휴강 후" 두 줄로 놓고, 바뀌는 칸만 테두리. 진도 직접 정하기도 같은 그림(고정한 날 한 칸만 바뀜).</div></div>
+</div>
+
+<div class="stage">
+  <div><div class="phone"><div class="body">
+    <div class="hd"><h3>체험/보강</h3><span class="hbtn">안내 달력</span><span class="gear">⚙</span></div>
+    <div class="nav"><span class="ar">‹</span><span class="t">2026년 12월 <span class="state draft" style="outline:2px solid var(--acc)">초안</span></span><span class="ar">›</span><span class="today">오늘</span></div>
+    <div class="cal"><div class="wd"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="g" id="calB"></div></div>
+  </div><div class="tabbar" id="tb4"></div>
+  <div class="dim"></div>
+  <div class="dlg"><h4>12월을 확정할까요?</h4><p>확정하면 앞 달을 바꿔도 12월은 그대로예요.</p><div class="bs"><span class="btn">취소</span><span class="btn p">확정</span></div></div>
+  </div><div class="cap"><span class="tag">확정</span><br>한 문장, 한 줄. "안내 달력 보내기 전에"는 [안내 달력] 화면 위에 "1월이 아직 초안이에요 [확정]" 한 줄로 옮김.</div></div>
+
+  <div><div class="phone"><div class="body" style="overflow:hidden">
+    <div class="hd"><span class="gear" style="border:none;background:none;font-size:22px">‹</span><h3 style="font-size:19px">학부모 안내 달력</h3></div>
+    <div class="nav" style="background:#fff;border:1px solid var(--line);border-radius:14px;padding:4px"><span class="ar">‹</span><span class="t">2027년 1월 · 2월</span><span class="ar">›</span></div>
+    <div class="warn1">1월이 아직 초안이에요 <b>확정</b></div>
+    <div style="margin:8px 0 10px;background:#FFF4E6;border-radius:12px;height:210px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid #F3D9B8">
+      <b style="color:#F28C28;font-size:22px">1월·2월</b>
+      <div style="display:flex;gap:6px"><div style="width:125px;height:125px;background:#fff;border-radius:8px;border:1px solid #F0E0CC"></div><div style="width:125px;height:125px;background:#fff;border-radius:8px;border:1px solid #F0E0CC"></div></div>
+    </div>
+    <div class="card">
+      <div class="row"><span class="lb"><b>제목</b><span>1월·2월 수업 안내</span></span><span class="ch">›</span></div>
+      <div class="row"><span class="lb"><b>강조 안내</b><span>없음</span></span><span class="ch">›</span></div>
+      <div class="row"><span class="lb"><b>보강·결제 안내</b><span>기본 문구</span></span><span class="ch">›</span></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-top:10px"><span class="btn" style="flex:1">이미지 저장</span><span class="btn p" style="flex:1">공유하기</span></div>
+  </div><div class="tabbar" id="tb5"></div></div><div class="cap"><span class="tag">안내 달력</span><br>기간은 드롭다운 대신 <b>달력 화면과 같은 ‹ 1월·2월 ›</b>. 한 번 누르면 한 달씩 이동(2·3월). 처음엔 다음 두 달로 자동 선택.</div></div>
+
+  <div><div class="phone"><div class="body"><div class="hd"><h3>체험/보강</h3></div></div><div class="tabbar" id="tb6"></div>
+  <div class="dim"></div><div class="sheet">
+    <div class="grab"></div>
+    <h4>12월 29일 (화)</h4>
+    <div class="s2"><span class="pill" style="background:#EDEAE6;color:var(--ink2)">휴원 · 겨울방학</span></div>
+    <div class="card"><div class="row"><span class="lb"><b>겨울방학</b><span>12/29(화) ~ 1/2(토) · 전체 요일</span></span><span class="v">고치기 ›</span></div></div>
+    <div class="sh">행사 메모</div>
+    <div class="card"><div class="row"><span class="lb"><b>보드게임 페스티벌</b><span>안내 달력에 표시</span></span><span class="v">고치기 ›</span></div></div>
+    <div class="btn dash sm" style="margin-top:8px">＋ 행사 메모</div>
+    <div class="sh">이 날에 대해</div>
+    <div class="card">
+      <div class="row"><span class="lb"><b>여기서부터 휴원 추가</b></span><span class="ch">›</span></div>
+      <div class="row"><span class="lb"><b style="color:var(--mkInk)">보강데이로 지정</b><span>토요일만</span></span><span class="ch">›</span></div>
+    </div>
+  </div></div><div class="cap"><span class="tag">휴원 날 누름</span><br>네, <b>달력에서 바로</b> 됩니다: 휴원은 [고치기](기간·지우기), 행사 고치기/추가, 이 날부터 휴원 추가, 토요일이면 보강데이 지정/해제. ⚙ 설정은 목록으로 모아 보는 곳일 뿐.</div></div>
+</div>
+
+<!-- ============ 2. 브리핑 ============ -->
+<h2 class="sec">2. 브리핑
+<small>보낸 시각은 그대로(✓ 3:52). 반 카드: <b>진도 코드(A8-4)를 크게</b>, 학년은 진한 색 칩으로 또렷하게.</small></h2>
+<div class="stage">
+  <div><div class="phone"><div class="body">
+    <div class="hd"><h3>브리핑</h3><span class="hbtn">문구 관리</span><span class="gear">⚙</span></div>
+    <div class="nav"><span class="ar">‹</span><span class="t">12월 9일 (수)</span><span class="ar">›</span><span class="today">오늘</span></div>
+    <div class="seg"><b class="on">전체</b><b>개인</b></div>
+    <div class="cls"><b class="done">2:30<small>보냄 4/4</small></b><b class="on">3:30<small>1/3</small></b><b>4:30<small>0/2</small></b><b>5:30<small>0/4</small></b></div>
+    <div class="card code">
+      <div class="bk"><span class="bcode">A8-4</span><span class="bt"><b>3:30반</b><span class="gch g3">초3</span></span></div>
+      <p>오늘은 시계 보기를 배웠어요. 긴바늘과 짧은바늘의 역할을 구분하고, 5분 단위로 시각을 읽는 연습을 했습니다.</p>
+      <div style="text-align:center;font-size:13.5px;font-weight:700;color:var(--ink2);margin-top:6px">문구 고치기</div></div>
+    <div class="card" style="margin-top:8px">
+      <div class="kid"><b>박선우<small class="tg2">초3</small></b><span class="s ok">✓ 3:52 보냄</span></div>
+      <div class="kid"><b>서지안</b><span class="s">보내기</span></div>
+      <div class="kid"><b>장하은</b><span class="s">보내기</span></div>
+    </div>
+  </div><span class="help">?</span><div class="tabbar" id="tb7"></div></div><div class="cap"><span class="tag">바뀐 것</span><br>코드 <b>A8-4</b> 크게(진한 글자, 왼쪽), 반 시간·학년 칩 오른쪽. 보낸 아이는 <b>"✓ 3:52 보냄"</b>(누르면 보냄 취소). 동명이인 표시는 이름 뒤 작은 회색(시간표와 같은 방식).</div></div>
+</div>
+
+<!-- ============ 3. 시간표 ============ -->
+<h2 class="sec">3. 시간표
+<small>빈자리 글자 없앰 → <b>빈 줄은 그냥 비워 둠</b>(인원은 머리줄 "3/4"). 이름은 <b>3글자가 또렷하게(13px 굵게)</b>, 동명이인 구분은 이름 뒤 <b>작은 회색 글자</b>.</small></h2>
+<div class="stage">
+  <div><div class="phone"><div class="body">
+    <div class="hd"><h3>시간표</h3><span class="hbtn">🗓️ 하린</span><span class="gear">⚙</span></div>
+    <div class="sum"><div><b>16</b><span>반</span></div><div><b>49</b><span>학생</span></div><div><b>15</b><span>빈자리</span></div><div class="w"><b>2</b><span>대기</span></div></div>
+    <div class="seg"><b class="on">시간표</b><b>학생</b><b>대기자 <span style="color:var(--red);margin-left:3px">2</span></b></div>
+    <div class="ggd"><span><i style="background:var(--g0)"></i>7세</span><span><i style="background:var(--g1)"></i>초1</span><span><i style="background:var(--g2)"></i>초2</span><span><i style="background:var(--g3)"></i>초3</span></div>
+    <div class="tg" id="tg"></div>
+  </div><span class="help">?</span><div class="tabbar" id="tb8"></div></div><div class="cap"><span class="tag">첫 화면</span><br>이름 13px 굵게. <b>빈자리는 빈 줄</b> — 머리줄 "2/4"로 인원, 4명 다 찬 반은 머리줄에 ● 표시 대신 진한 색. 동명이인은 "박선우<small style="color:#999">초3</small>"처럼 이름은 크게, 구분은 작게.</div></div>
+
+  <div><div class="phone"><div class="body"><div class="hd"><h3>시간표</h3></div></div><div class="tabbar" id="tb9"></div>
+  <div class="dim"></div><div class="sheet" style="max-height:93%">
+    <div class="grab"></div>
+    <h4>‹ 수 4:30반 고치기</h4>
+    <div class="fl">요일</div><div class="chips"><b>월</b><b>화</b><b class="on">수</b><b>목</b><b>금</b></div>
+    <div style="display:flex;gap:8px"><div style="flex:1"><div class="fl">시작</div><div class="stp2"><span>−</span><b>4:30</b><span>+</span></div></div><div style="flex:1"><div class="fl">수업 길이 <em style="font-style:normal;color:var(--ink2)">10분 단위</em></div><div class="stp2"><span>−</span><b>90분</b><span>+</span></div></div></div>
+    <div class="s2" style="margin-top:6px">4:30 ~ 6:00</div>
+    <div class="fl">학년</div><div class="chips"><b>7세</b><b>초1</b><b>초2</b><b class="on">초3</b></div>
+    <div class="fl">메모</div><div class="inp ph">선택</div>
+    <div class="sh">진도</div>
+    <div class="card"><div class="row"><span class="lb"><b>진도 맞추기</b><span>12/2에 A8-1 했음 → 이후 자동 계산</span></span><span class="ch">›</span></div></div>
+    <div class="btn p" style="margin-top:12px">저장</div>
+  </div></div><div class="cap"><span class="tag">반 정보 고치기</span><br>수업 길이 <b>−/+ 10분</b>(30~120분). 시작·끝이 바로 보임. "기준점" → <b>"진도 맞추기"</b>로 이름 바꿈(아래 설명).</div></div>
+
+  <div><div class="phone"><div class="body">
+    <div class="hd"><span class="gear" style="border:none;background:none;font-size:22px">‹</span><h3 style="font-size:19px">박선우<small style="font-size:14px;color:var(--ink3);margin-left:4px">초3</small></h3><span class="hbtn">고치기</span></div>
+    <div class="card">
+      <div class="row"><span class="lb"><b>이름</b><span>동명이인이면 뒤에 구분 (예: 박선우 초3)</span></span><span class="v">박선우 초3</span></div>
+      <div class="row"><span class="lb"><b>부르는 이름</b><span>개인브리핑 {이름}</span></span><span class="v">선우</span></div>
+      <div class="row"><span class="lb"><b>등록일</b></span><span class="v">2026.3.2</span></div>
+      <div class="row"><span class="lb"><b>학년 · 상태</b></span><span class="v">초3 · 재원</span></div>
+    </div>
+    <div class="grp">연락처</div>
+    <div class="card">
+      <div class="row"><span class="pill" style="background:var(--accs);color:var(--acc)">기본</span><span class="lb"><b>엄마</b></span><span class="v" style="color:var(--acc);font-weight:700">010-****-5678 📞</span></div>
+      <div class="row"><span class="pill" style="background:#F3F1EE;color:var(--ink2)">　　</span><span class="lb"><b>아빠</b></span><span class="v" style="color:var(--acc);font-weight:700">010-****-2345 📞</span></div>
+      <div class="row"><span class="pill" style="background:#F3F1EE;color:var(--ink2)">　　</span><span class="lb"><b>학생</b></span><span class="v" style="color:var(--acc);font-weight:700">010-****-9012 📞</span></div>
+    </div>
+    <div class="btn dash sm" style="margin-top:6px">＋ 연락처 (엄마·아빠·학생·기타)</div>
+    <div class="grp">다니는 반</div>
+    <div class="card"><div class="row"><span class="lb"><b>화 3:30반 · 초3</b></span><span class="ch">›</span></div><div class="row"><span class="lb"><b>목 3:30반 · 초3</b></span><span class="ch">›</span></div></div>
+    <div class="grp">메모</div>
+    <div class="inp ph">학교·생일·주소 등 그 밖의 정보</div>
+  </div><div class="tabbar" id="tb10"></div></div><div class="cap"><span class="tag">학생 정보</span><br>이름 칸 <b>하나</b>(구분 이름 없앰) — "박선우 초3"처럼 적으면 첫 단어는 크게, 뒤는 작게 자동 표시. 연락처 <b>여러 개</b>, 첫 번째 = 엄마·기본(별표로 바꾸기). 나머지 정보는 메모.</div></div>
+</div>
+
+<div class="box">
+<h4>"기준점"이 뭐였나 → "진도 맞추기"로 이름 변경</h4>
+반마다 진도는 <b>달력 회차로 자동 계산</b>됩니다. 그런데 반이 중간에 다른 교재로 바뀌었거나 진도가 어긋났을 때, "<b>이 날 이 반은 A8-1을 했다</b>"를 한 번 적어 두면 그 다음 수업부터는 거기서 이어서 계산해요. 이 기록이 "기준점"이었습니다.<br>
+→ 화면 이름을 <b>"진도 맞추기"</b>로, 입력은 "<b>[날짜]에 [코드] 했음</b>" 한 줄로 바꿉니다. 여러 번 맞추면 최근 것 기준.
+</div>
+<div style="height:40px"></div>
+
+<script>const TABS=[['📅','체험/보강'],['💬','브리핑'],['👥','시간표'],['🛠️','앱개선'],['⚙️','설정']];
+function tb(id,on){document.getElementById(id).innerHTML=TABS.map((t,i)=>`<b class="${i===on?'on':''}"><i>${t[0]}</i>${t[1]}${i===3?'<span class="bdg">1</span>':''}</b>`).join('')}
+[['tb1',0],['tb2',0],['tb3',0],['tb4',0],['tb5',0],['tb6',0],['tb7',1],['tb8',2],['tb9',2],['tb10',2]].forEach(a=>tb(...a));
+const W=['var(--w1)','var(--w2)','var(--w3)','var(--w4)'];
+const HOL={25:'성탄절'};
+const TRI={3:['6:40 이서윤 7세 엄마 상담'],9:['3:30 강하람 (3:30반)','6:40 이서윤 7세'],15:['6:40 한지우 1학년'],19:['1:00 윤서아 6세'],22:['6:40 박다온 초2']};
+const MK={5:['10:00','11:00',2],12:['10:00','1:00',5],19:['10:30','12:30',4]};
+const CLO={29:'겨울방학',30:'',31:''};
+function cal(id){
+  // 11/30(월) ~ 1/2(토): 12/1=화
+  const cells=[{m:11,d:30}];
+  for(let d=1;d<=31;d++)cells.push({m:12,d});
+  cells.push({m:1,d:1},{m:1,d:2});
+  // 일요일 제거: 11/30 월 → index0 월
+  let h='',col=0;
+  cells.forEach((c,i)=>{
+    const wd=i%7; if(wd===6)return; // 일
+    const sat=wd===5;
+    if(c.m!==12){
+      const wkc = c.m===11? W[3]: W[0];
+      h+=`<div class="c adj ${sat?'sat':''}"><span class="d">${c.m}/${c.d}</span>${!sat&&!(c.m===1&&c.d===1)?`<span class="wk" style="background:${wkc}"></span>`:''}${c.m===1&&c.d===1?'<span class="hn" style="opacity:.5">신정</span>':''}</div>`;return;}
+    const d=c.d,hol=HOL[d],clo=CLO[d]!==undefined;const wk=Math.min(3,Math.floor((d-1)/7));
+    let inner=`<span class="d"><span class="n">${d}</span></span>`;
+    if(hol) inner+=`<span class="hn">${hol}</span>`;
+    else if(clo) inner+= CLO[d]?`<span class="chip" style="background:#EDEAE6;color:var(--ink2)">${CLO[d]}</span>`:`<span class="chip" style="background:#EDEAE6;color:var(--ink3)">휴원</span>`;
+    else if(!sat) inner+=`<span class="wk" style="background:${W[wk]}"></span>`;
+    (TRI[d]||[]).forEach(t=>inner+=`<span class="chip t">${t}</span>`);
+    if(sat&&MK[d]) inner+=`<span class="chip m cc"><b>${MK[d][0]}</b><b>~${MK[d][1]}</b><span>${MK[d][2]}명</span></span>`;
+    else if(sat&&d===26) inner+=`<span class="chip m cc" style="opacity:.55"><span>보강데이</span></span>`;
+    h+=`<div class="c ${sat?'sat':''} ${hol?'hol':''} ${d===4?'today':''}">${inner}</div>`;
+  });
+  document.getElementById(id).innerHTML=h;
+}
+['calA','calB'].forEach(cal);
+(function(){
+  const S=13*60+30,E=18*60+30,U=1.9;
+  const G={0:['var(--g0)','var(--g0i)','7세'],1:['var(--g1)','var(--g1i)','초1'],2:['var(--g2)','var(--g2i)','초2'],3:['var(--g3)','var(--g3i)','초3']};
+  const D=[
+   [[14*60+30,50,2,['김도윤','박하윤','정민서','이도현']],[15*60+30,50,3,['박선우|초3','서지안','장하은']],[16*60+30,50,1,['한지우','오세린']],[17*60+30,50,0,['최서준','김하준','윤아린']]],
+   [[14*60+30,50,0,['박선우|7세','유하람','민채아','강도겸']],[15*60+30,50,2,['이준호','한예린','조은우']],[16*60+30,50,2,['이준호','배시윤','홍다인','남윤호']],[17*60+30,50,1,['문서율']]],
+   [[14*60+30,50,2,['김도윤','박하윤','정민서','이도현']],[15*60+30,50,3,['박선우|초3','서지안','장하은']],[16*60+30,90,3,['임태오','송지아','권민재']]],
+   [[14*60+30,50,0,['박선우|7세','유하람','민채아','강도겸']],[15*60+30,50,2,['이준호','한예린','조은우']],[16*60+30,50,2,['배시윤','홍다인','남윤호','진하율']],[17*60+30,50,1,['문서율','진하율']]],
+   [[15*60+30,50,3,['서지안','장하은','고은찬']],[16*60+30,50,1,['한지우','오세린']],[17*60+30,50,1,['신예준']]],
+  ];
+  let h=`<div class="ax"><div style="height:18px"></div><div style="position:relative;height:${(E-S)*U}px">`;
+  for(let m=14*60;m<=E;m+=60)h+=`<span style="top:${(m-S)*U}px">${m/60>12?m/60-12:m/60}시</span>`;
+  h+='</div></div>';
+  D.forEach((day,i)=>{
+    h+=`<div class="dc"><div class="dh">${'월화수목금'[i]}</div><div class="col" style="height:${(E-S)*U}px">`;
+    day.forEach(([st,len,g,ns])=>{
+      const [bg,ink,gl]=G[g];
+      const list=ns.map(n=>{const [a,b]=n.split('|');return `<li>${a}${b?'<small>'+b+'</small>':''}</li>`}).join('');
+      h+=`<div class="kb ${ns.length>=4?'full':''}" style="top:${(st-S)*U+1}px;height:${len*U-2}px"><div class="kh" style="background:${bg};color:${ink}"><span>${gl}${len!==50?' · '+len+'분':''}</span><span>${ns.length}/4</span></div><ul>${list}</ul></div>`;
+    });
+    h+='</div></div>';
+  });
+  document.getElementById('tg').innerHTML=h;
+})();
+</script></body></html>

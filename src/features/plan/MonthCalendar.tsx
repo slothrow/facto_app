@@ -1,169 +1,122 @@
-// 회차 계획 탭의 월 달력(일~토 7열).
-import { monthOf, monthStart, weekdayOf } from '../../engine/dates.ts';
-import { formatCellLabel } from '../../engine/label.ts';
-import type { DayCell } from '../../engine/types.ts';
-import { PinIcon } from '../../components/icons.tsx';
-import { MAKEUP_COLOR, WEEK_COLORS } from '../../components/weekColors.ts';
+// 체험/보강 달력(시안 v9): 월~토 6칸 같은 폭, 앞·뒤 달 날짜도 채움(평평한 회색), 공휴일 빨강, 체험 글 3줄, 토요 보강 3줄 칸.
+import { shortTime } from '../../engine/classTime.ts';
+import { WEEK_COLORS } from '../../components/weekColors.ts';
+import type { PlanCell, PlanGrid } from './planModel.ts';
 
-const HEADERS = ['일', '월', '화', '수', '목', '금', '토'];
-const HATCH = 'repeating-linear-gradient(45deg, #e7e5e4 0 4px, transparent 4px 8px)';
+const HEADERS = ['월', '화', '수', '목', '금', '토'];
 
-/** 선생님만 보는 칸 메모(체험수업, 토요보강 예약 수). 달력배포 이미지에는 들어가지 않는다 */
-export interface PrivateNote {
-  kind: 'trial' | 'makeup';
-  /** 줄마다 따로 표시(칸이 좁아 중간에서 끊기지 않게). 긴 줄은 …로 줄인다 */
-  lines: string[];
-}
-
-export function MonthCalendar({
-  calendarMonth,
-  days,
-  onSelect,
-  notes,
-  today,
-}: {
-  calendarMonth: string;
-  days: DayCell[];
-  onSelect: (cell: DayCell) => void;
-  notes?: Map<string, PrivateNote[]>;
-  /** 오늘 날짜('YYYY-MM-DD'). 그 칸을 강조한다 */
-  today?: string;
-}) {
-  const monthDays = days.filter((d) => monthOf(d.date) === calendarMonth);
-  const lead = weekdayOf(monthStart(calendarMonth));
-  const cells: (DayCell | null)[] = [...Array(lead).fill(null), ...monthDays];
-  while (cells.length % 7 !== 0) cells.push(null);
-
+export function MonthCalendar({ grid, onSelect }: { grid: PlanGrid; onSelect: (date: string) => void }) {
   return (
-    <div>
-      <div className="grid grid-cols-7 text-center text-sm font-medium md:text-base">
+    <div className="overflow-hidden rounded-box border border-line bg-surface">
+      <div className="grid grid-cols-6 border-b border-line2 py-1.5 text-center text-[12px] font-bold">
         {HEADERS.map((h, i) => (
-          <div key={h} className={`py-1 ${i === 0 ? 'text-red-600' : i === 6 ? 'text-blue-600' : 'text-stone-600'}`}>
+          <span key={h} className={i === 5 ? 'text-sat' : 'text-ink3'}>
             {h}
-          </div>
+          </span>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-px overflow-hidden rounded-xl border border-stone-200 bg-stone-200">
-        {cells.map((c, i) =>
-          c ? (
-            <CalendarCell key={c.date} cell={c} calendarMonth={calendarMonth} onSelect={onSelect} notes={notes?.get(c.date)} isToday={c.date === today} />
-          ) : (
-            <div key={`blank-${i}`} className="min-h-[84px] bg-stone-50 md:min-h-[112px]" />
-          ),
-        )}
+      <div className="grid grid-cols-6">
+        {grid.weeks.flat().map((c, i) => (
+          <Cell key={c.date} cell={c} first={i % 6 === 0} onSelect={onSelect} />
+        ))}
       </div>
     </div>
   );
 }
 
-function CalendarCell({
-  cell,
-  calendarMonth,
-  onSelect,
-  notes,
-  isToday,
-}: {
-  cell: DayCell;
-  calendarMonth: string;
-  onSelect: (cell: DayCell) => void;
-  notes?: PrivateNote[];
-  isToday?: boolean;
-}) {
-  const day = Number(cell.date.slice(8, 10));
-  const red = cell.weekday === 0 || cell.status === 'holiday';
-  const dateColor = red ? 'text-red-600' : cell.weekday === 6 ? 'text-blue-600' : 'text-stone-800';
-  const isSkipped = cell.status === 'skipped';
-
+function Cell({ cell, first, onSelect }: { cell: PlanCell; first: boolean; onSelect: (date: string) => void }) {
+  const red = Boolean(cell.holiday) && !cell.adjacent;
+  const dateColor = cell.adjacent ? 'text-ink2' : red ? 'text-danger' : cell.weekday === 6 ? 'text-sat' : 'text-ink';
   return (
     <button
       type="button"
-      onClick={() => onSelect(cell)}
-      className={`flex min-h-[84px] min-w-0 flex-col text-left md:min-h-[112px] active:bg-stone-100 ${
-        isToday ? 'bg-emerald-50 ring-2 ring-inset ring-emerald-600' : 'bg-white'
-      }`}
-      style={isSkipped ? { backgroundImage: HATCH } : undefined}
-      aria-label={isToday ? `${cell.date} 오늘` : cell.date}
-      aria-current={isToday ? 'date' : undefined}
+      onClick={() => onSelect(cell.date)}
+      aria-label={`${cell.date}${cell.isToday ? ' 오늘' : ''}`}
+      aria-current={cell.isToday ? 'date' : undefined}
+      data-date={cell.date}
+      className={`relative flex h-[112px] min-w-0 flex-col overflow-hidden border-t border-line2 p-1 text-left md:h-[96px] ${first ? '' : 'border-l'} ${cell.adjacent ? 'bg-adj' : 'bg-surface hover:bg-hover'}`}
     >
-      <div className="flex items-center justify-between px-1 pt-1 md:px-2 md:pt-1.5">
-        {isToday ? (
-          <span className="flex h-[22px] min-w-[22px] items-center justify-center rounded-full bg-emerald-700 px-1 text-[14px] font-bold leading-none text-white md:h-7 md:min-w-7 md:text-lg">
-            {day}
-          </span>
+      <span className={`flex h-5 shrink-0 items-center font-bold ${cell.adjacent ? 'text-[11px] font-semibold' : 'text-[12.5px]'} ${dateColor}`}>
+        {cell.isToday && !cell.adjacent ? (
+          <span className="flex h-5 w-5 items-center justify-center rounded-full bg-pri text-[11.5px] text-white">{cell.label}</span>
         ) : (
-          <span className={`text-[15px] font-semibold leading-none md:text-lg ${dateColor}`}>{day}</span>
+          cell.label
         )}
-        {cell.session?.pinned && <PinIcon className="h-3.5 w-3.5 text-stone-500" />}
-      </div>
+      </span>
 
-      <div className="flex min-w-0 flex-1 flex-col gap-0.5 px-1 pt-1 md:gap-1 md:px-1.5">
-        {cell.holidayName && (
-          <span className="line-clamp-2 text-[11px] leading-tight text-red-600 md:text-[13px]">{cell.holidayName}</span>
-        )}
-        {cell.closureLabel && (
-          <span className="line-clamp-2 text-[11px] leading-tight text-stone-500 md:text-[13px]">{cell.closureLabel}</span>
-        )}
-        {isSkipped && <span className="text-[12px] font-medium text-stone-500 md:text-sm">비움</span>}
-        {cell.events.map((e) => (
-          <span key={e} className="-mx-1 block min-w-0 whitespace-pre-line text-center text-[10px] font-bold leading-tight tracking-[-0.05em] text-amber-800 [overflow-wrap:anywhere] [word-break:keep-all] md:mx-0 md:text-left md:text-xs md:font-semibold md:tracking-normal">
-            {e}
-          </span>
-        ))}
-        {notes?.map((n, i) => (
-          <span
-            key={i}
-            className={`block min-w-0 rounded px-0.5 py-px text-[10px] leading-tight md:px-1 md:py-0.5 md:text-xs ${
-              n.kind === 'trial' ? 'bg-sky-100 text-sky-900' : 'bg-fuchsia-100 text-fuchsia-900'
-            }`}
-          >
-            {n.lines.map((line, j) => (
-              <span key={j} className={`block truncate ${j === 1 ? 'font-semibold' : ''}`}>
-                {line}
-              </span>
-            ))}
-          </span>
-        ))}
-      </div>
-
-      {/* 주 표시: 안내 달력과 같은 모양 — 둥근 배지, 한 줄, 다른 수업월("2월 1주")은 글자만 작게 */}
-      {cell.status === 'session' && cell.session && (
-        <WeekBadge bg={WEEK_COLORS[cell.session.weekNo]} fg="#222222" text={formatCellLabel(cell.session, calendarMonth)} />
+      {cell.holiday && (
+        <span className={`block text-[10.5px] leading-[1.2] font-bold text-danger`}>
+          {cell.holiday.name}
+          {cell.holiday.teaches && !cell.adjacent && <small className="block text-[10.5px] font-extrabold text-ok">수업</small>}
+        </span>
       )}
-      {cell.status === 'makeup' && <WeekBadge bg={MAKEUP_COLOR} fg="#ffffff" text="보강" />}
+
+      {cell.weekNo && (!cell.holiday || cell.holiday.teaches) && (
+        <span className={`mt-1 mb-1 block h-[5px] shrink-0 rounded-[3px] ${cell.adjacent ? 'opacity-40' : ''}`} style={{ background: WEEK_COLORS[cell.weekNo] }} />
+      )}
+
+      {cell.closure && (
+        <span className="mt-0.5 line-clamp-2 rounded-md bg-seg px-1 py-0.5 text-[10.5px] leading-[1.25] font-bold text-ink2 [word-break:keep-all]">{cell.closure}</span>
+      )}
+      {cell.skipped && <span className="mt-0.5 block text-[10.5px] leading-[1.25] font-bold text-ink2">휴강</span>}
+
+      {cell.events.map((e) => (
+        <span key={e} className="mt-0.5 line-clamp-2 text-[10.5px] leading-[1.25] font-bold whitespace-pre-line text-[#7A4A00] [word-break:keep-all]">
+          {e}
+        </span>
+      ))}
+
+      {cell.trials.map((t, i) => (
+        <span
+          key={i}
+          className="mt-0.5 line-clamp-3 rounded-md bg-trial px-1 py-0.5 text-[10.5px] leading-[1.25] font-bold break-keep text-trial-ink [overflow-wrap:anywhere]"
+        >
+          {t}
+        </span>
+      ))}
+
+      {cell.makeup && <MakeupMark summary={cell.makeup} />}
     </button>
   );
 }
 
-/** 달력 칸 아래 주 표시 배지(안내 달력의 .lab). 4글자 이상은 작은 글자로 한 줄 */
-export function WeekBadge({ bg, fg, text }: { bg: string; fg: string; text: string }) {
-  const long = text.length > 3;
+/** 토요 보강: 예약이 없으면 "보강데이" 한 줄, 있으면 "보강데이" + [시작 / 끝 2줄 | 오른쪽 띠 인원] */
+function MakeupMark({ summary }: { summary: NonNullable<PlanCell['makeup']> }) {
   return (
-    <span
-      className={`mx-0.5 mb-0.5 block overflow-hidden rounded-[6px] py-[3px] text-center font-bold leading-tight whitespace-nowrap md:mx-1 md:mb-1 md:rounded-[7px] md:py-1 ${
-        long ? 'text-[9px] tracking-[-0.06em] md:text-[13px]' : 'text-[11px] tracking-[-0.03em] md:text-base'
-      }`}
-      style={{ background: bg, color: fg }}
-    >
-      {text}
-    </span>
+    <>
+      <span className="mt-0.5 block text-center text-[10.5px] font-extrabold text-mk-ink">보강데이</span>
+      {summary.range && (
+        <span className="mt-px flex overflow-hidden rounded-md bg-mk text-mk-ink">
+          <span className="flex flex-1 flex-col items-center py-[3px] text-[10.5px] leading-[1.2] font-extrabold">
+            {shortTime(summary.range[0])}
+            <i className="my-px block h-px w-3/5 bg-current opacity-35" />
+            {shortTime(summary.range[1])}
+          </span>
+          <span className="flex w-[17px] items-center justify-center bg-[rgba(143,42,34,.08)] text-[11px] font-black">{summary.people}</span>
+        </span>
+      )}
+    </>
   );
 }
 
-export function WeekLegend() {
-  const items: [string, string, string][] = [
-    ['1주', WEEK_COLORS[1], '#222222'],
-    ['2주', WEEK_COLORS[2], '#222222'],
-    ['3주', WEEK_COLORS[3], '#222222'],
-    ['4주', WEEK_COLORS[4], '#222222'],
-    ['보강', MAKEUP_COLOR, '#ffffff'],
-  ];
+export function PlanLegend() {
+  const w = (n: 1 | 2 | 3 | 4) => (
+    <span key={n} className="inline-flex items-center">
+      <i className="mr-1 inline-block h-[11px] w-[11px] rounded-[3px]" style={{ background: WEEK_COLORS[n] }} />
+      {n}주
+    </span>
+  );
   return (
-    <div className="flex flex-wrap gap-1.5 text-xs md:text-sm">
-      {items.map(([label, bg, fg]) => (
-        <span key={label} className="rounded-[7px] px-2.5 py-1 font-bold" style={{ background: bg, color: fg }}>
-          {label}
-        </span>
-      ))}
+    <div className="mx-0.5 mt-2 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-ink2">
+      {([1, 2, 3, 4] as const).map(w)}
+      <span className="inline-flex items-center">
+        <i className="mr-1 inline-block h-[11px] w-[11px] rounded-[3px] bg-trial" />
+        체험
+      </span>
+      <span className="inline-flex items-center">
+        <i className="mr-1 inline-block h-[11px] w-[11px] rounded-[3px] bg-mk" />
+        보강
+      </span>
     </div>
   );
 }

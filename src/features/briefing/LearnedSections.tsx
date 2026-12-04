@@ -37,14 +37,14 @@ export function LearnedSection({ studentId }: { studentId: string }) {
   return (
     <Card title={`배운 내용${missed ? ` · 미이수 ${missed}회` : ''}`}>
       {items.length === 0 ? (
-        <p className="text-base text-stone-500">아직 기록이 없어요. 반 진도를 설정하면 수업한 날마다 코드가 쌓여요.</p>
+        <p className="text-base text-ink3">아직 기록이 없어요. 반 진도를 설정하면 수업한 날마다 코드가 쌓여요.</p>
       ) : (
         <>
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-line2">
             {items.slice(0, shown).map((i) => {
               const c = classById.get(i.classId);
               return (
-                <li key={`${i.date}-${i.classId}`} className={`flex min-h-11 items-center gap-2 text-base ${i.kind === 'absent' ? 'text-stone-400' : ''}`}>
+                <li key={`${i.date}-${i.classId}`} className={`flex min-h-11 items-center gap-2 text-base ${i.kind === 'absent' ? 'text-ink3' : ''}`}>
                   <span className="w-20 shrink-0">{dateLabel(i.date)}</span>
                   <span className="min-w-0 flex-1 truncate font-semibold">
                     {i.label}
@@ -54,21 +54,21 @@ export function LearnedSection({ studentId }: { studentId: string }) {
                     <span className="shrink-0 text-sm">결석(미이수)</span>
                   ) : (
                     <span className="flex shrink-0 items-center gap-1 text-sm">
-                      <span className={`flex items-center gap-0.5 ${i.sent ? 'font-semibold text-emerald-700' : 'text-stone-400'}`}>
+                      <span className={`flex items-center gap-0.5 ${i.sent ? 'font-semibold text-pri' : 'text-ink3'}`}>
                         전체 {i.sent ? <CheckIcon className="h-4 w-4" /> : '–'}
                       </span>
-                      <span className="text-stone-300">·</span>
+                      <span className="text-ink3">·</span>
                       {i.personalSent ? (
                         <button
                           type="button"
                           onClick={() => setViewing(i.personalSent)}
-                          className="flex min-h-11 items-center gap-0.5 rounded-lg px-1 font-semibold text-emerald-700 underline decoration-dotted active:bg-emerald-50"
+                          className="flex min-h-11 items-center gap-0.5 rounded-lg px-1 font-semibold text-pri underline decoration-dotted active:bg-pri-soft"
                           aria-label="보낸 개인브리핑 문장 보기"
                         >
                           개인 <CheckIcon className="h-4 w-4" />
                         </button>
                       ) : (
-                        <span className="text-stone-400">개인 –</span>
+                        <span className="text-ink3">개인 –</span>
                       )}
                     </span>
                   )}
@@ -85,8 +85,8 @@ export function LearnedSection({ studentId }: { studentId: string }) {
       )}
       {viewing && (
         <BottomSheet title={`${dateLabel(viewing.date)} 개인브리핑 · ${viewing.code}`} onClose={() => setViewing(null)}>
-          <p className="whitespace-pre-wrap rounded-xl bg-stone-50 p-3 text-base leading-relaxed">{viewing.textSnapshot}</p>
-          <p className="mt-2 text-sm text-stone-500">실제로 보낸 문장 그대로예요.</p>
+          <p className="whitespace-pre-wrap rounded-xl bg-bg p-3 text-base leading-relaxed">{viewing.textSnapshot}</p>
+          <p className="mt-2 text-sm text-ink3">실제로 보낸 문장 그대로예요.</p>
         </BottomSheet>
       )}
     </Card>
@@ -109,25 +109,25 @@ export function ClassBriefingStatus({ cls }: { cls: ClassRow }) {
   return (
     <Card title={`전체·개인브리핑 현황 · ${courseMonthLabel(status.courseMonth)}`}>
       {status.days.length === 0 ? (
-        <p className="text-base text-stone-500">이번 달 진도에 아직 지난 수업이 없어요.</p>
+        <p className="text-base text-ink3">이번 달 진도에 아직 지난 수업이 없어요.</p>
       ) : (
-        <ul className="divide-y divide-stone-100">
+        <ul className="divide-y divide-line2">
           {status.days.map((d) => {
             const all = d.total > 0 && d.sent === d.total;
             const allP = d.total > 0 && d.personalSent === d.total;
-            const tone = (done: boolean, n: number) => (done ? 'text-emerald-700' : n ? 'text-amber-700' : 'text-stone-400');
+            const tone = (done: boolean, n: number) => (done ? 'text-pri' : n ? 'text-amber-700' : 'text-ink3');
             return (
               <li key={d.date}>
                 <button
                   type="button"
                   onClick={() => navigate(`/briefing/${d.date}/${cls.id}`)}
-                  className="flex min-h-11 w-full items-center gap-2 text-left text-base active:bg-stone-50"
+                  className="flex min-h-11 w-full items-center gap-2 text-left text-base active:bg-bg"
                 >
                   <span className="w-20 shrink-0">{dateLabel(d.date)}</span>
                   <span className="min-w-0 flex-1 truncate font-semibold">{d.label}</span>
                   <span className="shrink-0 text-sm font-semibold">
                     <span className={tone(all, d.sent)}>전체 {d.sent}/{d.total}</span>
-                    <span className="text-stone-300"> · </span>
+                    <span className="text-ink3"> · </span>
                     <span className={tone(allP, d.personalSent)}>개인 {d.personalSent}/{d.total}</span>
                   </span>
                 </button>

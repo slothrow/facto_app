@@ -24,7 +24,7 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (sess
     return () => data.subscription.unsubscribe();
   }, [db]);
 
-  if (session === undefined) return <p className="p-6 text-stone-500">불러오는 중…</p>;
+  if (session === undefined) return <p className="p-6 text-ink3">불러오는 중…</p>;
   if (!session) return <LoginPage db={db} />;
 
   const value: AuthValue = {
@@ -53,11 +53,11 @@ function LoginPage({ db }: { db: SupabaseClient }) {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-stone-50 px-4">
-      <form onSubmit={onSubmit} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-stone-200 bg-white p-6">
+    <div className="flex min-h-dvh items-center justify-center bg-bg px-4">
+      <form onSubmit={onSubmit} className="w-full max-w-[400px] space-y-4 rounded-2xl border border-line bg-white p-6">
         <div>
-          <h1 className="text-xl font-bold text-stone-900">학사운영</h1>
-          <p className="mt-1 text-base text-stone-500">플레이팩토 망포꿈수학</p>
+          <h1 className="text-xl font-bold text-ink">학사운영</h1>
+          <p className="mt-1 text-base text-ink3">플레이팩토 망포꿈수학</p>
         </div>
         <Field label="이메일">
           <input
@@ -81,7 +81,7 @@ function LoginPage({ db }: { db: SupabaseClient }) {
           />
         </Field>
         {error && (
-          <p role="alert" className="text-base text-red-700">
+          <p role="alert" className="text-base text-danger">
             {error}
           </p>
         )}

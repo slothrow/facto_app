@@ -53,23 +53,23 @@ export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 
   return (
     <>
       <div className="[--u:1.75px] md:[--u:2.4px]">
-        <div className="flex gap-0.5 md:gap-1">
+        <div className="flex gap-0.5 ">
           <div className="w-8 shrink-0 md:w-14" />
           {CLASS_WEEKDAYS.map((wd) => (
             <div
               key={wd}
-              className={`min-w-0 flex-1 rounded-md py-1 text-center text-sm font-bold md:text-base ${wd === todayWd ? 'bg-emerald-700 text-white' : 'text-stone-700'}`}
+              className={`min-w-0 flex-1 rounded-md py-1 text-center text-sm font-bold md:text-base ${wd === todayWd ? 'bg-pri text-white' : 'text-ink2'}`}
             >
               {WEEKDAY_NAMES[wd]}
             </div>
           ))}
         </div>
-        <div className="mt-0.5 flex gap-0.5 md:gap-1">
+        <div className="mt-0.5 flex gap-0.5 ">
           <div className="relative w-8 shrink-0 md:w-14" style={{ height: px(range.end - range.start) }}>
             {labels.map((t) => (
               <span
                 key={t}
-                className="absolute right-0.5 text-xs leading-none font-semibold text-stone-500 md:text-sm"
+                className="absolute right-0.5 text-xs leading-none font-semibold text-ink3 md:text-sm"
                 style={{ top: px(toMinutes(t) - range.start + 3) }}
               >
                 {shortTime(t)}
@@ -92,8 +92,8 @@ export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 
           ))}
         </div>
       </div>
-      <p className="mt-2 text-center text-xs text-stone-500 md:text-sm">이름 → 수정·반 이동 · 반 머리 → 반 상세 · 빈 곳 → 반 추가</p>
-      <p className="mt-0.5 text-center text-xs text-stone-400 md:text-sm">
+      <p className="mt-2 text-center text-xs text-ink3 md:text-sm">이름 → 수정·반 이동 · 반 머리 → 반 상세 · 빈 곳 → 반 추가</p>
+      <p className="mt-0.5 text-center text-xs text-ink3 md:text-sm">
         흐린 <span className="italic">+이름</span> = 적용일이 아직 안 된(들어올 예정인) 학생
       </p>
 
@@ -137,7 +137,7 @@ function DayColumn({
 
   return (
     <div
-      className={`relative min-w-0 flex-1 rounded-lg ${isToday ? 'bg-emerald-50/70' : 'bg-stone-100/70'}`}
+      className={`relative min-w-0 flex-1 rounded-lg ${isToday ? 'bg-pri-soft/70' : 'bg-seg/70'}`}
       style={{ height: px(range.end - range.start) }}
       onClick={onBackground}
     >
@@ -147,13 +147,13 @@ function DayColumn({
           type="button"
           aria-label={`${WEEKDAY_NAMES[weekday]} ${shortTime(t)} 반 추가`}
           onClick={() => onEmpty({ weekday, startTime: t })}
-          className="absolute inset-x-0 rounded-lg border border-dashed border-stone-300 active:bg-stone-200"
+          className="absolute inset-x-0 rounded-lg border border-dashed border-line active:bg-seg"
           style={{ top: px(toMinutes(t) - range.start), height: px(CLASS_MINUTES) }}
         />
       ))}
       {classes.map((c) => (
         <div key={c.id} className="absolute inset-x-0" style={{ top: px(toMinutes(c.startTime) - range.start), height: px(lengthOf(c)) }}>
-          <ClassCell cls={c} roster={roster} today={today} minutes={lengthOf(c)} tint={isToday ? 'bg-emerald-50' : 'bg-white'} onPick={onPick} />
+          <ClassCell cls={c} roster={roster} today={today} minutes={lengthOf(c)} tint={isToday ? 'bg-pri-soft' : 'bg-white'} onPick={onPick} />
         </div>
       ))}
     </div>
@@ -184,24 +184,24 @@ function ClassCell({
     .filter((s): s is StudentRow => Boolean(s && s.status !== 'left' && !members.some((m) => m.id === s.id)));
   const warn = classBadges(roster, cls, today).length > 0;
   const waiting = waitlistMatchesForClass(roster, cls, today).length;
-  const countColor = count > CAPACITY ? 'text-red-700' : count < MIN_HEADCOUNT ? 'text-amber-700' : 'text-stone-500';
+  const countColor = count > CAPACITY ? 'text-danger' : count < MIN_HEADCOUNT ? 'text-amber-700' : 'text-ink3';
 
   return (
-    <div className={`h-full min-w-0 overflow-hidden rounded-lg border ${warn ? 'border-amber-300' : 'border-emerald-200'} ${tint}`}>
+    <div className={`h-full min-w-0 overflow-hidden rounded-lg border ${warn ? 'border-amber-300' : 'border-pri-soft'} ${tint}`}>
       <button
         type="button"
         onClick={() => navigate(`/roster/class/${cls.id}`)}
-        className={`mb-0.5 flex w-full items-baseline justify-between gap-0.5 px-1 py-px text-left ${warn ? 'bg-amber-50' : 'bg-emerald-50'}`}
+        className={`mb-0.5 flex w-full items-baseline justify-between gap-0.5 px-1 py-px text-left ${warn ? 'bg-amber-50' : 'bg-pri-soft'}`}
         aria-label={`${classDisplayName(cls, today)} 반 상세`}
       >
         {/* 기본 시간이 아닌 반: 폰은 학년 위 작은 줄, PC는 학년 앞에 시간 */}
-        <span className="flex min-w-0 flex-col md:flex-row md:items-baseline md:gap-1">
+        <span className="flex min-w-0 flex-col md:flex-row md:items-baseline ">
           {!STANDARD_SLOTS.includes(cls.startTime) && (
-            <span className="self-start rounded bg-sky-100 px-0.5 text-[10px] font-bold leading-tight text-sky-800 md:shrink-0 md:px-1 md:text-xs">
+            <span className="self-start rounded bg-sky-100 px-0.5 text-[10px] font-bold leading-tight text-sky-800 md:shrink-0  md:text-xs">
               {shortTime(cls.startTime)}
             </span>
           )}
-          <span className="truncate text-xs font-bold text-emerald-900 md:text-sm">
+          <span className="truncate text-xs font-bold text-pri md:text-sm">
             {cls.gradeCode === null ? '미정' : classGradeLabel(cls, today)}
             {minutes !== CLASS_MINUTES && (
               <span className="ml-0.5 rounded bg-violet-100 px-0.5 align-middle text-[10px] font-bold text-violet-800 md:text-xs">{minutes}분</span>
@@ -218,8 +218,8 @@ function ClassCell({
             <button
               type="button"
               onClick={() => onPick(s)}
-              className={`block w-full truncate rounded px-0.5 text-left text-[13px] leading-[15px] active:bg-stone-100 md:text-base md:leading-snug ${
-                s.needsReview ? 'text-amber-800' : 'text-stone-900'
+              className={`block w-full truncate rounded px-0.5 text-left text-[13px] leading-[15px] active:bg-seg md:text-base md:leading-snug ${
+                s.needsReview ? 'text-amber-800' : 'text-ink'
               }`}
             >
               {s.name}
@@ -231,7 +231,7 @@ function ClassCell({
             <button
               type="button"
               onClick={() => onPick(s)}
-              className="block w-full truncate px-0.5 text-left text-[12px] leading-[15px] text-stone-400 italic md:text-sm"
+              className="block w-full truncate px-0.5 text-left text-[12px] leading-[15px] text-ink3 italic md:text-sm"
             >
               +{s.name}
             </button>
@@ -262,9 +262,9 @@ function StudentActions({ student, onClose }: { student: StudentRow; onClose: ()
   return (
     <BottomSheet title={`${s.name} · ${studentGradeLabel(s, today)}`} onClose={onClose}>
       <div className="space-y-2">
-        {s.notice && <p className="rounded-xl bg-yellow-50 p-3 text-base">📌 {s.notice}</p>}
+        {s.notice && <p className="rounded-xl bg-yellow-50 p-3 text-base">{s.notice}</p>}
         {upcoming && (
-          <div className="space-y-2 rounded-xl bg-stone-100 p-3">
+          <div className="space-y-2 rounded-xl bg-seg p-3">
             <p className="text-base">
               <b>{formatMd(upcoming.startDate)}</b>부터 {upcomingClass ? classDisplayName(upcomingClass, upcoming.startDate) : '이 반'}에 들어올 예정이에요.
             </p>

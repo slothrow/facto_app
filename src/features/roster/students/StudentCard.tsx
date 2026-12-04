@@ -45,7 +45,7 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => navigate('/roster/students')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+      <button type="button" onClick={() => navigate('/roster/students')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
         <ChevronLeft className="h-7 w-7" /> 학생 목록
       </button>
 
@@ -53,12 +53,12 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
         <div className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
             <h1 className="text-2xl font-bold">{s.name}</h1>
-            <p className="mt-1 text-base text-stone-600">
+            <p className="mt-1 text-base text-ink2">
               {studentGradeLabel(s, today)} · {curClass ? classDisplayName(curClass, today) : '반 미배정'}
               {cur && cur.startDate > today && <span className="text-sm"> ({cur.startDate}부터)</span>}
             </p>
           </div>
-          <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${status === 'active' ? 'bg-emerald-100 text-emerald-900' : 'bg-stone-200 text-stone-700'}`}>
+          <span className={`shrink-0 rounded-full px-3 py-1 text-sm font-semibold ${status === 'active' ? 'bg-pri-soft text-pri' : 'bg-seg text-ink2'}`}>
             {STATUS_LABEL[status]}
           </span>
         </div>
@@ -68,22 +68,22 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
             <Button onClick={() => mutate({ upsert: { students: [{ ...s, needsReview: false }] } }, '확인 필요 표시를 지웠어요')}>확인 완료</Button>
           </div>
         )}
-        {s.notice && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-yellow-50 p-3 text-base text-stone-800">📌 {s.notice}</p>}
+        {s.notice && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-yellow-50 p-3 text-base text-ink">{s.notice}</p>}
 
         {contact ? (
           <div className="mt-4 grid grid-cols-2 gap-2">
-            <a href={`tel:${contact.phone}`} className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-emerald-700 text-lg font-semibold text-white active:bg-emerald-800">
+            <a href={`tel:${contact.phone}`} className="flex min-h-14 items-center justify-center gap-2 rounded-xl bg-pri text-lg font-semibold text-white active:bg-pri-dark">
               <PhoneIcon className="h-6 w-6" /> 전화
             </a>
-            <a href={`sms:${contact.phone}`} className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-emerald-700 bg-white text-lg font-semibold text-emerald-800">
+            <a href={`sms:${contact.phone}`} className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-pri bg-white text-lg font-semibold text-pri">
               <MessageIcon className="h-6 w-6" /> 문자
             </a>
-            <p className="col-span-2 text-center text-sm text-stone-500">
+            <p className="col-span-2 text-center text-sm text-ink3">
               {contact.label} {formatPhone(contact.phone)}
             </p>
           </div>
         ) : (
-          <p className="mt-3 text-sm text-stone-500">연락처가 없어요. [정보 수정]에서 넣어 주세요.</p>
+          <p className="mt-3 text-sm text-ink3">연락처가 없어요. [정보 수정]에서 넣어 주세요.</p>
         )}
       </Card>
 
@@ -105,7 +105,6 @@ export function StudentCard({ studentId, mode }: { studentId: string; mode?: str
 
       <Counseling student={s} />
       <LearnedSection studentId={s.id} />
-      <AbsenceSummary studentId={s.id} />
       <DeleteStudent student={s} />
 
       {editing && (
@@ -164,18 +163,18 @@ function BasicInfo({ s, onEdit }: { s: StudentRow; onEdit: () => void }) {
     ['학년', s.gradeAdjust ? `${studentGradeLabel(s, today)} (보정 ${s.gradeAdjust > 0 ? '+1' : '-1'})` : null],
     ['학교', s.school],
     ['부르는 이름', <CallNameInput key="cn" student={s} className="min-h-11 py-1" />],
-    ['카톡 검색어', s.kakaoSearch || <span className="text-stone-400">{s.name} (이름)</span>],
+    ['카톡 검색어', s.kakaoSearch || <span className="text-ink3">{s.name} (이름)</span>],
     ...s.guardians.map(
       (g, i) =>
         [
           `학부모 ${i + 1}`,
-          <a key={i} href={`tel:${g.phone}`} className="text-emerald-800 underline">
+          <a key={i} href={`tel:${g.phone}`} className="text-pri underline">
             {g.name ? `${g.name}(${RELATION_LABEL[g.relation]})` : RELATION_LABEL[g.relation]} {formatPhone(g.phone)}
             {g.isPrimary ? ' · 대표' : ''}
           </a>,
         ] as [string, ReactNode],
     ),
-    ['학생 연락처', s.studentPhone ? <a href={`tel:${s.studentPhone}`} className="text-emerald-800 underline">{formatPhone(s.studentPhone)}</a> : null],
+    ['학생 연락처', s.studentPhone ? <a href={`tel:${s.studentPhone}`} className="text-pri underline">{formatPhone(s.studentPhone)}</a> : null],
     ['주소', s.address],
     ['등록일', s.registeredOn],
     ['첫 수업일', s.firstClassOn],
@@ -186,7 +185,7 @@ function BasicInfo({ s, onEdit }: { s: StudentRow; onEdit: () => void }) {
       '형제자매',
       sibs.length
         ? sibs.map((x) => (
-            <button key={x.id} type="button" className="mr-2 text-emerald-800 underline" onClick={() => navigate(`/roster/student/${x.id}`)}>
+            <button key={x.id} type="button" className="mr-2 text-pri underline" onClick={() => navigate(`/roster/student/${x.id}`)}>
               {x.name}
             </button>
           ))
@@ -206,12 +205,12 @@ function BasicInfo({ s, onEdit }: { s: StudentRow; onEdit: () => void }) {
           .filter(([, v]) => v !== null && v !== '' && v !== undefined)
           .map(([k, v]) => (
             <div key={k} className="contents">
-              <dt className="text-stone-500">{k}</dt>
+              <dt className="text-ink3">{k}</dt>
               <dd className="min-w-0 break-words">{v}</dd>
             </div>
           ))}
       </dl>
-      {!s.birthday && s.gradeCode === null && <p className="mt-2 text-sm text-stone-500">학년이 비어 있어요.</p>}
+      {!s.birthday && s.gradeCode === null && <p className="mt-2 text-sm text-ink3">학년이 비어 있어요.</p>}
     </Card>
   );
 }
@@ -220,17 +219,17 @@ function ClassHistory({ studentId }: { studentId: string }) {
   const { roster } = useRoster();
   const today = todayStr();
   const list = roster.enrollments.filter((e) => e.studentId === studentId).sort((a, b) => b.startDate.localeCompare(a.startDate));
-  if (list.length === 0) return <p className="text-base text-stone-500">아직 배정 기록이 없어요.</p>;
+  if (list.length === 0) return <p className="text-base text-ink3">아직 배정 기록이 없어요.</p>;
   return (
-    <ul className="divide-y divide-stone-100">
+    <ul className="divide-y divide-line2">
       {list.map((e) => {
         const c = roster.classes.find((x) => x.id === e.classId);
         return (
           <li key={e.id} className="py-2">
-            <button type="button" className="text-left text-base font-medium text-stone-900" onClick={() => c && navigate(`/roster/class/${c.id}`)}>
+            <button type="button" className="text-left text-base font-medium text-ink" onClick={() => c && navigate(`/roster/class/${c.id}`)}>
               {c ? classDisplayName(c, today) : '(삭제된 반)'}
             </button>
-            <div className="text-sm text-stone-500">
+            <div className="text-sm text-ink3">
               {e.startDate} ~ {e.endDate ?? '현재'}
             </div>
           </li>
@@ -272,7 +271,7 @@ function Counseling({ student }: { student: StudentRow }) {
       }
     >
       {open && (
-        <div className="mb-4 space-y-3 rounded-xl bg-stone-50 p-3">
+        <div className="mb-4 space-y-3 rounded-xl bg-bg p-3">
           <div className="grid grid-cols-2 gap-2">
             <Field label="날짜">
               <input type="date" className={inputClass} value={date} onChange={(e) => setDate(e.target.value || today)} />
@@ -304,15 +303,15 @@ function Counseling({ student }: { student: StudentRow }) {
         </div>
       )}
       {notes.length === 0 ? (
-        <p className="text-base text-stone-500">상담 기록이 없어요.</p>
+        <p className="text-base text-ink3">상담 기록이 없어요.</p>
       ) : (
         <ul className="space-y-3">
           {notes.map((n) => (
-            <li key={n.id} className="rounded-xl border border-stone-200 p-3">
+            <li key={n.id} className="rounded-xl border border-line p-3">
               <div className="flex items-center gap-2 text-sm">
-                <span className="font-semibold text-stone-800">{n.date}</span>
-                <span className="rounded-full bg-stone-100 px-2 text-stone-700">{COUNSELING_LABEL[n.type]}</span>
-                <button type="button" className="ml-auto min-h-11 px-2 text-stone-400" onClick={() => setRemoving(n)} aria-label="기록 삭제">
+                <span className="font-semibold text-ink">{n.date}</span>
+                <span className="rounded-full bg-seg px-2 text-ink2">{COUNSELING_LABEL[n.type]}</span>
+                <button type="button" className="ml-auto min-h-11 px-2 text-ink3" onClick={() => setRemoving(n)} aria-label="기록 삭제">
                   삭제
                 </button>
               </div>
@@ -340,41 +339,16 @@ function Counseling({ student }: { student: StudentRow }) {
   );
 }
 
-function AbsenceSummary({ studentId }: { studentId: string }) {
-  const { roster } = useRoster();
-  const list = roster.absences.filter((a) => a.studentId === studentId).sort((a, b) => b.date.localeCompare(a.date));
-  const byMonth = new Map<string, string[]>();
-  for (const a of list) byMonth.set(a.date.slice(0, 7), [...(byMonth.get(a.date.slice(0, 7)) ?? []), a.date]);
-  return (
-    <Card title={`결석 기록${list.length ? ` ${list.length}회` : ''}`}>
-      {list.length === 0 ? (
-        <p className="text-base text-stone-500">결석 기록이 없어요.</p>
-      ) : (
-        <ul className="space-y-2">
-          {[...byMonth].map(([ym, dates]) => (
-            <li key={ym} className="text-base">
-              <span className="font-semibold">
-                {Number(ym.slice(0, 4))}년 {Number(ym.slice(5))}월 {dates.length}회
-              </span>
-              <span className="ml-2 text-stone-600">{dates.map((d) => `${Number(d.slice(8))}일`).join(', ')}</span>
-            </li>
-          ))}
-        </ul>
-      )}
-    </Card>
-  );
-}
-
 function DeleteStudent({ student }: { student: StudentRow }) {
   const { roster, mutate } = useRoster();
   const [step, setStep] = useState<0 | 1 | 2>(0);
   const [typed, setTyped] = useState('');
   return (
     <div className="pt-4">
-      <Button variant="ghost" className="w-full text-red-700" onClick={() => setStep(1)}>
+      <Button variant="ghost" className="w-full text-danger" onClick={() => setStep(1)}>
         개인정보 완전 삭제
       </Button>
-      <p className="mt-1 text-center text-sm text-stone-500">그만둔 학생은 보통 [정보 수정]에서 퇴원으로 바꿔요(기록 보존).</p>
+      <p className="mt-1 text-center text-sm text-ink3">그만둔 학생은 보통 [정보 수정]에서 퇴원으로 바꿔요(기록 보존).</p>
       {step === 1 && (
         <ConfirmDialog
           title="완전히 삭제할까요?"

@@ -471,6 +471,22 @@ export interface DevRequestRow {
   createdBy?: string | null;
   /** 작성 시각(ISO). DB가 채우고, 화면에는 날짜만 보인다 */
   createdAt: string;
+  /** 선생님 요청(request) / 개발자 제안(proposal). 예전 행은 request */
+  kind?: 'request' | 'proposal';
+  /** 진행 중(open) → 확인해 주세요(check) → 끝(done). 예전 행은 done 값에서 */
+  status?: 'open' | 'check' | 'done';
+}
+
+/** 앱개선 대화(답글). 개발자가 [반영했어요]를 켜면 요청이 "확인해 주세요"가 된다 */
+export interface DevRequestCommentRow {
+  id: string;
+  requestId: string;
+  body: string;
+  marksDone: boolean;
+  createdBy?: string | null;
+  authorRole: 'teacher' | 'developer';
+  authorName?: string | null;
+  createdAt: string;
 }
 
 /** 결석 보강: 이 날짜에 이 반으로 보강 오는 아이(그 반 명단·브리핑 목록에 보강 학생으로 들어간다) */
@@ -545,6 +561,7 @@ export interface RosterData {
   kidHomeworks: KidHomeworkRow[];
   kidHomeworkChecks: KidHomeworkCheckRow[];
   devRequests: DevRequestRow[];
+  devRequestComments: DevRequestCommentRow[];
 }
 
 export type RosterKey = keyof RosterData;
@@ -583,6 +600,7 @@ export const ROSTER_KEYS: RosterKey[] = [
   'kidWeekendItems',
   'kidHomeworkChecks',
   'devRequests',
+  'devRequestComments',
 ];
 
 /** 하린이 시간표 표(백업 복원은 따로: replace_kid_timetable) */
@@ -621,6 +639,7 @@ export const emptyRoster = (): RosterData => ({
   kidHomeworks: [],
   kidHomeworkChecks: [],
   devRequests: [],
+  devRequestComments: [],
 });
 
 type RowOf<K extends RosterKey> = RosterData[K][number];

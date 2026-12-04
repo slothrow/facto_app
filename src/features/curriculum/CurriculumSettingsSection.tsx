@@ -31,17 +31,17 @@ export function CurriculumSettingsSection() {
 
   return (
     <Card title="교육과정">
-      <p className="mb-2 text-sm text-stone-600">순서는 고정이에요: 베이직 → K → P → A → B → S. 한 달 진도(4번 수업) = 한 단원(12단원 다음은 다음 단계).</p>
+      <p className="mb-2 text-sm text-ink2">순서는 고정이에요: 베이직 → K → P → A → B → S. 한 달 진도(4번 수업) = 한 단원(12단원 다음은 다음 단계).</p>
       <div className="grid grid-cols-[4rem_1fr_1fr] items-center gap-2 text-base">
-        <span className="text-sm font-semibold text-stone-500">단계</span>
-        <span className="text-sm font-semibold text-stone-500">코드 앞 글자</span>
-        <span className="text-sm font-semibold text-stone-500">기본 학년</span>
+        <span className="text-sm font-semibold text-ink3">단계</span>
+        <span className="text-sm font-semibold text-ink3">코드 앞 글자</span>
+        <span className="text-sm font-semibold text-ink3">기본 학년</span>
         {STAGES.map((s) => (
           <Row key={s} stage={s} value={draft[s]} onChange={(patch) => set(s, patch)} />
         ))}
       </div>
-      <p className="mt-2 text-sm text-stone-500">베이직은 단원 없이 날짜별로 수업 내용을 적어요(브리핑 탭 → 문구 관리 → 전체 문구 → 베이직).</p>
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      <p className="mt-2 text-sm text-ink3">베이직은 단원 없이 날짜별로 수업 내용을 적어요(브리핑 탭 → 문구 관리 → 전체 문구 → 베이직).</p>
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       <Button variant="primary" className="mt-3 w-full" disabled={!dirty || !!error} onClick={save}>
         저장
       </Button>
@@ -65,7 +65,7 @@ function Row({
     <>
       <span className="font-semibold">{STAGE_NAMES[stage]}</span>
       {stage === 'basic' ? (
-        <span className="text-sm text-stone-500">코드 없음</span>
+        <span className="text-sm text-ink3">코드 없음</span>
       ) : (
         <input className={inputClass} value={value.prefix} maxLength={6} onChange={(e) => onChange({ prefix: e.target.value })} aria-label={`${stage} 단계 코드`} />
       )}

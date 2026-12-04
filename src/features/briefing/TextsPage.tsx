@@ -37,7 +37,7 @@ export function TextsPage({ stage: stageParam, target }: { stage?: string; targe
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => navigate('/briefing')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+      <button type="button" onClick={() => navigate('/briefing')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
         <ChevronLeft className="h-7 w-7" /> 브리핑
       </button>
       <div className="flex items-center gap-2">
@@ -45,7 +45,7 @@ export function TextsPage({ stage: stageParam, target }: { stage?: string; targe
         <Button onClick={() => setImporting(true)}>일괄 가져오기</Button>
       </div>
 
-      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-stone-200/70 p-1 md:max-w-md">
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-seg/70 p-1">
         {(['briefingTexts', 'personalBriefingTexts'] as TextStore[]).map((k) => (
           <button
             key={k}
@@ -53,17 +53,17 @@ export function TextsPage({ stage: stageParam, target }: { stage?: string; targe
             role="tab"
             aria-selected={store === k}
             onClick={() => navigate(textsPath(stage, k))}
-            className={`h-12 rounded-xl text-base font-bold ${store === k ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-600'}`}
+            className={`h-12 rounded-xl text-base font-bold ${store === k ? 'bg-white text-pri shadow-sm' : 'text-ink2'}`}
           >
             {STORE_LABEL[k]}
           </button>
         ))}
       </div>
       {store === 'personalBriefingTexts' && (
-        <p className="text-sm text-stone-600">개인 문구는 아이 이름이 들어갈 자리에 <b>{NAME_SLOT}</b>를 넣어 써요. 보낼 때 아이마다 부르는 이름으로 바뀌어요.</p>
+        <p className="text-sm text-ink2">개인 문구는 아이 이름이 들어갈 자리에 <b>{NAME_SLOT}</b>를 넣어 써요. 보낼 때 아이마다 부르는 이름으로 바뀌어요.</p>
       )}
 
-      <div role="tablist" className="grid grid-cols-6 gap-1 rounded-2xl bg-stone-200/70 p-1 md:max-w-2xl">
+      <div role="tablist" className="grid grid-cols-6 gap-1 rounded-2xl bg-seg/70 p-1">
         {STAGES.map((s) => {
           const filled = s === 'basic' ? null : stageFilledCount(stageGrid(s, settings, texts));
           return (
@@ -73,7 +73,7 @@ export function TextsPage({ stage: stageParam, target }: { stage?: string; targe
               role="tab"
               aria-selected={stage === s}
               onClick={() => navigate(textsPath(s, store))}
-              className={`flex h-14 flex-col items-center justify-center rounded-xl leading-tight ${stage === s ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-600'}`}
+              className={`flex h-14 flex-col items-center justify-center rounded-xl leading-tight ${stage === s ? 'bg-white text-pri shadow-sm' : 'text-ink2'}`}
             >
               <span className={`font-bold ${s === 'basic' ? 'text-sm' : 'text-base'}`}>{s === 'basic' ? STAGE_NAMES.basic : settings[s].prefix}</span>
               {filled !== null && <span className="text-[11px]">{filled}/48</span>}
@@ -87,7 +87,7 @@ export function TextsPage({ stage: stageParam, target }: { stage?: string; targe
           <BasicPlans />
         ) : (
           <Card title="베이직 개인 문구">
-            <p className="text-base text-stone-600">베이직은 날짜마다 수업 내용이 달라서 격자가 없어요. 브리핑 탭 → 개인브리핑에서 그날 문구를 바로 적으면, 같은 제목의 베이직 수업에 다시 쓰여요.</p>
+            <p className="text-base text-ink2">베이직은 날짜마다 수업 내용이 달라서 격자가 없어요. 브리핑 탭 → 개인브리핑에서 그날 문구를 바로 적으면, 같은 제목의 베이직 수업에 다시 쓰여요.</p>
           </Card>
         )
       ) : (
@@ -109,15 +109,15 @@ function StageGrid({ stage, store }: { stage: StageId; store: TextStore }) {
 
   return (
     <Card title={`${STORE_LABEL[store]} · ${settings[stage].prefix} 단계 · ${stageFilledCount(grid)}/48`}>
-      <div className="grid grid-cols-[2.5rem_repeat(4,minmax(0,1fr))] gap-1 text-center md:max-w-xl">
+      <div className="grid grid-cols-[2.5rem_repeat(4,minmax(0,1fr))] gap-1 text-center">
         <span />
         {[1, 2, 3, 4].map((w) => (
-          <span key={w} className="text-sm font-semibold text-stone-500">
+          <span key={w} className="text-sm font-semibold text-ink3">
             {w}주
           </span>
         ))}
         {grid.map((row) => [
-          <span key={`u${row[0].unit}`} className="self-center text-sm font-bold text-stone-600">
+          <span key={`u${row[0].unit}`} className="self-center text-sm font-bold text-ink2">
             {settings[stage].prefix}
             {row[0].unit}
           </span>,
@@ -127,14 +127,14 @@ function StageGrid({ stage, store }: { stage: StageId; store: TextStore }) {
               type="button"
               onClick={() => setOpen(c.code)}
               aria-label={`${c.code} ${c.filled ? '문구 있음' : '비어 있음'}`}
-              className={`h-10 rounded-lg text-sm font-semibold ${c.filled ? 'bg-emerald-600 text-white' : 'border border-dashed border-stone-300 bg-white text-stone-400'}`}
+              className={`h-10 rounded-lg text-sm font-semibold ${c.filled ? 'bg-pri text-white' : 'border border-dashed border-line bg-white text-ink3'}`}
             >
-              {c.filled ? '✓' : c.code}
+              {c.code}
             </button>
           )),
         ])}
       </div>
-      <p className="mt-2 text-sm text-stone-500">초록 칸 = 문구 있음. 칸을 누르면 보고 고칠 수 있어요.</p>
+      <p className="mt-2 text-sm text-ink3">초록 칸 = 문구 있음. 칸을 누르면 보고 고칠 수 있어요.</p>
       {open && <TextSheet code={open} store={store} onClose={() => setOpen(null)} />}
     </Card>
   );
@@ -196,12 +196,12 @@ export function TextSheet({
           placeholder={personal ? '예: {이름}는 오늘 도형을 돌려 보며 …' : '학부모님께 보낼 전체브리핑 문구(아이 이름은 넣지 않아요)'}
         />
         {personal && hasNameSlot(text) && (
-          <p className="whitespace-pre-wrap rounded-xl bg-stone-50 p-3 text-sm leading-relaxed text-stone-700">
-            <span className="text-stone-500">미리보기(하솜이): </span>
-            {renderPersonalParts(text, '하솜이').map((p, i) => (p.isName ? <b key={i} className="text-emerald-800">{p.text}</b> : <span key={i}>{p.text}</span>))}
+          <p className="whitespace-pre-wrap rounded-xl bg-bg p-3 text-sm leading-relaxed text-ink2">
+            <span className="text-ink3">미리보기(하솜이): </span>
+            {renderPersonalParts(text, '하솜이').map((p, i) => (p.isName ? <b key={i} className="text-pri">{p.text}</b> : <span key={i}>{p.text}</span>))}
           </p>
         )}
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-ink3">
           {personal ? '이 코드를 쓰는 모든 반 아이에게 이름만 바꿔 쓰여요.' : '이 코드를 쓰는 모든 반에 같은 문구가 쓰여요.'} 비우고 저장하면 지워져요.
         </p>
         <Button variant="primary" className="w-full" disabled={text === current} onClick={save}>
@@ -235,33 +235,33 @@ function BasicPlans() {
 
   return (
     <Card title="베이직 날짜별 수업 내용">
-      <p className="mb-2 text-sm text-stone-600">베이직은 그때그때 수업 내용이 달라요. 2주쯤 전에 날짜마다 제목과 전체브리핑 문구를 적어 두면 브리핑 화면에 바로 떠요.</p>
+      <p className="mb-2 text-sm text-ink2">베이직은 그때그때 수업 내용이 달라요. 2주쯤 전에 날짜마다 제목과 전체브리핑 문구를 적어 두면 브리핑 화면에 바로 떠요.</p>
       {list.length === 0 ? (
-        <p className="text-base text-stone-500">앞으로 6주 안에 베이직 진도인 반이 없어요. 반 상세 → 진도에서 기준점을 "베이직"으로 넣어 주세요.</p>
+        <p className="text-base text-ink3">앞으로 6주 안에 베이직 진도인 반이 없어요. 반 상세 → 진도에서 기준점을 "베이직"으로 넣어 주세요.</p>
       ) : (
-        <ul className="divide-y divide-stone-100">
+        <ul className="divide-y divide-line2">
           {list.map((s) => (
             <li key={`${s.cls.id}-${s.date}`}>
               <button
                 type="button"
                 onClick={() => setOpen({ cls: s.cls, date: s.date, plan: s.plan })}
-                className={`flex min-h-14 w-full items-center gap-3 text-left active:bg-stone-50 ${s.date < today ? 'opacity-60' : ''}`}
+                className={`flex min-h-14 w-full items-center gap-3 text-left active:bg-bg ${s.date < today ? 'opacity-60' : ''}`}
               >
                 <span className="w-20 shrink-0">
                   <span className="block font-semibold">{dateLabel(s.date)}</span>
-                  <span className="block text-sm text-stone-500">{formatTimeKo(s.cls.startTime)}</span>
+                  <span className="block text-sm text-ink3">{formatTimeKo(s.cls.startTime)}</span>
                 </span>
                 <span className="min-w-0 flex-1">
                   {planFilled(s.plan) ? (
                     <>
-                      <span className="block truncate font-semibold text-emerald-800">{s.plan!.title || '(제목 없음)'}</span>
-                      <span className="block truncate text-sm text-stone-500">{s.plan!.text}</span>
+                      <span className="block truncate font-semibold text-pri">{s.plan!.title || '(제목 없음)'}</span>
+                      <span className="block truncate text-sm text-ink3">{s.plan!.text}</span>
                     </>
                   ) : (
-                    <span className="text-stone-400">비어 있음 · 눌러서 적기</span>
+                    <span className="text-ink3">비어 있음 · 눌러서 적기</span>
                   )}
                 </span>
-                <span className="shrink-0 text-xs text-stone-400">{courseMonthLabel(s.session.courseMonth)} {s.session.weekNo}주</span>
+                <span className="shrink-0 text-xs text-ink3">{courseMonthLabel(s.session.courseMonth)} {s.session.weekNo}주</span>
               </button>
             </li>
           ))}
@@ -328,7 +328,7 @@ function ImportSheet({ initialStore, onClose }: { initialStore: TextStore; onClo
             ))}
           </div>
         </div>
-        <p className="text-base text-stone-700">
+        <p className="text-base text-ink2">
           엑셀에서 <b>코드 | 문구</b> 두 열을 복사해 붙여넣으세요. 문구 안의 줄바꿈은 그대로 저장돼요. 단계 코드: {UNIT_STAGES.map((s) => settings[s].prefix).join(', ')}
           {store === 'personalBriefingTexts' && <> · 문구 안의 {NAME_SLOT}는 그대로 저장돼요</>}
         </p>
@@ -342,7 +342,7 @@ function ImportSheet({ initialStore, onClose }: { initialStore: TextStore; onClo
           <div className="space-y-2">
             <p className="text-base">
               읽은 줄 <b>{valid.length}</b>개{existing > 0 && <> · 이미 있는 코드 <b>{existing}</b>개</>}
-              {bad.length > 0 && <> · <b className="text-red-700">오류 {bad.length}줄</b></>}
+              {bad.length > 0 && <> · <b className="text-danger">오류 {bad.length}줄</b></>}
             </p>
             {existing > 0 && (
               <div className="grid grid-cols-2 gap-2">
@@ -355,7 +355,7 @@ function ImportSheet({ initialStore, onClose }: { initialStore: TextStore; onClo
               </div>
             )}
             {bad.length > 0 && (
-              <ul className="max-h-40 overflow-y-auto rounded-xl bg-red-50 p-3 text-sm text-red-900">
+              <ul className="max-h-40 overflow-y-auto rounded-xl bg-danger-soft p-3 text-sm text-danger">
                 {bad.map((r) => (
                   <li key={r.line}>
                     {r.line}줄 {r.raw ? `"${r.raw}"` : ''} — {r.error}
@@ -363,12 +363,12 @@ function ImportSheet({ initialStore, onClose }: { initialStore: TextStore; onClo
                 ))}
               </ul>
             )}
-            <ul className="max-h-60 divide-y divide-stone-100 overflow-y-auto rounded-xl border border-stone-200 text-sm">
+            <ul className="max-h-60 divide-y divide-line2 overflow-y-auto rounded-xl border border-line text-sm">
               {valid.map((r) => (
                 <li key={r.line} className="p-2">
                   <b>{r.code}</b>
                   {r.exists && <span className="ml-1 text-amber-700">(있음 · {mode === 'overwrite' ? '덮어씀' : '건너뜀'})</span>}
-                  <p className="whitespace-pre-wrap text-stone-600">{r.text}</p>
+                  <p className="whitespace-pre-wrap text-ink2">{r.text}</p>
                 </li>
               ))}
             </ul>

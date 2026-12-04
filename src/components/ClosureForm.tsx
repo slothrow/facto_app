@@ -98,7 +98,7 @@ export function ClosureForm({
           안내 달력 이미지에 표시
         </label>
       )}
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-danger">{error}</p>}
       <div className="flex gap-2">
         <Button onClick={onCancel} className="flex-1">
           취소

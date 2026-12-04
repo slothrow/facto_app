@@ -76,7 +76,7 @@ export function ClassForm({
                 aria-pressed={weekday === wd}
                 onClick={() => setWeekday(wd)}
                 className={`h-11 flex-1 rounded-xl border text-base font-medium ${
-                  weekday === wd ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-white'
+                  weekday === wd ? 'border-pri bg-pri text-white' : 'border-line bg-white'
                 }`}
               >
                 {WEEKDAY_NAMES[wd]}
@@ -120,7 +120,7 @@ export function ClassForm({
         </Field>
 
         {conflicts.length > 0 && (
-          <p role="alert" className="rounded-xl bg-red-50 p-3 text-base text-red-800">
+          <p role="alert" className="rounded-xl bg-danger-soft p-3 text-base text-danger">
             시간이 겹쳐서 저장할 수 없어요: {conflicts.map((c) => classDisplayName(c, today)).join(', ')}
           </p>
         )}

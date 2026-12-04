@@ -86,8 +86,8 @@ export function RosterProvider({ repo, children }: { repo: RosterRepository; chi
     [repo, showToast],
   );
 
-  if (loadError) return <p className="p-6 text-red-700">학생 데이터를 불러오지 못했어요: {loadError}</p>;
-  if (!roster) return <p className="p-6 text-stone-500">불러오는 중…</p>;
+  if (loadError) return <p className="p-6 text-danger">학생 데이터를 불러오지 못했어요: {loadError}</p>;
+  if (!roster) return <p className="p-6 text-ink3">불러오는 중…</p>;
   return <Ctx.Provider value={{ roster, mutate, replaceRoster, applyDraft }}>{children}</Ctx.Provider>;
 }
 

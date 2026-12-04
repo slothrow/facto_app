@@ -3,7 +3,7 @@ type P = { className?: string };
 const base = {
   fill: 'none',
   stroke: 'currentColor',
-  strokeWidth: 2,
+  strokeWidth: 1.8,
   strokeLinecap: 'round' as const,
   strokeLinejoin: 'round' as const,
   viewBox: '0 0 24 24',
@@ -123,5 +123,50 @@ export const HomeIcon = ({ className }: P) => (
   <svg {...base} className={className}>
     <path d="M3 11l9-7 9 7" />
     <path d="M5 10v10h5v-6h4v6h5V10" />
+  </svg>
+);
+
+/** 표(요일×시간 칸) — 시간표 탭 */
+export const TableIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="3" y="4" width="18" height="16" rx="2.5" />
+    <path d="M3 9h18M9 9v11M15 9v11M3 14.5h18" />
+  </svg>
+);
+
+/** 망치 — 앱개선 탭(lucide hammer 모양) */
+export const HammerIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="m15 12-8.4 8.4a2.1 2.1 0 0 1-3-3L12 9" />
+    <path d="M17.6 15 22 10.6" />
+    <path d="m21.5 11.5-1.9-1.9a2 2 0 0 1-.6-1.4V7l-2.3-2.3a6 6 0 0 0-4.2-1.7H9l.9.8A6.2 6.2 0 0 1 12 8.4V10l2 2h1.2a2 2 0 0 1 1.4.6l1.9 1.9" />
+  </svg>
+);
+
+/** ? 도움말 */
+export const HelpIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01" />
+  </svg>
+);
+
+/** 하린시간표 버튼용 작은 달력 */
+export const KidTableIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <rect x="4" y="5" width="16" height="15" rx="2.5" />
+    <path d="M4 10h16M9 3v4M15 3v4M9 14h2" />
+  </svg>
+);
+
+export const ThumbIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1zM7 11l4-8a2.5 2.5 0 0 1 2.5 2.7L13 9h5.5a2 2 0 0 1 2 2.3l-1.1 7a2 2 0 0 1-2 1.7H7" />
+  </svg>
+);
+
+export const CloseIcon = ({ className }: P) => (
+  <svg {...base} className={className}>
+    <path d="M6 6l12 12M18 6 6 18" />
   </svg>
 );

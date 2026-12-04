@@ -34,13 +34,13 @@ export function ProgressImportView() {
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => navigate('/roster/classes/list')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+      <button type="button" onClick={() => navigate('/roster/classes/list')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
         <ChevronLeft className="h-7 w-7" /> 반 목록
       </button>
       <h1 className="text-xl font-bold">진도 일괄 입력</h1>
 
       <Card>
-        <ol className="list-decimal space-y-1 pl-5 text-base text-stone-700">
+        <ol className="list-decimal space-y-1 pl-5 text-base text-ink2">
           <li>[양식 내려받기]로 반 목록 파일을 받아요.</li>
           <li>엑셀에서 단계(베이직·K·P·A·B·S)와 단원(1~12)을 채워요. 단원 중간에서 시작하면 "3-2"처럼 주까지 써요. 수업월 칸에는 그 진도를 하는 달(○월 진도)을 써요.</li>
           <li>표 전체를 복사해서 아래에 붙여넣고 [저장]을 눌러요.</li>
@@ -59,21 +59,21 @@ export function ProgressImportView() {
 
       {rows.length > 0 && (
         <Card title={`미리보기 · 저장 ${ok.length}줄${bad.length ? ` · 오류 ${bad.length}줄` : ''}`}>
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-line2">
             {rows.map((r) => (
-              <li key={r.line} className={`py-2 text-base ${r.error ? 'text-red-800' : ''}`}>
-                <span className="mr-2 text-sm text-stone-400">{r.line}줄</span>
+              <li key={r.line} className={`py-2 text-base ${r.error ? 'text-danger' : ''}`}>
+                <span className="mr-2 text-sm text-ink3">{r.line}줄</span>
                 {r.error ? (
                   <>
-                    <span className="text-stone-500">{r.raw.join(', ')}</span> — <b>{r.error}</b>
+                    <span className="text-ink3">{r.raw.join(', ')}</span> — <b>{r.error}</b>
                   </>
                 ) : (
                   <>
                     <b>
                       {WEEKDAY_NAMES[r.cls!.weekday]} {r.cls!.startTime}
                     </b>{' '}
-                    <span className="text-stone-600">{classGradeLabel(r.cls!, today)}</span> · {courseMonthFull(r.courseMonth!)} ={' '}
-                    <b className="text-emerald-800">{stageText(r.stage!, r.unit, settings, r.unitWeek)}</b>
+                    <span className="text-ink2">{classGradeLabel(r.cls!, today)}</span> · {courseMonthFull(r.courseMonth!)} ={' '}
+                    <b className="text-pri">{stageText(r.stage!, r.unit, settings, r.unitWeek)}</b>
                     {r.existing && <span className="ml-1 text-sm text-amber-700">(있던 기준점 {stageText(r.existing.stage, r.existing.unit, settings, r.existing.unitWeek ?? 1)} 바꿈)</span>}
                     {r.note && <span className="ml-1 text-sm text-sky-700">({r.note})</span>}
                   </>

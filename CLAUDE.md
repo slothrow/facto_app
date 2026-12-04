@@ -14,6 +14,7 @@
   - `docs/SPEC_simulator.md` — 4단계: 반 편성 시뮬레이터(시안에서 반 옮기기·합치기·검토 → 적용)
   - `docs/SPEC_home.md` — 5단계: 탭 재구성(홈/브리핑/시간표/달력/설정), 빈자리 현황, 할 일 홈(보관됨), 8장 공용 할 일 달력(26단계)
   - `docs/SPEC_personal_briefing.md` — 6단계(27~29단계): 개인브리핑(아이 이름이 들어간 문구), 개인 문구, 부르는 이름
+  - `docs/academy/PRODUCT.md`·`DESIGN.md`·`DECISIONS.md` — 학사운영 앱(공부방) 화면의 목적·디자인 토큰(시안 v9)·결정 기록(PROMPTS_18 이후). 학사운영 화면을 고치기 전에 읽는다
   - `docs/WORKFLOW.md`, `docs/harin/PRODUCT.md`·`DESIGN.md`·`DECISIONS.md`·`REWORK_CARD.md`, 시안 `docs/design/harin_redesign_v3.html` — 하린 시간표의 화면 구성·디자인(12단계 재설계). **SPEC_harin과 다르면 이쪽이 우선**
   - `docs/SPEC_harin.md` — 7단계(30~34단계): 하린이 시간표(딸의 평일 하교 후 시간표, `/harin`, `kid_*` 표). 공부방 데이터와 섞지 않는다. 14~17장(8단계, 35~41단계): [주간]/[하루] 보기, 숙제·오늘의 숙제, 아이콘. 23~28장(11단계): 폰 시간표=이미지, 학교 종류, 숙제 하는 날 직접 선택, 토·일 칸, 눌러서 바로 추가·편집
 

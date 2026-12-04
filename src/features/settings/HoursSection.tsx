@@ -27,7 +27,7 @@ export function HoursSection() {
 
   return (
     <Card title="운영 시간 · 선호 시간대">
-      <p className="mb-2 text-sm text-stone-500">요일별 첫 수업 시작 ~ 마지막 수업 끝. 편성과 빈자리(새 반 개설 가능 시각)에서 씁니다.</p>
+      <p className="mb-2 text-sm text-ink3">요일별 첫 수업 시작 ~ 마지막 수업 끝. 편성과 빈자리(새 반 개설 가능 시각)에서 씁니다.</p>
       <div className="space-y-2">
         {SIM_WEEKDAYS.map((wd) => (
           <div key={wd} className="flex items-center gap-2">
@@ -38,7 +38,7 @@ export function HoursSection() {
           </div>
         ))}
       </div>
-      <p className="mt-4 mb-2 text-sm text-stone-500">학년별 선호 시간대: 이 시각 이후 새 반 시각을 위로 올리고 "선호"로 표시해요. 비우면 없음.</p>
+      <p className="mt-4 mb-2 text-sm text-ink3">학년별 선호 시간대: 이 시각 이후 새 반 시각을 위로 올리고 "선호"로 표시해요. 비우면 없음.</p>
       <div className="grid grid-cols-2 gap-2">
         {VACANCY_GRADES.map((g) => (
           <label key={g} className="flex items-center gap-2">

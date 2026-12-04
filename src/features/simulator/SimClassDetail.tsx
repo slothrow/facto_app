@@ -51,32 +51,32 @@ export function SimClassDetail({
   return (
     <BottomSheet title={title} onClose={onClose}>
       <div className="space-y-4">
-        <div className="flex flex-wrap items-center gap-2 text-sm text-stone-600">
-          <span className={`font-semibold ${count > 4 ? 'text-red-600' : ''}`}>인원 {count}/4</span>
+        <div className="flex flex-wrap items-center gap-2 text-sm text-ink2">
+          <span className={`font-semibold ${count > 4 ? 'text-danger' : ''}`}>인원 {count}/4</span>
           <span>· {progress.kind === 'unset' ? '진도 미설정' : `진도 ${formatProgress(progress, curriculum)}`}</span>
-          {!cls.sourceClassId && <span className="rounded bg-emerald-600 px-1.5 text-xs font-bold text-white">신규</span>}
+          {!cls.sourceClassId && <span className="rounded bg-pri px-1.5 text-xs font-bold text-white">신규</span>}
           {editable && (
             <Button className="ml-auto px-3 text-sm" onClick={onEditInfo}>
               반 정보·진도
             </Button>
           )}
         </div>
-        {cls.sourceClassId && <p className="-mt-2 text-xs text-stone-500">진도는 실제 반 진도를 그대로 따라가요(옮겨도 유지).</p>}
+        {cls.sourceClassId && <p className="-mt-2 text-xs text-ink3">진도는 실제 반 진도를 그대로 따라가요(옮겨도 유지).</p>}
 
         <section>
           <h3 className="mb-2 text-base font-bold">아이 ({views.length})</h3>
-          {views.length === 0 && <p className="text-sm text-stone-500">아직 아이가 없어요.</p>}
+          {views.length === 0 && <p className="text-sm text-ink3">아직 아이가 없어요.</p>}
           <ul className="space-y-2">
             {views.map((v) => (
-              <li key={v.m.id} className="rounded-xl border border-stone-200 p-2">
+              <li key={v.m.id} className="rounded-xl border border-line p-2">
                 <div className="flex items-center gap-2">
-                  <span className={`text-base font-semibold ${v.m.tag === 'leaving' ? 'text-stone-400 line-through' : ''}`}>{v.name}</span>
-                  <span className="text-xs text-stone-500">
+                  <span className={`text-base font-semibold ${v.m.tag === 'leaving' ? 'text-ink3 line-through' : ''}`}>{v.name}</span>
+                  <span className="text-xs text-ink3">
                     {v.grade}
                     {v.kind === 'waitlist' ? ' · 대기자' : v.kind === 'temp' ? ' · 임시 이름' : ''}
                   </span>
                   {editable && v.kind !== 'student' && (
-                    <button type="button" className="ml-auto h-9 px-2 text-sm text-red-600" onClick={() => onApply(removeMember(d, v.m.id))}>
+                    <button type="button" className="ml-auto h-9 px-2 text-sm text-danger" onClick={() => onApply(removeMember(d, v.m.id))}>
                       빼기
                     </button>
                   )}
@@ -89,7 +89,7 @@ export function SimClassDetail({
                       disabled={!editable}
                       aria-pressed={v.m.tag === t}
                       onClick={() => v.m.tag !== t && onApply(setMember(d, v.m.id, { tag: t }))}
-                      className={`h-9 rounded-lg border px-2 text-sm ${v.m.tag === t ? `${TAG_CHIP[t]} ring-2 ring-offset-1 ring-stone-500` : 'border-stone-200 bg-white text-stone-400'}`}
+                      className={`h-9 rounded-lg border px-2 text-sm ${v.m.tag === t ? `${TAG_CHIP[t]} ring-2 ring-offset-1 ring-ink3` : 'border-line bg-white text-ink3'}`}
                     >
                       {TAG_LABEL[t]}
                     </button>
@@ -108,7 +108,7 @@ export function SimClassDetail({
 
         {editable && (
           <section className="space-y-2">
-            {full && <p className="text-sm text-red-700">5명이 꽉 찼어요. 6명 이상은 담을 수 없어요.</p>}
+            {full && <p className="text-sm text-danger">5명이 꽉 찼어요. 6명 이상은 담을 수 없어요.</p>}
             <div className="grid grid-cols-2 gap-2">
               <Button disabled={full} onClick={() => setAdding(adding === 'wait' ? null : 'wait')}>
                 + 대기자에서
@@ -133,17 +133,17 @@ export function SimClassDetail({
                 </Button>
               </div>
             )}
-            {adding === 'temp' && <p className="text-xs text-stone-500">임시 이름은 적용할 때 반영되지 않아요. 대기자로 먼저 등록해야 학생이 돼요.</p>}
+            {adding === 'temp' && <p className="text-xs text-ink3">임시 이름은 적용할 때 반영되지 않아요. 대기자로 먼저 등록해야 학생이 돼요.</p>}
           </section>
         )}
 
         <section>
           <h3 className="mb-2 text-base font-bold">맞는 대기자 ({matches.length})</h3>
-          <p className="mb-2 text-xs text-stone-500">학년({d.draft.gradeView === 'next' ? '다음' : '현재'} 학년도 기준)과 희망 요일·시간이 맞는 대기자. 누르면 "신규"로 추가.</p>
+          <p className="mb-2 text-xs text-ink3">학년({d.draft.gradeView === 'next' ? '다음' : '현재'} 학년도 기준)과 희망 요일·시간이 맞는 대기자. 누르면 "신규"로 추가.</p>
           <WaitList list={matches} disabled={!editable || full} onPick={(id) => onApply(addMember(d, cls.id, { waitlistId: id }))} />
           {(adding === 'wait' || showAllWait) && others.length > 0 && (
             <>
-              <h4 className="mt-3 mb-1 text-sm font-semibold text-stone-600">다른 대기자</h4>
+              <h4 className="mt-3 mb-1 text-sm font-semibold text-ink2">다른 대기자</h4>
               <WaitList list={others} disabled={!editable || full} onPick={(id) => onApply(addMember(d, cls.id, { waitlistId: id }))} />
             </>
           )}
@@ -172,7 +172,7 @@ export function SimClassDetail({
 
 
 function WaitList({ list, disabled, onPick }: { list: RosterData['waitlist']; disabled: boolean; onPick: (id: string) => void }) {
-  if (list.length === 0) return <p className="text-sm text-stone-500">없어요.</p>;
+  if (list.length === 0) return <p className="text-sm text-ink3">없어요.</p>;
   return (
     <ul className="space-y-1">
       {list.map((w) => (
@@ -184,7 +184,7 @@ function WaitList({ list, disabled, onPick }: { list: RosterData['waitlist']; di
             className="flex min-h-11 w-full items-center justify-between rounded-xl border border-sky-200 bg-sky-50 px-3 text-left text-sm disabled:opacity-50"
           >
             <span className="font-semibold">{w.name}</span>
-            <span className="text-xs text-stone-500">{STAGE_LABEL[w.stage]}</span>
+            <span className="text-xs text-ink3">{STAGE_LABEL[w.stage]}</span>
           </button>
         </li>
       ))}

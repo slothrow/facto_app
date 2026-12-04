@@ -26,9 +26,9 @@ export function TemplatesSection() {
 
   return (
     <Card title="할 일 관리 · 반복 할 일">
-      <p className="text-sm text-stone-500">매월·매년·행사 날짜에 맞춰 홈에 뜨는 할 일이에요. 완료할 때 남긴 메모가 다음번에 함께 보여요.</p>
+      <p className="text-sm text-ink3">매월·매년·행사 날짜에 맞춰 홈에 뜨는 할 일이에요. 완료할 때 남긴 메모가 다음번에 함께 보여요.</p>
       <div className="mt-2 flex items-center gap-2">
-        <button type="button" className="min-h-11 flex-1 text-left text-base font-semibold text-emerald-800 underline" onClick={() => setOpen(!open)}>
+        <button type="button" className="min-h-11 flex-1 text-left text-base font-semibold text-pri underline" onClick={() => setOpen(!open)}>
           {open ? '접기' : `${list.filter((t) => t.enabled).length}/${list.length}개 켜짐 · 펼치기`}
         </button>
         <Button className="px-3" onClick={() => setEditing('new')}>
@@ -36,7 +36,7 @@ export function TemplatesSection() {
         </Button>
       </div>
       {open && (
-        <ul className="mt-2 divide-y divide-stone-100">
+        <ul className="mt-2 divide-y divide-line2">
           {list.map((t, i) => {
             const needEvent = t.recurrence.type === 'event' && eventMatches(t, events).length === 0;
             return (
@@ -44,25 +44,25 @@ export function TemplatesSection() {
                 <input
                   type="checkbox"
                   aria-label={`${t.title} 켜기`}
-                  className="h-6 w-6 shrink-0 accent-emerald-700"
+                  className="h-6 w-6 shrink-0 accent-pri"
                   checked={t.enabled}
                   onChange={(e) => mutate({ upsert: { taskTemplates: [{ ...t, enabled: e.target.checked }] } }, e.target.checked ? '켰어요' : '껐어요')}
                 />
                 <button type="button" className="min-h-11 min-w-0 flex-1 text-left" onClick={() => setEditing(t)}>
-                  <span className={`block text-base font-semibold ${t.enabled ? '' : 'text-stone-400 line-through'}`}>
-                    <span className="mr-1 text-sm font-normal text-stone-500">[{t.category}]</span>
+                  <span className={`block text-base font-semibold ${t.enabled ? '' : 'text-ink3 line-through'}`}>
+                    <span className="mr-1 text-sm font-normal text-ink3">[{t.category}]</span>
                     {t.title}
                   </span>
-                  <span className="block text-sm text-stone-500">
+                  <span className="block text-sm text-ink3">
                     {recurrenceText(t.recurrence)} · {t.leadDays}일 전부터
                   </span>
                   {needEvent && <span className="block text-sm text-amber-700">행사 날짜를 등록하면 표시됩니다</span>}
                 </button>
                 <div className="flex shrink-0 flex-col">
-                  <button type="button" aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)} className="h-8 w-9 rounded border border-stone-200 text-sm disabled:opacity-30">
+                  <button type="button" aria-label="위로" disabled={i === 0} onClick={() => move(i, -1)} className="h-8 w-9 rounded border border-line text-sm disabled:opacity-30">
                     ▲
                   </button>
-                  <button type="button" aria-label="아래로" disabled={i === list.length - 1} onClick={() => move(i, 1)} className="h-8 w-9 rounded border border-stone-200 text-sm disabled:opacity-30">
+                  <button type="button" aria-label="아래로" disabled={i === list.length - 1} onClick={() => move(i, 1)} className="h-8 w-9 rounded border border-line text-sm disabled:opacity-30">
                     ▼
                   </button>
                 </div>
@@ -214,7 +214,7 @@ function TemplateForm({ initial, nextSort, onClose }: { initial?: TaskTemplateRo
           저장
         </Button>
         {initial && (
-          <Button variant="ghost" className="w-full text-red-700" onClick={() => setConfirmDelete(true)}>
+          <Button variant="ghost" className="w-full text-danger" onClick={() => setConfirmDelete(true)}>
             이 반복 할 일 지우기
           </Button>
         )}

@@ -71,6 +71,7 @@ export const ROSTER_TABLE: Record<RosterKey, string> = {
   kidHomeworks: 'kid_homeworks',
   kidHomeworkChecks: 'kid_homework_checks',
   devRequests: 'dev_requests',
+  devRequestComments: 'dev_request_comments',
 };
 
 /** 삭제할 때 행을 찾는 열 */
@@ -107,6 +108,7 @@ const KEY_COLUMNS: Record<RosterKey, string[]> = {
   kidHomeworks: ['id'],
   kidHomeworkChecks: ['date', 'homework_id'],
   devRequests: ['id'],
+  devRequestComments: ['id'],
 };
 
 const DB_ONLY = new Set(['created_at', 'updated_at', 'updated_by']);
@@ -132,7 +134,7 @@ export function rowToDb(key: RosterKey, row: object): Row {
 export function rowFromDb(key: RosterKey, row: Row): object {
   const out: Row = {};
   // 개선 요청 메모는 작성일을 화면에 보여 줘서 created_at을 읽는다
-  for (const [k, v] of Object.entries(row)) if (!DB_ONLY.has(k) || (key === 'devRequests' && k === 'created_at')) out[toCamel(k)] = v;
+  for (const [k, v] of Object.entries(row)) if (!DB_ONLY.has(k) || ((key === 'devRequests' || key === 'devRequestComments') && k === 'created_at')) out[toCamel(k)] = v;
   if (key === 'students') {
     out.guardians = ((row.guardians as Row[] | null) ?? []).map((g) => ({
       name: (g.name as string) ?? '',

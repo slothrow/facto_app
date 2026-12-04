@@ -12,7 +12,9 @@ import {
   upsertClosure,
 } from '../../app/mutations.ts';
 import { ClosureForm } from '../../components/ClosureForm.tsx';
-import { BottomSheet, Button, Card, ConfirmDialog, Field, WeekdayPicker, inputClass } from '../../components/ui.tsx';
+import { PageHeader } from '../../components/PageHeader.tsx';
+import { BottomSheet, Button, Card, ConfirmDialog, Field, Toggle, WeekdayPicker, inputClass } from '../../components/ui.tsx';
+import { MeSection } from '../dev/MeSection.tsx';
 import { builtInHolidays } from '../../data/holidays/index.ts';
 import { createSeedAppData } from '../../data/seedAppData.ts';
 import { weekdayOf } from '../../engine/dates.ts';
@@ -33,23 +35,24 @@ import { TemplatesSection } from './TemplatesSection.tsx';
 import { remindersOn } from '../todos/todoModel.ts';
 
 /** 예전 백업에 없으면 지금 데이터를 남기는 항목 */
-const KEEP_IF_MISSING = ['briefingTexts', 'personalBriefingTexts', 'tasks', 'taskStates', 'taskTemplates', 'todos', 'kidTimetables', 'kidCategories', 'kidActivities', 'kidBlocks', 'kidHomeworks', 'kidHomeworkChecks', 'devRequests', 'kidBlockItems', 'kidWeekendItems'] as const;
+const KEEP_IF_MISSING = ['briefingTexts', 'personalBriefingTexts', 'tasks', 'taskStates', 'taskTemplates', 'todos', 'kidTimetables', 'kidCategories', 'kidActivities', 'kidBlocks', 'kidHomeworks', 'kidHomeworkChecks', 'devRequests', 'devRequestComments', 'kidBlockItems', 'kidWeekendItems'] as const;
 
 const md = (date: string) => `${Number(date.slice(5, 7))}/${Number(date.slice(8, 10))}`;
 const withDay = (date: string) => `${date.slice(0, 4)}.${md(date)} (${WEEKDAY_NAMES[weekdayOf(date)]})`;
 
-export function SettingsPage() {
+export function SettingsPage(_props: { params?: string[] } = {}) {
   return (
-    <div className="space-y-4">
-      <h1 className="text-xl font-bold">설정</h1>
-      {/* PC: 카드들을 2단으로(위에서부터 채움) */}
-      <div className="space-y-4 md:columns-2 md:gap-4 md:space-y-0 md:*:mb-4 md:*:break-inside-avoid">
+    <div>
+      <PageHeader title="설정" />
+      <div className="space-y-4">
+      <MeSection />
       <AcademySection />
       <OperatingDaysSection />
       <HoursSection />
       <AnchorsSection />
       <HolidaysSection />
-      <ClosuresSection />
+      <ClosuresSection kind="closed" />
+      <ClosuresSection kind="event" />
       <NoticeSection />
       <ThresholdSection />
       <CurriculumSettingsSection />
@@ -110,16 +113,16 @@ function OperatingDaysSection() {
         options={[1, 2, 3, 4, 5]}
         onChange={(v) => commit(updateSettings(data, { operatingWeekdays: v as Weekday[] }))}
       />
-      <p className="mt-2 text-sm text-stone-500">끈 요일은 수업 날짜를 만들지 않습니다.</p>
+      <p className="mt-2 text-sm text-ink3">끈 요일은 수업 날짜를 만들지 않습니다.</p>
     </Card>
   );
 }
 
-function AnchorsSection() {
+export function AnchorsSection() {
   const { data } = useAppData();
   return (
     <Card title="요일반 시작점">
-      <p className="mb-3 text-sm text-stone-500">
+      <p className="mb-3 text-sm text-ink3">
         요일마다 첫 수업 날짜와 그날의 진도(○월 진도 ○주)입니다. 여기서부터 수업을 이어서 계산합니다.
       </p>
       <div className="space-y-3">
@@ -148,7 +151,7 @@ function AnchorRow({ anchor }: { anchor: TrackAnchorRow }) {
   };
 
   return (
-    <div className="rounded-xl border border-stone-200 p-3">
+    <div className="rounded-xl border border-line p-3">
       <p className="mb-2 font-bold">{name}요일</p>
       <input
         type="date"
@@ -172,7 +175,7 @@ function AnchorRow({ anchor }: { anchor: TrackAnchorRow }) {
           ))}
         </select>
       </div>
-      {error && <p className="mt-2 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-2 text-sm text-danger">{error}</p>}
       {dirty && (
         <Button variant="primary" className="mt-2 w-full" onClick={save}>
           {name}요일 시작점 저장
@@ -182,7 +185,7 @@ function AnchorRow({ anchor }: { anchor: TrackAnchorRow }) {
   );
 }
 
-function HolidaysSection() {
+export function HolidaysSection() {
   const { data, commit } = useAppData();
   const years = [...new Set(builtInHolidays.map((h) => h.date.slice(0, 4)))];
   const thisYear = format(new Date(), 'yyyy');
@@ -210,38 +213,33 @@ function HolidaysSection() {
           </Button>
         ))}
       </div>
-      <p className="mb-2 text-sm text-stone-500">"무시"를 켜면 그 공휴일에도 수업합니다.</p>
-      <ul className="mb-4 divide-y divide-stone-100">
+      <p className="mb-2 text-[13px] text-ink2">스위치를 켜면 그 공휴일에 정규수업을 해요.</p>
+      <ul className="mb-4 divide-y divide-line2">
         {builtInHolidays
           .filter((h) => h.date.startsWith(year))
           .map((h) => (
             <li key={h.date} className="flex min-h-11 items-center justify-between gap-2 py-1">
               <span className="min-w-0">
-                <span className="text-stone-500">{withDay(h.date)}</span>{' '}
-                <span className={ignored.has(h.date) ? 'text-stone-400 line-through' : 'text-red-700'}>{h.name}</span>
+                <span className="text-ink3">{withDay(h.date)}</span>{' '}
+                <span className={ignored.has(h.date) ? 'text-ink3 line-through' : 'text-danger'}>{h.name}</span>
               </span>
-              <label className="flex shrink-0 items-center gap-2 text-sm">
-                <input
-                  type="checkbox"
-                  className="h-5 w-5"
-                  checked={ignored.has(h.date)}
-                  onChange={(e) => commit(setHolidayIgnored(data, h.date, h.name, e.target.checked))}
-                />
-                무시
-              </label>
+              <span className="flex shrink-0 items-center gap-1 text-[13px] font-bold text-ink2">
+                수업함
+                <Toggle on={ignored.has(h.date)} label={`${h.name} 수업함`} onChange={(v) => commit(setHolidayIgnored(data, h.date, h.name, v))} />
+              </span>
             </li>
           ))}
       </ul>
 
       <p className="mb-2 font-bold">임시공휴일 추가</p>
       {added.length > 0 && (
-        <ul className="mb-3 divide-y divide-stone-100">
+        <ul className="mb-3 divide-y divide-line2">
           {added.map((h) => (
             <li key={h.date} className="flex min-h-11 items-center justify-between gap-2">
               <span>
-                <span className="text-stone-500">{withDay(h.date)}</span> <span className="text-red-700">{h.name}</span>
+                <span className="text-ink3">{withDay(h.date)}</span> <span className="text-danger">{h.name}</span>
               </span>
-              <Button variant="ghost" className="text-red-600" onClick={() => commit(deleteCustomHoliday(data, h.date), '지웠어요')}>
+              <Button variant="ghost" className="text-danger" onClick={() => commit(deleteCustomHoliday(data, h.date), '지웠어요')}>
                 삭제
               </Button>
             </li>
@@ -259,30 +257,30 @@ function HolidaysSection() {
   );
 }
 
-function ClosuresSection() {
+export function ClosuresSection({ kind }: { kind: ClosureRow['kind'] }) {
   const { data, commit } = useAppData();
   const [editing, setEditing] = useState<Partial<ClosureRow> | null>(null);
   const [deleting, setDeleting] = useState<ClosureRow | null>(null);
-  const sorted = [...data.closures].sort((a, b) => a.startDate.localeCompare(b.startDate));
+  const sorted = data.closures.filter((c) => c.kind === kind).sort((a, b) => a.startDate.localeCompare(b.startDate));
   const weekdayText = (c: ClosureRow) =>
     c.weekdays && c.weekdays.length ? ` · ${c.weekdays.map((w) => WEEKDAY_NAMES[w]).join('·')}만` : '';
 
   return (
-    <Card title="휴원일·행사일">
-      {sorted.length === 0 && <p className="mb-3 text-stone-500">등록된 항목이 없습니다.</p>}
+    <Card title={kind === 'closed' ? '휴원' : '행사'}>
+      {sorted.length === 0 && <p className="mb-3 text-[15px] text-ink2">{kind === 'closed' ? '휴원이 없어요.' : '행사가 없어요.'}</p>}
       <ul className="mb-3 space-y-2">
         {sorted.map((c) => (
-          <li key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-stone-200 p-3">
+          <li key={c.id} className="flex items-center justify-between gap-2 rounded-xl border border-line p-3">
             <span className="min-w-0">
               <span
                 className={`mr-1.5 rounded-md px-1.5 py-0.5 text-xs font-medium ${
-                  c.kind === 'closed' ? 'bg-stone-200 text-stone-700' : 'bg-amber-100 text-amber-800'
+                  c.kind === 'closed' ? 'bg-seg text-ink2' : 'bg-amber-100 text-amber-800'
                 }`}
               >
                 {c.kind === 'closed' ? '휴원' : '행사'}
               </span>
               <span className="font-medium">{c.label}</span>
-              <span className="block text-sm text-stone-500">
+              <span className="block text-sm text-ink3">
                 {withDay(c.startDate)}
                 {c.endDate !== c.startDate && ` ~ ${withDay(c.endDate)}`}
                 {weekdayText(c)}
@@ -292,20 +290,21 @@ function ClosuresSection() {
               <Button variant="ghost" onClick={() => setEditing(c)}>
                 수정
               </Button>
-              <Button variant="ghost" className="text-red-600" onClick={() => setDeleting(c)}>
+              <Button variant="ghost" className="text-danger" onClick={() => setDeleting(c)}>
                 삭제
               </Button>
             </span>
           </li>
         ))}
       </ul>
-      <Button className="w-full" onClick={() => setEditing({})}>
-        추가
+      <Button className="w-full" onClick={() => setEditing({ kind })}>
+        {kind === 'closed' ? '휴원 추가' : '행사 추가'}
       </Button>
 
       {editing && (
-        <BottomSheet title={editing.id ? '수정' : '휴원일·행사일 추가'} onClose={() => setEditing(null)}>
+        <BottomSheet title={editing.id ? '고치기' : kind === 'closed' ? '휴원 추가' : '행사 추가'} onClose={() => setEditing(null)}>
           <ClosureForm
+            kindFixed={kind}
             initial={editing}
             submitLabel="저장"
             onCancel={() => setEditing(null)}
@@ -332,13 +331,13 @@ function ClosuresSection() {
   );
 }
 
-function NoticeSection() {
+export function NoticeSection() {
   const { data, commit } = useAppData();
   const saved = noticeOf(data.settings);
   const [notice, setNotice] = useState(saved);
   return (
     <Card title="기본 안내 문구 (안내 달력 하단)">
-      <p className="mb-3 text-sm text-stone-500">안내 달력 아래 상자에 들어가는 보강·결제 안내예요. 항목을 하나씩 나눠 적어요.</p>
+      <p className="mb-3 text-sm text-ink3">안내 달력 아래 상자에 들어가는 보강·결제 안내예요. 항목을 하나씩 나눠 적어요.</p>
       <NoticeEditor value={notice} onChange={setNotice} />
       <Button
         variant="primary"
@@ -375,7 +374,7 @@ function ThresholdSection() {
           onChange={(e) => setValue(e.target.value)}
         />
       </Field>
-      {!valid && <p className="mt-1 text-sm text-red-600">1~8 사이 숫자를 넣어 주세요.</p>}
+      {!valid && <p className="mt-1 text-sm text-danger">1~8 사이 숫자를 넣어 주세요.</p>}
       <Button
         variant="primary"
         className="mt-2 w-full"
@@ -445,7 +444,7 @@ function DataSection() {
             이 기기의 예전 데이터 가져오기
           </Button>
         )}
-        <p className="text-sm text-stone-500">
+        <p className="text-sm text-ink3">
           {auth
             ? '온라인(Supabase)에 저장되어 로그인한 모든 기기에서 같은 데이터가 보입니다. 백업 파일에는 학생·반 데이터도 들어 있어요. 무료 플랜은 서버 백업이 약하니 한 달에 한 번은 꼭 내보내 두세요.'
             : '지금은 이 기기(브라우저)에만 저장됩니다. 바꾸기 전에 백업 파일을 내보내 두면 안전합니다.'}
@@ -512,7 +511,7 @@ function AccountSection() {
   if (!auth) return null;
   return (
     <Card title="계정">
-      <p className="mb-3 text-base text-stone-700">{auth.email} 로 로그인됨</p>
+      <p className="mb-3 text-base text-ink2">{auth.email} 로 로그인됨</p>
       <Button
         className="w-full"
         disabled={busy}

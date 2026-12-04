@@ -1,5 +1,9 @@
 import { AppDataProvider, useAppData } from './app/AppDataContext.tsx';
-import { navigate, useHashRoute } from './app/router.ts';
+import { navigate, redirectFor, useHashRoute } from './app/router.ts';
+import { useEffect } from 'react';
+import { useRoster } from './app/RosterContext.tsx';
+import { useDevBadge } from './features/dev/devSeen.ts';
+import { useMe } from './features/dev/useMe.ts';
 import { TABS } from './app/tabs.tsx';
 import { helpFor } from './app/help.ts';
 import { HelpFooter } from './components/HelpFooter.tsx';
@@ -42,10 +46,21 @@ export default function App() {
 }
 
 function Shell() {
-  const [tabId, ...params] = useHashRoute();
+  const segments = useHashRoute();
+  const [tabId, ...params] = segments;
   const { toast, revision } = useAppData();
+  const { roster } = useRoster();
+  const me = useMe();
   const tab = TABS.find((t) => t.id === tabId) ?? TABS[0];
   const help = helpFor(tab.id, tab.id === tabId ? params : []);
+  const badges: Record<string, number> = { dev: useDevBadge(roster, me.role) };
+
+  // 예전 주소(할 일·출석·토요보강 등)는 새 화면으로 옮긴다
+  const moved = redirectFor(segments);
+  useEffect(() => {
+    if (moved) window.location.replace(`#${moved}`);
+  }, [moved]);
+  if (moved) return null;
 
   // 하린이 시간표: 공부방 앱과 다른 화면(하단 탭 없음)
   if (tab.fullScreen) {
@@ -58,33 +73,37 @@ function Shell() {
   }
 
   return (
-    <div className="min-h-dvh bg-stone-50">
-      {/* 폰: 480px 한 줄 / PC·태블릿(md 이상): 넓게 펼치고 화면마다 2단 배치 */}
-      <main className="mx-auto w-full max-w-[480px] px-3 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:max-w-5xl md:px-6 md:pt-6">
+    <div className="min-h-dvh bg-bg">
+      {/* 폰·PC 모두 가운데 640px 한 줄. 좌우는 바탕색 */}
+      <main className="mx-auto w-full max-w-[640px] px-3.5 pt-3 pb-[calc(6.5rem+env(safe-area-inset-bottom))]">
         <div key={`${tab.id}-${revision}`}>{tab.render(params)}</div>
-        {help && <HelpFooter key={`help-${tab.id}-${params[0] ?? ''}`} help={help} />}
       </main>
+      {help && <HelpFooter key={`help-${tab.id}-${params[0] ?? ''}`} help={help} />}
 
       {toast && <Toast text={toast} bottom="bottom-[calc(5.5rem+env(safe-area-inset-bottom))]" />}
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-stone-200 bg-white pb-[env(safe-area-inset-bottom)]">
-        <ul className="mx-auto flex max-w-[480px] md:max-w-2xl">
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)]">
+        <ul className="mx-auto flex max-w-[640px]">
           {TABS.filter((t) => !t.hiddenUnder).map((t) => {
             const active = t.id === (tab.hiddenUnder ?? tab.id);
             const Icon = t.icon;
+            const n = badges[t.id] ?? 0;
             return (
-              <li key={t.id} className="flex-1">
+              <li key={t.id} className="relative flex-1">
                 <button
                   type="button"
                   onClick={() => navigate(`/${t.id}`)}
                   aria-current={active ? 'page' : undefined}
-                  className={`flex h-16 w-full flex-col items-center justify-center gap-0.5 text-sm font-medium ${
-                    active ? 'text-emerald-700' : 'text-stone-500'
-                  }`}
+                  className={`flex h-16 w-full flex-col items-center justify-center gap-[3px] text-[11.5px] hover:bg-hover ${active ? 'font-extrabold text-pri' : 'font-semibold text-ink3'}`}
                 >
-                  <Icon className="h-6 w-6" />
+                  <Icon className="h-[22px] w-[22px]" />
                   {t.label}
                 </button>
+                {n > 0 && (
+                  <span className="pointer-events-none absolute top-[7px] left-1/2 ml-[7px] flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-extrabold text-white" aria-label={`${n}개`}>
+                    {n}
+                  </span>
+                )}
               </li>
             );
           })}
@@ -97,7 +116,7 @@ function Shell() {
 function Toast({ text, bottom }: { text: string; bottom: string }) {
   return (
     <div className={`pointer-events-none fixed inset-x-0 ${bottom} z-50 flex justify-center px-4`}>
-      <div role="status" className="rounded-full bg-stone-900/90 px-4 py-2 font-sans text-base text-white shadow-lg">
+      <div role="status" className="rounded-ctl bg-ink/90 px-4 py-2 font-sans text-[15px] text-white shadow-lg">
         {text}
       </div>
     </div>

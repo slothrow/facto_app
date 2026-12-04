@@ -35,6 +35,58 @@
 }
 
 @theme {
+  /* 학사운영 화면 디자인 토큰(docs/academy/DESIGN.md, 시안 v9). 화면 코드는 stone-·emerald- 대신 이 이름을 쓴다 */
+  --color-bg: #f5f6f8;
+  --color-surface: #ffffff;
+  --color-line: #e3e6eb;
+  --color-line2: #eef0f3;
+  --color-ink: #15171c;
+  --color-ink2: #4a505c;
+  --color-ink3: #6b7280;
+  --color-pri: #1f3a8a;
+  --color-pri-dark: #172c6b;
+  --color-pri-soft: #e8edfa;
+  --color-brand: #f28c28;
+  --color-ok: #15803d;
+  --color-ok-soft: #e9f7ee;
+  --color-danger: #c62828;
+  --color-danger-soft: #fdecec;
+  --color-hover: #eef1f6;
+  --color-seg: #eceef2;
+  --color-adj: #f3f4f6;
+  --color-harin: #c2185b;
+  --color-sat: #2457c5;
+  /* 회차(주) 색 */
+  --color-wk1: #ffe48a;
+  --color-wk2: #c3e6c9;
+  --color-wk3: #bbddf3;
+  --color-wk4: #dcd0f4;
+  /* 체험·보강 */
+  --color-trial: #e3f0fb;
+  --color-trial-edge: #c6ddf3;
+  --color-trial-ink: #17406a;
+  --color-mk: #fce7e5;
+  --color-mk-edge: #f5c9c4;
+  --color-mk-ink: #8f2a22;
+  /* 학년 색(바탕/테두리) */
+  --color-g0: #fdf0f6;
+  --color-g0-edge: #f4cbdf;
+  --color-g1: #fef7dd;
+  --color-g1-edge: #f0df9e;
+  --color-g2: #eaf7f0;
+  --color-g2-edge: #bbe3cd;
+  --color-g3: #eef3fd;
+  --color-g3-edge: #c8d8f6;
+  --color-gx: #f1f2f4;
+  --color-gx-edge: #d9dce1;
+  /* 앱개선: 개발자 말풍선·제안 */
+  --color-dev: #4f46e5;
+  --color-dev-soft: #eeeafb;
+  --color-dev-edge: #c9bff2;
+  --color-dev-ink: #3730a3;
+  --radius-ctl: 12px;
+  --radius-box: 16px;
+  --radius-sheet: 22px;
   --font-jua: 'Jua', 'Pretendard', system-ui, sans-serif;
   --font-sans: 'Pretendard', system-ui, -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif;
 }
@@ -47,7 +99,21 @@ html {
 }
 
 body {
-  background: var(--color-stone-50);
-  color: var(--color-stone-900);
+  background: var(--color-bg);
+  color: var(--color-ink);
   font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 브라우저 기본값 손보기: 포커스 테두리 남색 2px, 글자 선택 색 */
+:focus-visible {
+  outline: 2px solid var(--color-pri);
+  outline-offset: 2px;
+}
+::placeholder {
+  color: var(--color-ink3);
+  opacity: 1;
+}
+::selection {
+  background: #c8d3f2;
 }

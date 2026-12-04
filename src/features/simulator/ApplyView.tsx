@@ -87,12 +87,12 @@ export function ApplyView({ draftId }: { draftId: string }) {
 
   return (
     <div className="space-y-3 pb-8">
-      <button type="button" onClick={back} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+      <button type="button" onClick={back} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
         <ChevronLeft className="h-7 w-7" /> 시안으로
       </button>
       <h1 className="text-lg font-bold">적용하기 · {d.draft.name}</h1>
 
-      <div className="md:grid md:grid-cols-2 md:items-start md:gap-4 space-y-3 md:space-y-0">
+      <div className="    space-y-3 ">
         <div className="space-y-3">
           {realChanges.length > 0 && (
             <Card title={`시안 만든 뒤 바뀐 내용 ${realChanges.length}건`} className="border-amber-300 bg-amber-50">
@@ -101,7 +101,7 @@ export function ApplyView({ draftId }: { draftId: string }) {
                   <li key={t}>{t}</li>
                 ))}
               </ul>
-              <p className="mb-2 text-sm text-stone-600">시안은 기준일({d.draft.baseDate}) 당시 시간표로 만들었어요. 바뀐 내용은 시안에 없어요.</p>
+              <p className="mb-2 text-sm text-ink2">시안은 기준일({d.draft.baseDate}) 당시 시간표로 만들었어요. 바뀐 내용은 시안에 없어요.</p>
               <label className="flex min-h-11 items-center gap-2 text-base">
                 <input type="checkbox" className="h-5 w-5" checked={ack} onChange={(e) => setAck(e.target.checked)} />
                 확인했어요. 그래도 계속할게요
@@ -110,12 +110,12 @@ export function ApplyView({ draftId }: { draftId: string }) {
           )}
 
           <Card title="1. 백업 먼저">
-            <p className="mb-2 text-sm text-stone-600">적용은 되돌릴 수 없어요. 문제가 생기면 백업 파일로만 되돌릴 수 있으니 먼저 내려받아 두세요.</p>
+            <p className="mb-2 text-sm text-ink2">적용은 되돌릴 수 없어요. 문제가 생기면 백업 파일로만 되돌릴 수 있으니 먼저 내려받아 두세요.</p>
             <Button onClick={exportBackup}>백업 내보내기</Button>
           </Card>
 
           <Card title="2. 언제부터 바꿀까요?">
-            <div role="tablist" className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-stone-100 p-1">
+            <div role="tablist" className="mb-3 grid grid-cols-2 gap-1 rounded-xl bg-seg p-1">
               {(['month', 'date'] as const).map((m) => (
                 <button
                   key={m}
@@ -123,7 +123,7 @@ export function ApplyView({ draftId }: { draftId: string }) {
                   role="tab"
                   aria-selected={mode === m}
                   onClick={() => setMode(m)}
-                  className={`h-10 rounded-lg text-sm font-semibold ${mode === m ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-600'}`}
+                  className={`h-10 rounded-lg text-sm font-semibold ${mode === m ? 'bg-white text-pri shadow-sm' : 'text-ink2'}`}
                 >
                   {m === 'month' ? '○월 진도 기준(기본)' : '날짜 기준'}
                 </button>
@@ -138,12 +138,12 @@ export function ApplyView({ draftId }: { draftId: string }) {
                     </option>
                   ))}
                 </select>
-                <p className="mt-1 text-sm text-stone-500">반마다 그 요일의 "그 달 진도 1주" 날짜부터 바뀌어요. 요일마다 날짜가 다를 수 있어요.</p>
+                <p className="mt-1 text-sm text-ink3">반마다 그 요일의 "그 달 진도 1주" 날짜부터 바뀌어요. 요일마다 날짜가 다를 수 있어요.</p>
               </>
             ) : (
               <>
                 <input type="date" className={inputClass} value={dt} min={today} onChange={(e) => e.target.value && setDate(e.target.value)} />
-                <p className="mt-1 text-sm text-stone-500">모든 변경이 이 날짜부터. 새 학기처럼 모든 요일을 같은 날 바꿀 때.</p>
+                <p className="mt-1 text-sm text-ink3">모든 변경이 이 날짜부터. 새 학기처럼 모든 요일을 같은 날 바꿀 때.</p>
               </>
             )}
           </Card>
@@ -152,13 +152,13 @@ export function ApplyView({ draftId }: { draftId: string }) {
             <Card title="3. 아이별 확인">
               {plan.leavers.length > 0 && (
                 <>
-                  <h3 className="mb-1 text-sm font-semibold text-stone-600">퇴원 처리 (체크한 아이만)</h3>
+                  <h3 className="mb-1 text-sm font-semibold text-ink2">퇴원 처리 (체크한 아이만)</h3>
                   <Checks list={plan.leavers} skip={skip} onToggle={toggle} />
                 </>
               )}
               {plan.newcomers.length > 0 && (
                 <>
-                  <h3 className="mt-3 mb-1 text-sm font-semibold text-stone-600">대기자 → 학생 등록 + 배정 (체크한 아이만)</h3>
+                  <h3 className="mt-3 mb-1 text-sm font-semibold text-ink2">대기자 → 학생 등록 + 배정 (체크한 아이만)</h3>
                   <Checks list={plan.newcomers} skip={skip} onToggle={toggle} />
                 </>
               )}
@@ -169,23 +169,23 @@ export function ApplyView({ draftId }: { draftId: string }) {
         <div className="space-y-3">
           <Card title="미리보기">
             {plan.errors.length > 0 && (
-              <ul className="mb-3 space-y-1 rounded-xl bg-red-50 p-3 text-sm text-red-800">
+              <ul className="mb-3 space-y-1 rounded-xl bg-danger-soft p-3 text-sm text-danger">
                 {plan.errors.map((e) => (
-                  <li key={e}>⛔ {e}</li>
+                  <li key={e}>{e}</li>
                 ))}
               </ul>
             )}
-            {nothing && plan.ok && <p className="text-sm text-stone-500">바뀌는 것이 없어요.</p>}
+            {nothing && plan.ok && <p className="text-sm text-ink3">바뀌는 것이 없어요.</p>}
             <ul className="space-y-2">
               {plan.classes
                 .filter((c) => c.lines.length > 0)
                 .map((c) => (
-                  <li key={c.simClassId} className="rounded-xl border border-stone-200 p-2 text-sm">
+                  <li key={c.simClassId} className="rounded-xl border border-line p-2 text-sm">
                     <div className="flex justify-between gap-2 font-semibold">
                       <span>{c.title}</span>
-                      <span className="shrink-0 text-emerald-800">{c.applyDate}</span>
+                      <span className="shrink-0 text-pri">{c.applyDate}</span>
                     </div>
-                    <ul className="mt-1 list-disc pl-5 text-stone-700">
+                    <ul className="mt-1 list-disc pl-5 text-ink2">
                       {c.lines.map((l) => (
                         <li key={l}>{l}</li>
                       ))}
@@ -206,7 +206,7 @@ export function ApplyView({ draftId }: { draftId: string }) {
           )}
           {plan.notes.length > 0 && (
             <Card title="반영하지 않는 것">
-              <ul className="list-disc space-y-1 pl-5 text-sm text-stone-600">
+              <ul className="list-disc space-y-1 pl-5 text-sm text-ink2">
                 {plan.notes.map((n) => (
                   <li key={n}>{n}</li>
                 ))}
@@ -226,7 +226,7 @@ export function ApplyView({ draftId }: { draftId: string }) {
           body={
             <>
               <p className="mb-2">{plan.summary.join(' · ')}</p>
-              <p className="text-sm text-stone-600">실제 반·배정이 바뀌고 되돌릴 수 없어요(백업으로만 복원). 과거 출석·브리핑 기록은 이전 반에 그대로 남아요.</p>
+              <p className="text-sm text-ink2">실제 반·배정이 바뀌고 되돌릴 수 없어요(백업으로만 복원). 과거 출석·브리핑 기록은 이전 반에 그대로 남아요.</p>
             </>
           }
           confirmLabel={busy ? '적용 중…' : '적용하기'}
@@ -243,10 +243,10 @@ function Checks({ list, skip, onToggle }: { list: { memberId: string; name: stri
     <ul className="space-y-1">
       {list.map((p) => (
         <li key={p.memberId}>
-          <label className="flex min-h-11 items-center gap-2 rounded-xl border border-stone-200 px-3 text-sm">
+          <label className="flex min-h-11 items-center gap-2 rounded-xl border border-line px-3 text-sm">
             <input type="checkbox" className="h-5 w-5" checked={!skip.includes(p.memberId)} onChange={() => onToggle(p.memberId)} />
             <span className="font-semibold">{p.name}</span>
-            <span className="text-stone-500">
+            <span className="text-ink3">
               {p.classTitle}
               {p.date ? ` · ${p.date}부터` : ''}
             </span>

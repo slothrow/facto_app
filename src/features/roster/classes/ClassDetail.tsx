@@ -36,7 +36,7 @@ export function ClassDetail({ classId }: { classId: string }) {
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => navigate('/roster/classes')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+      <button type="button" onClick={() => navigate('/roster/classes')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
         <ChevronLeft className="h-7 w-7" /> 시간표
       </button>
 
@@ -44,7 +44,7 @@ export function ClassDetail({ classId }: { classId: string }) {
         <div className="flex items-start gap-3">
           <div className="flex-1">
             <h1 className="text-xl font-bold">{classDisplayName(cls, today)}</h1>
-            <p className="mt-1 text-base text-stone-600">
+            <p className="mt-1 text-base text-ink2">
               {formatTimeKo(cls.startTime)} ~ {formatTimeKo(classEndTime(cls, lengthOf))} · {count}/{CAPACITY}명
               {lengthOf(cls) !== 50 && <span className="ml-1 rounded bg-violet-100 px-1.5 text-sm font-bold text-violet-800">{lengthOf(cls)}분</span>}
             </p>
@@ -53,8 +53,8 @@ export function ClassDetail({ classId }: { classId: string }) {
                 기간 한정: {cls.minutesFrom} ~ {cls.minutesTo} 수업월에만 {cls.lessonMinutes}분 (그 밖은 50분)
               </p>
             )}
-            {!active && <p className="mt-1 text-base font-semibold text-stone-500">{cls.closedOn} 폐반</p>}
-            {cls.openedOn && <p className="text-sm text-stone-500">개설일 {cls.openedOn}</p>}
+            {!active && <p className="mt-1 text-base font-semibold text-ink3">{cls.closedOn} 폐반</p>}
+            {cls.openedOn && <p className="text-sm text-ink3">개설일 {cls.openedOn}</p>}
           </div>
           <Button onClick={() => setEditing(true)}>수정</Button>
         </div>
@@ -67,7 +67,7 @@ export function ClassDetail({ classId }: { classId: string }) {
             ))}
           </div>
         )}
-        {cls.memo && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-stone-50 p-3 text-base text-stone-700">{cls.memo}</p>}
+        {cls.memo && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-bg p-3 text-base text-ink2">{cls.memo}</p>}
       </Card>
 
       <ClassMembers cls={cls} />
@@ -76,7 +76,7 @@ export function ClassDetail({ classId }: { classId: string }) {
       <ClassBriefingStatus cls={cls} />
 
       {active ? (
-        <Button variant="ghost" className="w-full text-red-700" onClick={() => setClosing(true)}>
+        <Button variant="ghost" className="w-full text-danger" onClick={() => setClosing(true)}>
           폐반하기
         </Button>
       ) : (

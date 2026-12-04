@@ -62,7 +62,7 @@ export function QuickAddSheet({
     return (
       <BottomSheet title="등록했어요" onClose={onClose}>
         <div className="space-y-3">
-          <p className="text-base text-stone-700">연락처·생일 같은 나머지 정보는 지금 넣어도 되고 나중에 넣어도 돼요.</p>
+          <p className="text-base text-ink2">연락처·생일 같은 나머지 정보는 지금 넣어도 되고 나중에 넣어도 돼요.</p>
           <Button variant="primary" className="w-full" onClick={() => navigate(`/roster/student/${saved}/edit`)}>
             나머지 정보 입력하기
           </Button>
@@ -100,7 +100,7 @@ export function QuickAddSheet({
             ))}
           </select>
         </Field>
-        {after > CAPACITY_MAX && <p className="rounded-xl bg-red-50 p-3 text-base text-red-800">이 반은 더 넣을 수 없어요(최대 {CAPACITY_MAX}명).</p>}
+        {after > CAPACITY_MAX && <p className="rounded-xl bg-danger-soft p-3 text-base text-danger">이 반은 더 넣을 수 없어요(최대 {CAPACITY_MAX}명).</p>}
         <Button
           variant="primary"
           className="w-full"

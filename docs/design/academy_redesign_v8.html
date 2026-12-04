@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학사운영 앱 — 디자인 점검 (v8)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+/* ===== 제안 토큰 (B안: 플레이팩토 남색) ===== */
+:root{
+  --bg:#F5F6F8; --surface:#FFFFFF; --line:#E3E6EB; --line2:#EEF0F3;
+  --ink:#15171C; --ink2:#4A505C; --ink3:#6B7280;
+  --pri:#1F3A8A; --pri-soft:#E8EDFA; --brand:#F28C28;
+  --ok:#15803D; --ok-soft:#E9F7EE; --red:#C62828;
+  --w1:#FFE48A; --w2:#C3E6C9; --w3:#BBDDF3; --w4:#DCD0F4;
+  --trial:#E3F0FB; --trialEdge:#C6DDF3; --trialInk:#17406A;
+  --mk:#FCE7E5; --mkEdge:#F5C9C4; --mkInk:#8F2A22;
+  --l0:#FDF0F6; --e0:#F4CBDF; --l1:#FEF7DD; --e1:#F0DF9E; --l2:#EAF7F0; --e2:#BBE3CD; --l3:#EEF3FD; --e3:#C8D8F6;
+  --r-ctl:12px; --r-box:16px;
+}
+*{box-sizing:border-box}
+html{font-variant-numeric:tabular-nums}
+::selection{background:#C8D3F2}
+body{margin:0;background:#D9DCE1;font-family:Pretendard,system-ui,sans-serif;color:var(--ink)}
+.page{max-width:1240px;margin:0 auto;padding:24px 16px 48px}
+h1{font-size:24px;margin:0 0 6px;text-align:center}
+.lead{font-size:14px;color:#333;line-height:1.7;text-align:center;max-width:860px;margin:0 auto}
+h2{font-size:19px;margin:34px 0 4px}
+.sub{font-size:13.5px;color:#444;line-height:1.65;margin:0 0 12px}
+.panel{background:#fff;border-radius:16px;padding:16px 18px;box-shadow:0 2px 10px rgba(16,24,40,.08);font-size:13.5px;line-height:1.7}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;vertical-align:top;padding:8px 8px;border-top:1px solid #ECEEF1}
+th{font-size:12.5px;color:#555;background:#F7F8FA}
+td b{color:#111}
+.sev{display:inline-block;font-size:11.5px;font-weight:800;border-radius:6px;padding:1px 6px}
+.s1{background:#FDE2E1;color:#9B1C1C}.s2{background:#FEF0C7;color:#8A5300}.s3{background:#E8EDFA;color:#1F3A8A}
+.row2{display:flex;gap:22px;flex-wrap:wrap;justify-content:center;align-items:flex-start;margin-top:12px}
+.cap{font-size:13px;color:#333;text-align:center;margin-top:8px;line-height:1.55;max-width:390px}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--pri);color:#fff;margin-bottom:4px}
+/* 팔레트 비교 */
+.pal{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.pcard{background:#fff;border-radius:16px;padding:14px;width:360px;box-shadow:0 2px 10px rgba(16,24,40,.08)}
+.pcard.rec{outline:2.5px solid var(--pri)}
+.pcard h4{margin:0 0 4px;font-size:15px}
+.pcard p{margin:0 0 10px;font-size:12.5px;color:#555;line-height:1.55}
+.sw{display:flex;gap:6px;margin-bottom:10px}
+.sw span{flex:1;height:46px;border-radius:10px;display:flex;align-items:flex-end;padding:4px 5px;font-size:10px;font-weight:700;border:1px solid rgba(0,0,0,.06)}
+.demo{border:1px solid #E5E7EB;border-radius:12px;padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.demo .b{height:38px;padding:0 14px;border-radius:10px;color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center}
+.demo .ch{height:30px;padding:0 10px;border-radius:8px;font-size:12.5px;font-weight:700;display:flex;align-items:center;border:1px solid}
+/* 아이콘 */
+.icons{display:flex;gap:22px;justify-content:center;flex-wrap:wrap}
+.ic{text-align:center;font-size:13px;color:#333;width:150px}
+.ic svg{width:112px;height:112px;border-radius:26px;box-shadow:0 4px 14px rgba(0,0,0,.15);display:block;margin:0 auto 8px}
+.ic.rec b{color:var(--pri)}
+/* 폰 */
+.phone{width:390px;height:844px;background:var(--bg);border-radius:36px;border:8px solid #1C1F25;box-shadow:0 10px 30px rgba(0,0,0,.2);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.body{flex:1;overflow:hidden;padding:12px 14px 0;position:relative}
+.tabbar{height:64px;border-top:1px solid var(--line);background:#fff;display:flex;flex-shrink:0}
+.tabbar b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:600;color:var(--ink3);position:relative}
+.tabbar b.on{color:var(--pri);font-weight:800}
+.tabbar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.bdg{position:absolute;top:7px;right:calc(50% - 21px);background:var(--red);color:#fff;font-size:10px;font-weight:800;border-radius:999px;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.hd{display:flex;align-items:center;gap:6px;height:44px;margin-bottom:4px}
+.hd h3{margin:0;font-size:24px;font-weight:800;flex:1;letter-spacing:-.4px}
+.hb{height:44px;padding:0 12px;border-radius:var(--r-ctl);display:flex;align-items:center;gap:5px;font-size:14px;font-weight:700;color:var(--ink2)}
+.hb svg,.ib svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.ib{width:44px;height:44px;border-radius:var(--r-ctl);display:flex;align-items:center;justify-content:center;color:var(--ink2)}
+.nav{display:flex;align-items:center;gap:2px;margin-bottom:8px}
+.nav .ar{width:44px;height:44px;display:flex;align-items:center;justify-content:center;color:var(--ink2)}
+.nav .ar svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.nav .t{flex:1;text-align:center;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.state{height:26px;padding:0 9px;border-radius:8px;font-size:12px;font-weight:700;display:inline-flex;align-items:center;color:var(--ink2);border:1px solid var(--line);background:#fff}
+.today{height:36px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:13.5px;font-weight:700;color:var(--ink2);display:flex;align-items:center}
+.sum{font-size:13.5px;color:var(--ink2);margin:-2px 0 10px;display:flex;gap:10px;align-items:center}
+.sum b{color:var(--ink);font-weight:800}
+.sum .w{color:var(--red);font-weight:800}
+.seg{display:flex;background:#ECEEF2;border-radius:var(--r-ctl);padding:3px;margin-bottom:10px}
+.seg b{flex:1;height:38px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:14.5px;font-weight:700;color:var(--ink2)}
+.seg b.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(16,24,40,.1)}
+.seg b em{font-style:normal;color:var(--red);margin-left:4px}
+/* 달력 */
+.cal{background:#fff;border:1px solid var(--line);border-radius:var(--r-box);overflow:hidden}
+.wd{display:grid;grid-template-columns:repeat(6,1fr);font-size:12px;font-weight:700;color:var(--ink3);text-align:center;padding:6px 0;border-bottom:1px solid var(--line2)}
+.wd span:last-child{color:#2457C5}
+.g{display:grid;grid-template-columns:repeat(6,1fr)}
+.c{height:108px;border-top:1px solid var(--line2);border-left:1px solid var(--line2);padding:4px;position:relative;overflow:hidden}
+.g .c:nth-child(6n+1){border-left:none}
+.c .d{font-weight:700;font-size:12.5px;height:20px;display:flex;align-items:center}
+.c.sat .d{color:#2457C5}
+.c.hol .d,.hn{color:var(--red)}
+.hn{display:block;font-size:10.5px;font-weight:700}
+.c.adj{background:#F3F4F6}
+.c.adj .d{color:#8A909B;font-weight:600;font-size:11px}
+.c.adj .wk{opacity:.45}
+.c.tdy .d .n{background:var(--pri);color:#fff;border-radius:999px;width:20px;height:20px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px}
+.wk{display:block;height:5px;border-radius:3px;margin:0 0 4px}
+.chip{display:block;border-radius:6px;font-size:10.5px;font-weight:700;padding:2px 4px;margin-top:2px;line-height:1.25}
+.chip.t{background:var(--trial);color:var(--trialInk);display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.mkh{display:block;text-align:center;font-size:10.5px;font-weight:800;color:var(--mkInk);margin-top:2px}
+.mk2{display:flex;background:var(--mk);color:var(--mkInk);border-radius:6px;overflow:hidden;margin-top:1px}
+.mk2 .tt{flex:1;display:flex;flex-direction:column;align-items:center;padding:3px 0;font-size:10.5px;font-weight:800;line-height:1.2}
+.mk2 .tt i{display:block;height:1px;width:60%;background:currentColor;opacity:.35;margin:1px 0}
+.mk2 .nn{width:17px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;background:rgba(143,42,34,.08)}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--ink2);margin:8px 2px}
+.lgd i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:4px}
+/* 시트 */
+.dim{position:absolute;inset:0;background:rgba(17,20,28,.38)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:10px 16px 18px;max-height:90%;overflow:hidden}
+.grab{width:40px;height:4px;border-radius:4px;background:#D6D9DE;margin:0 auto 10px}
+.sheet h4{margin:0;font-size:20px;display:flex;align-items:center;gap:8px}
+.wkc{height:24px;padding:0 8px;border-radius:7px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;color:#1E4D2B}
+.sl{font-size:13px;font-weight:800;color:var(--ink2);margin:16px 0 8px}
+.kc{display:flex;gap:6px}
+.kc b{flex:1;min-height:58px;padding:6px 8px!important;border-radius:var(--r-ctl);border:1px solid;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;font-weight:800;padding:0 8px}
+.kc b small{font-size:12px;font-weight:600;color:var(--ink2);margin-top:1px}
+.kc b.on{border:2px solid var(--ink)}
+.kc b small.ok{color:var(--ok);font-weight:800}
+.g0{background:var(--l0);border-color:var(--e0)}.g1{background:var(--l1);border-color:var(--e1)}.g2{background:var(--l2);border-color:var(--e2)}.g3{background:var(--l3);border-color:var(--e3)}
+.memo{border:1px solid var(--trialEdge);background:#F6FAFE;border-radius:var(--r-ctl);padding:10px 12px;font-size:14.5px;line-height:1.5;margin-bottom:6px;white-space:pre-line}
+.add{height:46px;border:1.5px dashed #CDD2D9;border-radius:var(--r-ctl);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:700;font-size:14.5px;color:var(--ink2)}
+.add svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+.lrow{display:flex;justify-content:space-between;align-items:center;height:50px;border-top:1px solid var(--line2);font-size:15px;font-weight:650;color:var(--ink2);margin-top:12px}
+.lrow svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:2}
+/* 브리핑 */
+.ccard{background:#fff;border:1px solid var(--line);border-radius:var(--r-box);overflow:hidden}
+.ccard .chd{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line2)}
+.ccard .chd .cd{font-size:18px;font-weight:800}
+.ccard .chd .cm{margin-left:auto;font-size:13.5px;color:var(--ink2);font-weight:600}
+.ccard p{margin:0;padding:11px 14px 12px;font-size:14.5px;line-height:1.6}
+.ccard .ed{display:flex;justify-content:center;border-top:1px solid var(--line2);height:44px;align-items:center;font-size:14px;font-weight:700;color:var(--ink2)}
+.list{background:#fff;border:1px solid var(--line);border-radius:var(--r-box);overflow:hidden;margin-top:10px}
+.kid{display:flex;align-items:center;gap:10px;height:54px;padding:0 14px;border-top:1px solid var(--line2)}
+.kid:first-child{border-top:none}
+.kid b{flex:1;font-size:16px}
+.kid b small{font-size:12px;color:#5F6672;font-weight:600;margin-left:3px}
+.send{height:40px;padding:0 16px;border-radius:10px;background:var(--pri);color:#fff;font-weight:700;font-size:14.5px;display:flex;align-items:center}
+.sent{height:40px;padding:0 12px;border-radius:10px;color:var(--ok);font-weight:800;font-size:14px;display:flex;align-items:center;gap:4px}
+.sent svg{width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:2.4}
+.help{position:absolute;right:14px;bottom:78px;width:44px;height:44px;border-radius:50%;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;color:var(--ink2);box-shadow:0 2px 8px rgba(16,24,40,.1)}
+.help svg{width:20px;height:20px;stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round}
+/* 시간표 */
+.ttw{padding:12px 6px 0}
+.ttw .hd,.ttw .sum,.ttw .seg{margin-left:8px;margin-right:8px}
+.ggd{display:flex;gap:10px;font-size:12px;color:var(--ink2);margin:0 10px 6px}
+.ggd i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:4px;border:1px solid}
+.tg{display:flex;gap:2px}
+.tg .ax{width:16px;position:relative;flex-shrink:0}
+.tg .ax span{position:absolute;right:2px;font-size:10.5px;color:var(--ink3);transform:translateY(-50%)}
+.tg .dc{flex:1;min-width:0}
+.tg .dh{text-align:center;font-size:12.5px;font-weight:800;color:var(--ink2);height:18px}
+.tg .col{position:relative;background:#fff;border:1px solid var(--line2);border-radius:6px}
+.hl{position:absolute;left:0;right:0;border-top:1px solid var(--line2)}
+.kb{position:absolute;left:0;right:0;border-radius:7px;overflow:hidden;border:1px solid;background:#fff}
+.kb .kh{display:flex;justify-content:space-between;padding:2px 4px;font-size:11px;font-weight:800}
+.kb ul{list-style:none;margin:0;padding:1px 4px}
+.kb li{font-size:13px;line-height:16px;font-weight:700;letter-spacing:-.5px;white-space:nowrap;overflow:hidden}
+.kb li small{font-size:9.5px;color:#5F6672;font-weight:700;margin-left:1px}
+.kb .mn{position:absolute;bottom:2px;left:4px;font-size:9.5px;font-weight:800;color:#3B3F8F}
+/* before/after */
+.ba{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.ba div{border:1px solid #E5E7EB;border-radius:12px;padding:10px;background:#FAFBFC}
+.ba h5{margin:0 0 6px;font-size:12.5px;color:#666}
+</style>
+</head>
+<body><div class="page">
+<h1>학사운영 앱 — 디자인 점검 결과 (v8)</h1>
+<p class="lead">impeccable 검사기(detect)를 시안에 돌린 결과 + impeccable 기준 문서(디자인 바닥 기준·금지 목록·업무용 화면 규칙)로 직접 점검한 결과입니다. 구성은 그대로 두고 <b>색·아이콘·글자·간격·대비</b>만 손봤습니다. 학생 이름은 모두 가짜.</p>
+
+<h2>1. 점검 결과 — 무엇이 걸렸나</h2>
+<div class="panel">
+<table>
+<tr><th style="width:74px">중요도</th><th style="width:250px">걸린 것</th><th>왜 문제인가 (impeccable 기준)</th><th style="width:290px">고친 방법</th></tr>
+<tr><td><span class="sev s1">높음</span></td><td><b>색 정체성 = Tailwind 기본 조합</b><br>stone(베이지 회색) + emerald-700(진초록), 코드 61곳</td><td>"카테고리만 보고 맞힐 수 있는 색"은 AI 기본값. 게다가 <b>초록이 이미 다른 뜻으로 3번 쓰임</b>(2주 회차, 초2 학년, 보냄 완료) → 버튼 초록과 겹쳐 헷갈림.</td><td><b>플레이팩토 남색 #1F3A8A</b>를 주 색(버튼·고른 탭)으로. 주황 #F28C28은 앱 아이콘·오늘 표시에만. 초록은 "완료"에만.</td></tr>
+<tr><td><span class="sev s1">높음</span></td><td><b>이모지를 아이콘 대신 씀</b><br>⚙ 🗓️ 🎌 🏖️ 🔢 📞 👍 🔍 ✓</td><td>금지 목록: "유니코드·이모지가 아이콘 체계를 대신함". 폰마다 모양이 다르고 굵기가 제각각.</td><td>전부 <b>같은 굵기 선 아이콘</b>(지금 icons.tsx 방식)으로. 설정 줄의 장식 아이콘은 <b>아예 뺌</b>(글자로 충분).</td></tr>
+<tr><td><span class="sev s1">높음</span></td><td><b>흐린 글자 대비 부족</b><br>#A8A29E(안내·눈금·앞뒤 달 날짜) 2.6:1</td><td>본문·안내 글자는 4.5:1 이상이어야 함. 원장님 폰 밝기 낮추면 안 보임.</td><td>보조 글자 3단계를 <b>#15171C / #4A505C(8:1) / #6B7280(4.8:1)</b>로. 그보다 흐린 글자 금지.</td></tr>
+<tr><td><span class="sev s2">중간</span></td><td><b>"큰 숫자 + 작은 이름표" 카드 줄</b><br>시간표 맨 위 16 반·49 학생·15 빈자리·2 대기</td><td>금지 목록의 "히어로 숫자 템플릿". 자리만 크게 차지.</td><td>제목 아래 <b>한 줄 글</b>: "반 16 · 학생 49 · 빈자리 15 · <span style="color:#DC2626;font-weight:800">대기 2</span>". 세로 공간 약 60px 확보.</td></tr>
+<tr><td><span class="sev s2">중간</span></td><td><b>빗금 무늬</b>(앞·뒤 달 칸)</td><td>검사기: "반복 줄무늬 배경 = 생성 UI 표식".</td><td><b>평평한 회색 바탕</b>(#F3F4F6) + 회색 날짜.</td></tr>
+<tr><td><span class="sev s2">중간</span></td><td><b>반 버튼 글자가 테두리에 붙음</b></td><td>검사기: 색 있는 상자 안 여백 8px 미만.</td><td>좌우 여백 8px, 높이 58px.</td></tr>
+<tr><td><span class="sev s2">중간</span></td><td><b>제목 크기 차이가 너무 작음</b>(22·19·22px)</td><td>검사기: 단계 차이 1.25배 미만 → 위계가 평평함.</td><td>화면 제목 24 / 시트 제목 20 / 묶음 이름 13 굵게 / 본문 15 / 보조 13.</td></tr>
+<tr><td><span class="sev s2">중간</span></td><td><b>누르는 곳이 작음</b>(⚙ 36px, [오늘] 32px, ＋ 30px)</td><td>업무용 폰 화면은 44px 이상.</td><td>보이는 크기는 그대로 두고 <b>누르는 영역 44px</b>.</td></tr>
+<tr><td><span class="sev s3">낮음</span></td><td><b>알약(둥근 끝) 남발</b></td><td>상태·칩·뱃지가 모두 999px 둥글기 → 버튼인지 표시인지 구분 안 됨.</td><td>둥글기 2단계: 버튼·칩 12px, 상자 16px. 완전 원형은 <b>빨간 숫자 뱃지만</b>.</td></tr>
+<tr><td><span class="sev s3">낮음</span></td><td><b>오른쪽 작은 안내 글</b>("반을 누르면 그 반에 체험 넣기" 등)</td><td>같은 말이 화면마다 반복 → 소음. ? 도움말과 중복.</td><td>묶음 이름만 남기고 안내는 ? 도움말로.</td></tr>
+<tr><td><span class="sev s3">낮음</span></td><td><b>브라우저 기본값</b>(키보드 포커스 테두리, 글자 선택 색, 시간 숫자 폭)</td><td>"다 만들었는데 브라우저 기본값이 남은" 표식.</td><td>포커스 테두리 남색 2px, 선택 색 연남색, 시간·숫자는 고정폭 숫자.</td></tr>
+<tr><td><span class="sev s3">낮음</span></td><td><b>상자 안에 상자</b>(시트 안 카드, 카드 안 카드)</td><td>검사기: nested-cards → 깊이만 늘고 시끄러움.</td><td>시트 안에서는 카드 대신 <b>줄 구분선</b>.</td></tr>
+</table>
+<p style="margin:12px 0 0;color:#555">유지: 왼쪽 색 줄은 v7에서 이미 삭제(검사기 side-tab 통과). <b>하린 시간표</b>는 아이용으로 따로 확정한 화면(크림·분홍·Jua)이라 이번 점검에서 바꾸지 않습니다 — 검사기는 크림 바탕을 "AI 기본값"으로 지적하지만, 이미 정한 방향이 우선이라는 게 impeccable 규칙입니다.</p>
+</div>
+
+<h2>2. 색 — 지금 초록을 유지할까, 플레이팩토 남색으로 갈까</h2>
+<p class="sub">업무용이라 화면 분위기는 크게 안 바뀝니다. 바뀌는 건 <b>버튼·고른 탭·오늘 표시</b> 정도.</p>
+<div class="pal">
+  <div class="pcard"><h4>A. 지금 초록 유지(조금 다듬기)</h4><p>바탕만 덜 누렇게. 단점: 초록이 회차(2주)·학년(초2)·완료(보냄)와 계속 겹침.</p>
+    <div class="sw"><span style="background:#F6F7F6">바탕</span><span style="background:#1E6B52;color:#fff">주 색</span><span style="background:#E7F3EE">연한 주 색</span><span style="background:#C3E6C9">2주</span><span style="background:#EAF7F0">초2</span></div>
+    <div class="demo"><span class="b" style="background:#1E6B52">보내기</span><span class="ch" style="background:#EAF7F0;border-color:#BBE3CD">2:30 초2</span><span class="ch" style="background:#C3E6C9;border-color:#C3E6C9">12월 2주</span><span class="ch" style="color:#15803D;border-color:transparent">✓ 보냄</span></div>
+  </div>
+  <div class="pcard rec"><h4>B. 플레이팩토 남색 (추천)</h4><p>안내 달력·로고와 같은 남색. 초록은 "완료"만, 학년·회차 색과 안 겹침. 주황은 아이콘·오늘 표시에만 조금.</p>
+    <div class="sw"><span style="background:#F5F6F8">바탕</span><span style="background:#1F3A8A;color:#fff">주 색</span><span style="background:#E8EDFA">연한 주 색</span><span style="background:#F28C28;color:#3A1D00">주황</span><span style="background:#15803D;color:#fff">완료</span></div>
+    <div class="demo"><span class="b" style="background:#1F3A8A">보내기</span><span class="ch" style="background:#EAF7F0;border-color:#BBE3CD">2:30 초2</span><span class="ch" style="background:#C3E6C9;border-color:#C3E6C9">12월 2주</span><span class="ch" style="color:#15803D;border-color:transparent">✓ 보냄</span></div>
+  </div>
+</div>
+
+<h2>3. 앱 아이콘</h2>
+<p class="sub">지금 아이콘은 초록 바탕 + 노란 달력 + 점(기본 달력 그림). 색을 B로 가면 아이콘도 맞춥니다. 플레이팩토 로고는 회사 상표라 그대로 넣지 않고 색만 빌립니다.</p>
+<div class="icons">
+  <div class="ic"><svg viewBox="0 0 512 512"><rect width="512" height="512" fill="#047857"/><rect x="116" y="136" width="280" height="250" rx="28" fill="#fff"/><rect x="116" y="136" width="280" height="70" rx="28" fill="#fbbf24"/><rect x="116" y="180" width="280" height="26" fill="#fbbf24"/><g fill="#047857"><circle cx="186" cy="256" r="18"/><circle cx="256" cy="256" r="18"/><circle cx="326" cy="256" r="18"/><circle cx="186" cy="326" r="18"/><circle cx="256" cy="326" r="18"/></g><circle cx="326" cy="326" r="22" fill="#f59e0b"/></svg><b>지금</b><br>초록 + 노랑 달력</div>
+  <div class="ic rec"><svg viewBox="0 0 512 512"><rect width="512" height="512" fill="#1F3A8A"/><rect x="104" y="122" width="304" height="276" rx="36" fill="#fff"/><g fill="#DCE3F5"><rect x="140" y="170" width="64" height="56" rx="12"/><rect x="224" y="170" width="64" height="56" rx="12"/><rect x="308" y="170" width="64" height="56" rx="12"/><rect x="140" y="246" width="64" height="56" rx="12"/><rect x="308" y="246" width="64" height="56" rx="12"/><rect x="140" y="322" width="64" height="44" rx="12"/><rect x="224" y="322" width="64" height="44" rx="12"/></g><rect x="224" y="246" width="64" height="56" rx="12" fill="#F28C28"/></svg><b>B1 (추천)</b><br>남색 + 주간 칸 + 주황 "오늘"</div>
+  <div class="ic"><svg viewBox="0 0 512 512"><rect width="512" height="512" fill="#1F3A8A"/><circle cx="256" cy="256" r="150" fill="#fff"/><text x="256" y="312" text-anchor="middle" font-family="Pretendard" font-weight="900" font-size="168" fill="#1F3A8A">꿈</text><circle cx="372" cy="150" r="34" fill="#F28C28"/></svg><b>B2</b><br>"꿈" 글자(망포꿈수학)</div>
+  <div class="ic"><svg viewBox="0 0 512 512"><rect width="512" height="512" fill="#FFF4E6"/><rect x="96" y="96" width="320" height="320" rx="56" fill="#1F3A8A"/><path d="M176 256h160M256 176v160" stroke="#F28C28" stroke-width="40" stroke-linecap="round"/></svg><b>B3</b><br>안내 달력 크림 + 남색 + 주황 더하기</div>
+</div>
+<p class="sub" style="text-align:center;margin-top:10px">하린 시간표 아이콘(따로 설치되는 분홍 아이콘)은 그대로.</p>
+
+<h2>4. 고친 모습 — B안 적용</h2>
+<p class="sub">구성은 v7 그대로. 색·아이콘·글자 크기·대비·누르는 영역·여백만 바뀜.</p>
+<div class="row2">
+  <div><div class="phone"><div class="body">
+    <div class="hd"><h3>체험/보강</h3><span class="hb">안내 달력</span><span class="ib" id="gear1"></span></div>
+    <div class="nav"><span class="ar" id="l1"></span><span class="t">2026년 12월 <span class="state">초안</span></span><span class="ar" id="r1"></span><span class="today">오늘</span></div>
+    <div class="cal"><div class="wd"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="g" id="calA"></div></div>
+    <div class="lgd"><span><i style="background:var(--w1)"></i>1주</span><span><i style="background:var(--w2)"></i>2주</span><span><i style="background:var(--w3)"></i>3주</span><span><i style="background:var(--w4)"></i>4주</span><span><i style="background:var(--trial)"></i>체험</span><span><i style="background:var(--mk)"></i>보강</span></div>
+  </div><span class="help" id="h1"></span><div class="tabbar" id="tb1"></div></div>
+  <div class="cap"><span class="tag">체험/보강</span><br>오늘 = 남색 동그라미. 앞뒤 달은 평평한 회색. 안내 달력 버튼은 테두리 없는 글자 버튼(누르는 영역 44px), ⚙는 선 아이콘.</div></div>
+
+  <div><div class="phone"><div class="body"><div class="hd"><h3>체험/보강</h3></div></div><div class="tabbar" id="tb2"></div>
+  <div class="dim"></div><div class="sheet">
+    <div class="grab"></div>
+    <h4>12월 9일 (수) <span class="wkc" style="background:var(--w2)">12월 2주</span></h4>
+    <div class="sl">정규수업</div>
+    <div class="kc"><b class="g2">2:30<small>초2 · 4명</small></b><b class="g3">3:30<small>초3 · 3명</small></b><b class="g1">4:30<small>초1 · 2명</small></b><b class="g0">5:30<small>7세 · 4명</small></b></div>
+    <div class="sl">체험수업</div>
+    <div class="memo">7시 이서윤 7세
+엄마 010-****-1234 · 지인 소개, 연산 관심</div>
+    <div class="add" id="add1">체험수업 칸 추가</div>
+    <div class="lrow"><span>이 날 수업 바꾸기 (휴강·진도)</span><span id="chev1"></span></div>
+  </div></div><div class="cap"><span class="tag">날짜 시트</span><br>시트 안 카드 없앰 → 줄 구분선. 오른쪽 안내 글 없앰. 제목 20px.</div></div>
+
+  <div><div class="phone"><div class="body">
+    <div class="hd"><h3>브리핑</h3><span class="hb">문구 관리</span><span class="ib" id="gear2"></span></div>
+    <div class="nav"><span class="ar" id="l2"></span><span class="t">12월 9일 (수)</span><span class="ar" id="r2"></span><span class="today">오늘</span></div>
+    <div class="seg"><b class="on">전체</b><b>개인</b></div>
+    <div class="kc" style="margin-bottom:10px"><b class="g2">2:30<small class="ok">✓ 4/4</small></b><b class="g3 on">3:30<small>1/3</small></b><b class="g1">4:30<small>0/2</small></b><b class="g0">5:30<small>0/4</small></b></div>
+    <div class="ccard"><div class="chd" style="background:var(--l3)"><span class="cd">A8-4</span><span class="cm">3:30반 · 초3</span></div>
+      <p>오늘은 시계 보기를 배웠어요. 긴바늘과 짧은바늘의 역할을 구분하고, 5분 단위로 시각을 읽는 연습을 했습니다.</p>
+      <div class="ed">문구 고치기</div></div>
+    <div class="list">
+      <div class="kid"><b>박선우<small>초3</small></b><span class="sent" id="ok1">3:52 보냄</span></div>
+      <div class="kid"><b>서지안</b><span class="send">보내기</span></div>
+      <div class="kid"><b>장하은</b><span class="send">보내기</span></div>
+    </div>
+  </div><span class="help" id="h2"></span><div class="tabbar" id="tb3"></div></div><div class="cap"><span class="tag">브리핑</span><br>[보내기] = 남색. "보냄"만 초록(완료 뜻 하나). 체크는 이모지 대신 선 아이콘.</div></div>
+
+  <div><div class="phone"><div class="body ttw">
+    <div class="hd"><h3>시간표</h3><span class="hb" id="harin">하린</span><span class="ib" id="gear3"></span></div>
+    <div class="sum">반 <b>16</b> · 학생 <b>49</b> · 빈자리 <b>15</b> · <span class="w">대기 2</span></div>
+    <div class="seg"><b class="on">시간표</b><b>학생</b><b>대기자<em>2</em></b></div>
+    <div class="ggd"><span><i style="background:var(--l0);border-color:var(--e0)"></i>7세</span><span><i style="background:var(--l1);border-color:var(--e1)"></i>초1</span><span><i style="background:var(--l2);border-color:var(--e2)"></i>초2</span><span><i style="background:var(--l3);border-color:var(--e3)"></i>초3</span></div>
+    <div class="tg" id="tg"></div>
+  </div><div class="tabbar" id="tb4"></div></div><div class="cap"><span class="tag">시간표</span><br>숫자 카드 4개 → <b>한 줄 글</b>(대기만 빨강). 그만큼 시간표가 위로 올라옴. 하린 버튼은 선 아이콘 + 글자.</div></div>
+</div>
+
+<h2>5. 디자인 토큰 (CC에 넘길 기준표)</h2>
+<div class="panel">
+<table>
+<tr><th style="width:170px">항목</th><th>값</th></tr>
+<tr><td><b>색</b></td><td>바탕 #F5F6F8 · 상자 #FFFFFF · 선 #E3E6EB / #EEF0F3 · 글자 #15171C / #4A505C / #6B7280(이보다 흐린 글자 금지) · <b>주 색 #1F3A8A</b>(버튼·고른 탭·오늘·포커스) · 연한 주 색 #E8EDFA · 주황 #F28C28(아이콘·특별한 표시만) · 완료 #15803D · 경고/숫자 뱃지 #C62828(밝은 회색 바탕 위에서도 4.5:1)</td></tr>
+<tr><td><b>학년 색</b>(바탕/테두리)</td><td>7세 #FDF0F6/#F4CBDF · 초1 #FEF7DD/#F0DF9E · 초2 #EAF7F0/#BBE3CD · 초3 #EEF3FD/#C8D8F6. 글자는 항상 검정 계열.</td></tr>
+<tr><td><b>회차 색</b></td><td>그대로(1주 #FFE48A · 2주 #C3E6C9 · 3주 #BBDDF3 · 4주 #DCD0F4 · 보강 #D6433A)</td></tr>
+<tr><td><b>글자 크기</b></td><td>화면 제목 24/800 · 시트 제목 20/800 · 반·코드 17~18/800 · 본문 15 · 묶음 이름 13/800 · 보조 13 · 달력 칸 안 10.5(최소). 숫자는 고정폭.</td></tr>
+<tr><td><b>둥글기</b></td><td>버튼·칩·입력칸 12px · 상자·카드 16px · 시트 22px · 원형은 숫자 뱃지·오늘 날짜만.</td></tr>
+<tr><td><b>누르는 영역</b></td><td>44×44px 이상(보이는 크기와 따로).</td></tr>
+<tr><td><b>아이콘</b></td><td>선 아이콘 한 벌(굵기 1.8, 둥근 끝). 이모지 아이콘 금지. 설정 줄 장식 아이콘 없음.</td></tr>
+<tr><td><b>금지</b></td><td>왼쪽 색 줄 · 빗금/줄무늬 바탕 · 큰 숫자+작은 이름표 카드 줄 · 상자 안 상자 · 제목 위 작은 머리말 · 그라데이션 글자 · 흐린 회색(#A8A29E 계열) 글자</td></tr>
+<tr><td><b>주황 사용 규칙</b></td><td>주황 #F28C28 위에 흰 글자 금지(대비 2.5:1 — 검사기 지적). 주황은 면·점·아이콘 칸으로만.</td></tr>
+<tr><td><b>브라우저</b></td><td>포커스 테두리 남색 2px(오프셋 2px) · 글자 선택 #C8D3F2 · 스크롤 영역 여백 유지</td></tr>
+</table>
+</div>
+</div>
+
+<script>
+const S={cal:'<rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/>',chat:'<path d="M4 5h16v11H9l-5 4z"/>',grid:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M9 9v11M15 9v11M3 14.5h18"/>',wrench:'<path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 0-2-2z"/>',gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',left:'<path d="M15 5l-7 7 7 7"/>',right:'<path d="M9 5l7 7-7 7"/>',help:'<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.4M12 17h.01"/>',plus:'<path d="M12 5v14M5 12h14"/>',check:'<path d="M5 12.5l4.5 4.5L19 7.5"/>',kid:'<rect x="4" y="5" width="16" height="15" rx="2.5"/><path d="M4 10h16M9 3v4M15 3v4M9 14h2"/>'};
+const svg=(k,w=22)=>`<svg viewBox="0 0 24 24" width="${w}" height="${w}">${S[k]}</svg>`;
+const T=[['cal','체험/보강'],['chat','브리핑'],['grid','시간표'],['wrench','앱개선'],['gear','설정']];
+function tb(id,on){document.getElementById(id).innerHTML=T.map((t,i)=>{let b='';if(i===3)b='<span class="bdg">1</span>';if(i===1&&on!==1)b='<span class="bdg">3</span>';return `<b class="${i===on?'on':''}">${svg(t[0])}${t[1]}${b}</b>`}).join('')}
+[['tb1',0],['tb2',0],['tb3',1],['tb4',2]].forEach(a=>tb(...a));
+['gear1','gear2','gear3'].forEach(id=>document.getElementById(id).innerHTML=svg('gear',20));
+['l1','l2'].forEach(id=>document.getElementById(id).innerHTML=svg('left'));['r1','r2'].forEach(id=>document.getElementById(id).innerHTML=svg('right'));
+['h1','h2'].forEach(id=>document.getElementById(id).innerHTML=svg('help',20));
+document.getElementById('add1').innerHTML=svg('plus',18)+'체험수업 칸 추가';
+document.getElementById('chev1').innerHTML=svg('right',18);
+document.getElementById('ok1').innerHTML=svg('check',16)+'3:52 보냄';
+document.getElementById('harin').innerHTML=svg('kid',18)+'하린';
+const W=['var(--w1)','var(--w2)','var(--w3)','var(--w4)'];
+const TRI={3:['7시 이서윤 7세 엄마 지인소개 연산관심'],9:['7시 이서윤 7세 엄마 010 지인 소개'],15:['6:40 박다온 초2 언니 다님'],19:['1시 윤서아 6세 아빠 문의']};
+(function(){const cells=[{m:11,d:30}];for(let d=1;d<=31;d++)cells.push({m:12,d});cells.push({m:1,d:1},{m:1,d:2});let h='';
+cells.forEach((c,i)=>{const wd=i%7;if(wd===6)return;const sat=wd===5;
+ if(c.m!==12){h+=`<div class="c adj ${sat?'sat':''}"><span class="d">${c.m}/${c.d}</span>${!sat&&!(c.m===1&&c.d===1)?`<span class="wk" style="background:${c.m===11?W[3]:W[0]}"></span>`:''}${c.m===1&&c.d===1?'<span class="hn" style="opacity:.55">신정</span>':''}</div>`;return;}
+ const d=c.d;const wk=Math.min(3,Math.floor((d-1)/7));let inner=`<span class="d"><span class="n">${d}</span></span>`;
+ if(d===25)inner+='<span class="hn">성탄절</span>';else if(!sat)inner+=`<span class="wk" style="background:${W[wk]}"></span>`;
+ (TRI[d]||[]).forEach(t=>inner+=`<span class="chip t">${t}</span>`);
+ if(d===26)inner+='<span class="mkh">보강데이</span><div class="mk2"><span class="tt">10:30<i></i>12:30</span><span class="nn">5</span></div>';
+ h+=`<div class="c ${sat?'sat':''} ${d===25?'hol':''} ${d===4?'tdy':''}">${inner}</div>`;});
+document.getElementById('calA').innerHTML=h;})();
+(function(){const S0=13*60+30,E=18*60+30,U=1.9;
+ const G={0:['var(--l0)','var(--e0)'],1:['var(--l1)','var(--e1)'],2:['var(--l2)','var(--e2)'],3:['var(--l3)','var(--e3)']};
+ const D=[[[14*60+30,50,2,['김도윤','박하윤','정민서','이도현']],[15*60+30,50,3,['박선우|초3','서지안','장하은']],[16*60+30,50,1,['한지우','오세린']],[17*60+30,50,0,['최서준','김하준','윤아린']]],
+ [[14*60+30,50,0,['박선우|7세','유하람','민채아','강도겸']],[15*60+30,50,2,['이준호','한예린','조은우']],[16*60+40,50,2,['이준호','배시윤','홍다인','남윤호']],[17*60+40,50,1,['문서율']]],
+ [[14*60+30,50,2,['김도윤','박하윤','정민서','이도현']],[15*60+30,50,3,['박선우|초3','서지안','장하은']],[16*60+30,90,3,['임태오','송지아','권민재']]],
+ [[14*60+30,50,0,['박선우|7세','유하람','민채아','강도겸']],[15*60+40,50,2,['이준호','한예린','조은우']],[16*60+40,50,2,['배시윤','홍다인','남윤호','진하율']],[17*60+40,50,1,['문서율','진하율']]],
+ [[15*60+30,50,3,['서지안','장하은','고은찬']],[16*60+30,50,1,['한지우','오세린']],[17*60+30,50,1,['신예준']]]];
+ const t=m=>{const h=Math.floor(m/60);return (h>12?h-12:h)+':'+String(m%60).padStart(2,'0')};
+ let h=`<div class="ax"><div style="height:18px"></div><div style="position:relative;height:${(E-S0)*U}px">`;
+ for(let m=14*60;m<=E;m+=60)h+=`<span style="top:${(m-S0)*U}px">${m/60>12?m/60-12:m/60}</span>`;h+='</div></div>';
+ D.forEach((day,i)=>{h+=`<div class="dc"><div class="dh">${'월화수목금'[i]}</div><div class="col" style="height:${(E-S0)*U}px">`;
+  for(let m=S0+30;m<E;m+=30) if(m%60===0)h+=`<div class="hl" style="top:${(m-S0)*U}px"></div>`;
+  day.forEach(([st,len,g,ns])=>{const [bg,ed]=G[g];
+   const list=ns.map(n=>{const [a,b]=n.split('|');return `<li>${a}${b?'<small>'+b+'</small>':''}</li>`}).join('');
+   h+=`<div class="kb" style="border-color:${ed};top:${(st-S0)*U+1}px;height:${len*U-2}px"><div class="kh" style="background:${bg}"><span>${t(st)}</span><span>${ns.length}/4</span></div><ul>${list}</ul>${len!==50?'<span class="mn">'+len+'분 수업</span>':''}</div>`;});
+  h+='</div></div>';});
+ document.getElementById('tg').innerHTML=h;})();
+</script>
+</body></html>

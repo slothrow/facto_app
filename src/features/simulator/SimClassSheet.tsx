@@ -98,7 +98,7 @@ export function SimClassSheet({
           <textarea className={`${inputClass} min-h-20 py-2`} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="예: ?? 4명 채울 수 있을지" />
         </Field>
         {isSource ? (
-          <p className="text-sm text-stone-500">진도는 실제 반 진도를 그대로 따라가요(옮겨도 유지).</p>
+          <p className="text-sm text-ink3">진도는 실제 반 진도를 그대로 따라가요(옮겨도 유지).</p>
         ) : (
           <div className="grid grid-cols-2 gap-2">
             <Field label="시작 진도">
@@ -122,12 +122,12 @@ export function SimClassSheet({
                 </select>
               </Field>
             ) : (
-              <p className="self-end pb-2 text-sm text-stone-500">{stage ? '' : '1단원부터'}</p>
+              <p className="self-end pb-2 text-sm text-ink3">{stage ? '' : '1단원부터'}</p>
             )}
           </div>
         )}
         {!initial && place.kind !== 'ok' && (
-          <p className={`rounded-xl px-3 py-2 text-sm ${place.kind === 'block' ? 'bg-red-50 text-red-700' : 'bg-amber-50 text-amber-800'}`}>
+          <p className={`rounded-xl px-3 py-2 text-sm ${place.kind === 'block' ? 'bg-danger-soft text-danger' : 'bg-amber-50 text-amber-800'}`}>
             {place.kind === 'block' ? '놓을 수 없어요: ' : '경고: '}
             {place.reasons.join(', ')}
           </p>

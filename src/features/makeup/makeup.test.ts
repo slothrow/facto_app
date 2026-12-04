@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSeedAppData } from '../../data/seedAppData.ts';
 import { applyChange, emptyRoster, type RosterData } from '../../storage/rosterTypes.ts';
 import { blankStudent } from '../roster/students/studentModel.ts';
-import { makeupDaysIn, makeupSlots, monthMakeup, planAddBooking, planCancelBooking, planMoveBooking, slotCrowded, type AddBookingPlan } from './makeupModel.ts';
+import { makeupDaysIn, makeupSlots, makeupSummary, monthMakeup, slotsForDay, planAddBooking, planCancelBooking, planMoveBooking, slotCrowded, type AddBookingPlan } from './makeupModel.ts';
 
 const data = createSeedAppData();
 
@@ -31,30 +31,13 @@ function roster(): RosterData {
 }
 
 describe('토요보강', () => {
-  it('타임: 9:00~14:00, 30분씩 10개', () => {
-    expect(makeupSlots()).toEqual(['09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '13:00', '13:30']);
+  it('타임: 10:00~14:00, 30분씩 8개', () => {
+    expect(makeupSlots()).toEqual(['10:00', '10:30', '11:00', '11:30', '12:00', '12:30', '13:00', '13:30']);
   });
 
   it('보강 날짜는 그 달 보강데이(시드: 11/28, 12/19)', () => {
     expect(makeupDaysIn(data, '2026-11')).toEqual(['2026-11-28']);
     expect(makeupDaysIn(data, '2026-12')).toEqual(['2026-12-19']);
-  });
-
-  it('미정: 그 달 결석한 학생, 여러 번 결석해도 1번, 퇴원생·다른 달 제외', () => {
-    const m = monthMakeup(data, roster(), '2026-11');
-    expect(m.pending.map((p) => [p.student.id, p.absenceDates])).toEqual([
-      ['s1', ['2026-11-10', '2026-11-24']],
-      ['s2', ['2026-11-12']],
-    ]);
-    expect(m.days[0].slots.every((s) => s.entries.length === 0)).toBe(true);
-  });
-
-  it('예약하면 미정에서 빠지고 타임에 올라간다', () => {
-    let r = roster();
-    r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '10:00')));
-    const m = monthMakeup(data, r, '2026-11');
-    expect(m.pending.map((p) => p.student.id)).toEqual(['s2']);
-    expect(m.days[0].slots.find((s) => s.time === '10:00')!.entries.map((e) => e.student!.id)).toEqual(['s1']);
   });
 
   it('한 타임에 여러 명을 자유롭게 넣을 수 있다(인원 상한 없음)', () => {
@@ -67,13 +50,26 @@ describe('토요보강', () => {
     expect([5, 6, 7].map(slotCrowded)).toEqual([false, true, true]);
   });
 
-  it('같은 학생을 같은 날 또 넣을 수는 없다(같은 타임·다른 타임 모두)', () => {
+  it('같은 타임 두 번은 안 되고, 같은 날 두 타임까지는 되고, 세 번째는 막힌다', () => {
     let r = roster();
     r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '10:00')));
     expect(planAddBooking(r, 's1', '2026-11-28', '10:00')).toMatchObject({ ok: false, reason: '이미 이 타임에 들어 있어요' });
-    expect(planAddBooking(r, 's1', '2026-11-28', '11:30')).toMatchObject({ ok: false });
+    r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '11:30')));
+    expect(planAddBooking(r, 's1', '2026-11-28', '12:00')).toMatchObject({ ok: false, reason: '한 아이는 하루 두 타임까지예요' });
     // 다른 학생은 같은 타임에 들어갈 수 있다
     expect(planAddBooking(r, 's2', '2026-11-28', '10:00').ok).toBe(true);
+    // 두 타임이면 칩에 1/2, 2/2
+    const slots = monthMakeup(data, r, '2026-11').days[0].slots;
+    expect(slots.find((x) => x.time === '10:00')!.entries[0].ordinal).toEqual({ n: 1, of: 2 });
+    expect(slots.find((x) => x.time === '11:30')!.entries[0].ordinal).toEqual({ n: 2, of: 2 });
+  });
+
+  it('예약 옮기기: 옮길 날 다른 예약이 같은 타임이면 막는다', () => {
+    let r = roster();
+    r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '10:00')));
+    r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '11:00')));
+    expect(planMoveBooking(r, r.makeupBookings[0], '2026-11-28', '11:00')).toMatchObject({ ok: false });
+    expect(planMoveBooking(r, r.makeupBookings[0], '2026-11-28', '12:00').ok).toBe(true);
   });
 
   it('예약 옮기기: 다른 타임으로 옮기고, 같은 학생이 그날 다른 예약이 있으면 막는다', () => {
@@ -93,11 +89,24 @@ describe('토요보강', () => {
     expect(r.makeupBookings).toHaveLength(2);
   });
 
-  it('취소하면 다시 미정', () => {
+  it('취소하면 타임이 비고, 요약(시간 범위·인원)이 계산된다', () => {
     let r = roster();
-    r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '10:00')));
+    expect(makeupSummary([])).toEqual({ range: null, people: 0 });
+    r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '10:30')));
+    r = applyChange(r, ok(planAddBooking(r, 's2', '2026-11-28', '12:00')));
+    r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '12:00')));
+    expect(makeupSummary(r.makeupBookings)).toEqual({ range: ['10:30', '12:30'], people: 2 });
+    expect(makeupSummary([{ startTime: '10:00', studentId: 'a' }, { startTime: '12:30', studentId: 'b' }]).range).toEqual(['10:00', '13:00']);
     r = applyChange(r, planCancelBooking(r.makeupBookings[0]));
-    expect(monthMakeup(data, r, '2026-11').pending.map((p) => p.student.id)).toContain('s1');
+    expect(r.makeupBookings).toHaveLength(2);
+  });
+
+  it('이른 시간(9시)에 이미 들어 있는 예약은 타임을 늘려 보여 준다', () => {
+    let r = roster();
+    r = applyChange(r, { upsert: { makeupBookings: [{ id: 'b', studentId: 's1', date: '2026-11-28', startTime: '09:00', memo: null }] } });
+    const slots = monthMakeup(data, r, '2026-11').days[0].slots.map((x) => x.time);
+    expect(slots[0]).toBe('09:00');
+    expect(slotsForDay([])[0]).toBe('10:00');
   });
 
   it('보강데이가 바뀌면 그 예약은 "날짜 확인 필요"', () => {

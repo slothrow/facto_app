@@ -36,9 +36,9 @@ export interface GhostView {
 const px = (minutes: number) => `calc(${minutes} * var(--u))`;
 
 const PLACE_BG: Record<Placement['kind'], string> = {
-  ok: 'bg-emerald-200/70',
+  ok: 'bg-pri-soft/70',
   warn: 'bg-amber-200/80',
-  block: 'bg-stone-300/70',
+  block: 'bg-line/70',
 };
 
 export function SimGrid({
@@ -80,20 +80,20 @@ export function SimGrid({
 
   return (
     <div className="[--u:1.75px] md:[--u:2.7px]">
-      <div className="flex gap-0.5 md:gap-1">
+      <div className="flex gap-0.5 ">
         <div className="w-7 shrink-0 md:w-12" />
         {days.map((wd) => (
-          <div key={wd} className="min-w-0 flex-1 py-1 text-center text-sm font-bold text-stone-700 md:text-base">
+          <div key={wd} className="min-w-0 flex-1 py-1 text-center text-sm font-bold text-ink2 md:text-base">
             {WEEKDAY_NAMES[wd]}
           </div>
         ))}
       </div>
-      <div className="flex gap-0.5 md:gap-1">
+      <div className="flex gap-0.5 ">
         <div className="relative w-7 shrink-0 md:w-12" style={{ height: px(range.end - range.start) }}>
           {labels.map((m) => (
             <span
               key={m}
-              className={`absolute right-0.5 -translate-y-1/2 leading-none ${m % 60 === 30 ? 'text-[11px] font-semibold text-stone-600 md:text-sm' : 'text-[10px] text-stone-400 md:text-xs'}`}
+              className={`absolute right-0.5 -translate-y-1/2 leading-none ${m % 60 === 30 ? 'text-[11px] font-semibold text-ink2 md:text-sm' : 'text-[10px] text-ink3 md:text-xs'}`}
               style={{ top: px(m - range.start) }}
             >
               {shortTime(fromMinutes(m))}
@@ -103,7 +103,7 @@ export function SimGrid({
         {days.map((wd) => (
           <div
             key={wd}
-            className="relative min-w-0 flex-1 rounded-lg border border-stone-200 bg-stone-50"
+            className="relative min-w-0 flex-1 rounded-lg border border-line bg-bg"
             style={{ height: px(range.end - range.start) }}
           >
             {/* 10분 칸: 탭하면 옮기기(선택 중) 또는 새 반 */}
@@ -128,7 +128,7 @@ export function SimGrid({
 
             {preview && preview.weekday === wd && (
               <div
-                className={`pointer-events-none absolute inset-x-0.5 z-30 rounded-md border-4 ${preview.kind === 'block' ? 'border-stone-500 bg-stone-400/30' : preview.kind === 'warn' ? 'border-amber-500 bg-amber-200/40' : 'border-emerald-600 bg-emerald-200/40'}`}
+                className={`pointer-events-none absolute inset-x-0.5 z-30 rounded-md border-4 ${preview.kind === 'block' ? 'border-ink3 bg-ink3/30' : preview.kind === 'warn' ? 'border-amber-500 bg-amber-200/40' : 'border-pri bg-pri-soft/40'}`}
                 style={{ top: px(toMinutes(preview.startTime) - range.start), height: px(preview.minutes ?? CLASS_MINUTES) }}
               />
             )}
@@ -138,7 +138,7 @@ export function SimGrid({
               .map((g) => (
                 <div
                   key={`${g.startTime}-${g.text}`}
-                  className="pointer-events-none absolute inset-x-0.5 flex items-start justify-center rounded-md border-2 border-dashed border-stone-400 bg-stone-50/60 p-0.5 text-center text-[10px] font-semibold leading-tight text-stone-500 md:text-sm"
+                  className="pointer-events-none absolute inset-x-0.5 flex items-start justify-center rounded-md border-2 border-dashed border-ink3 bg-bg/60 p-0.5 text-center text-[10px] font-semibold leading-tight text-ink3 md:text-sm"
                   style={{ top: px(toMinutes(g.startTime) - range.start), height: px(CLASS_MINUTES) }}
                 >
                   {g.text}
@@ -213,8 +213,8 @@ function Block({
       {...drag.listeners}
       {...drag.attributes}
       className={`absolute inset-x-0.5 z-10 flex select-none [-webkit-touch-callout:none] flex-col overflow-hidden rounded-md border text-left shadow-sm ${
-        b.isNew ? 'border-emerald-500 bg-emerald-50/60' : b.warn ? 'border-amber-300 bg-white' : 'border-sky-200 bg-white'
-      } ${selected ? 'z-20 ring-4 ring-emerald-600' : ''} ${dim ? 'opacity-80' : ''} ${dragging ? 'z-50 opacity-90 shadow-2xl' : ''} ${drop.isOver ? 'ring-4 ring-violet-500' : ''}`}
+        b.isNew ? 'border-pri bg-pri-soft/60' : b.warn ? 'border-amber-300 bg-white' : 'border-sky-200 bg-white'
+      } ${selected ? 'z-20 ring-4 ring-pri' : ''} ${dim ? 'opacity-80' : ''} ${dragging ? 'z-50 opacity-90 shadow-2xl' : ''} ${drop.isOver ? 'ring-4 ring-violet-500' : ''}`}
       style={{
         top: `calc(${start - range.start} * var(--u))`,
         height: `calc(${maxClassMinutes(b.cls)} * var(--u))`,
@@ -222,27 +222,27 @@ function Block({
       }}
     >
       {/* 반 머리: (정시 아닌 반은 시간) 학년 · 진도(PC) · 인원 */}
-      <span className={`flex w-full items-baseline gap-0.5 px-1 py-px md:gap-1 ${b.warn ? 'bg-amber-50' : b.isNew ? 'bg-emerald-100' : 'bg-sky-50'}`}>
-        <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline md:gap-1">
+      <span className={`flex w-full items-baseline gap-0.5 px-1 py-px  ${b.warn ? 'bg-amber-50' : b.isNew ? 'bg-pri-soft' : 'bg-sky-50'}`}>
+        <span className="flex min-w-0 flex-1 flex-col md:flex-row md:items-baseline ">
           {start % 60 !== 30 && (
-            <span className="self-start rounded bg-sky-100 px-0.5 text-[10px] font-bold leading-tight text-sky-800 md:shrink-0 md:px-1 md:text-xs">
+            <span className="self-start rounded bg-sky-100 px-0.5 text-[10px] font-bold leading-tight text-sky-800 md:shrink-0  md:text-xs">
               {shortTime(b.cls.startTime)}
             </span>
           )}
-          <span className="truncate text-xs font-bold text-stone-900 md:text-sm">
+          <span className="truncate text-xs font-bold text-ink md:text-sm">
             {b.grade}
             {maxClassMinutes(b.cls) !== CLASS_MINUTES && (
               <span className="ml-0.5 rounded bg-violet-100 px-0.5 align-middle text-[10px] font-bold text-violet-800 md:text-xs">{maxClassMinutes(b.cls)}분</span>
             )}
-            {b.cls.alias && <span className="font-semibold text-stone-500"> {b.cls.alias}</span>}
-            {b.progress && <span className="hidden font-normal text-stone-500 md:inline"> {b.progress}</span>}
+            {b.cls.alias && <span className="font-semibold text-ink3"> {b.cls.alias}</span>}
+            {b.progress && <span className="hidden font-normal text-ink3 md:inline"> {b.progress}</span>}
           </span>
         </span>
-        <span className={`shrink-0 text-[11px] font-semibold md:text-xs ${over ? 'text-red-600' : 'text-stone-500'}`}>{b.count}/4</span>
+        <span className={`shrink-0 text-[11px] font-semibold md:text-xs ${over ? 'text-danger' : 'text-ink3'}`}>{b.count}/4</span>
       </span>
       {/* 아이 이름: 한 줄에 한 명 */}
       {b.people && b.people.length > 0 && (
-        <span className="flex flex-col px-0.5 md:px-1">
+        <span className="flex flex-col px-0.5 ">
           {b.people.map((p, i) => (
             <span key={i} className={`truncate text-[13px] leading-[15px] md:text-base md:leading-snug ${p.tone}`}>
               {p.name}
@@ -252,10 +252,10 @@ function Block({
       )}
       {/* 표시(신규·졸업·경고·메모·대기): 오른쪽 아래 */}
       <span className="absolute right-0.5 bottom-0.5 flex flex-wrap justify-end gap-0.5">
-        {b.isNew && <Badge tone="bg-emerald-600 text-white" short="신">신규</Badge>}
+        {b.isNew && <Badge tone="bg-pri text-white" short="신">신규</Badge>}
         {b.graduating && <Badge tone="bg-violet-600 text-white" short="졸">졸업 대상</Badge>}
         {b.warn && <Badge tone="bg-amber-400 text-amber-950">!</Badge>}
-        {b.memo && <Badge tone="bg-stone-200 text-stone-700" short="메">메모</Badge>}
+        {b.memo && <Badge tone="bg-seg text-ink2" short="메">메모</Badge>}
         {b.waitCount > 0 && <Badge tone="bg-sky-600 text-white" short={`대${b.waitCount}`}>대기 {b.waitCount}</Badge>}
       </span>
     </button>
@@ -264,7 +264,7 @@ function Block({
 
 /** 폰에서는 한 글자(short), PC에서는 전체 글자 */
 const Badge = ({ tone, short, children }: { tone: string; short?: string; children: ReactNode }) => (
-  <span className={`rounded px-0.5 text-[9px] leading-tight font-bold md:px-1 md:text-[11px] ${tone}`}>
+  <span className={`rounded px-0.5 text-[9px] leading-tight font-bold  md:text-[11px] ${tone}`}>
     {short ? (
       <>
         <span className="md:hidden">{short}</span>
@@ -300,7 +300,7 @@ function Cell({
       type="button"
       aria-label={`${WEEKDAY_NAMES[weekday]} ${shortTime(start)}${place ? (place.kind === 'ok' ? ' 놓을 수 있음' : place.kind === 'warn' ? ' 경고' : ' 불가') : ''}`}
       onClick={onTap}
-      className={`absolute inset-x-0 ${line ? 'border-t border-stone-200' : ''} ${place ? PLACE_BG[place.kind] : 'active:bg-emerald-50'}`}
+      className={`absolute inset-x-0 ${line ? 'border-t border-line' : ''} ${place ? PLACE_BG[place.kind] : 'active:bg-pri-soft'}`}
       style={{ top: px(top), height: px(10) }}
     >
       {dots > 0 && <span className="absolute top-0 right-0.5 rounded-full bg-sky-600 px-1 text-[9px] leading-tight font-bold text-white md:text-[11px]">대기 {dots}</span>}

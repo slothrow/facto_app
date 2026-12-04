@@ -18,7 +18,7 @@ export function ScaledPreview({ width, height, children }: { width: number; heig
   return (
     <div
       ref={boxRef}
-      className="relative w-full overflow-hidden rounded-xl shadow-md ring-1 ring-stone-200"
+      className="relative w-full overflow-hidden rounded-xl shadow-md ring-1 ring-line"
       style={{ height: height * scale }}
     >
       <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width, height }}>{children}</div>

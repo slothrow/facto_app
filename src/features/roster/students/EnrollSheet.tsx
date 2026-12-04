@@ -58,7 +58,7 @@ export function EnrollSheet({
     <BottomSheet title={current ? '반 이동' : '반 배정'} onClose={onClose}>
       <div className="space-y-4">
         {currentClass && (
-          <p className="text-base text-stone-600">
+          <p className="text-base text-ink2">
             지금 반: <b>{classDisplayName(currentClass, today)}</b>
           </p>
         )}
@@ -84,7 +84,7 @@ export function EnrollSheet({
         <Field label="적용일" hint={current ? '기본값: 새 반 요일의 다음 달 진도 1주' : '기본값: 그 반의 다음 수업일'}>
           <input type="date" className={inputClass} value={applyDate} onChange={(e) => setDateEdited(e.target.value || null)} />
         </Field>
-        {blocked && <p className="rounded-xl bg-red-50 p-3 text-base text-red-800">이 반은 이미 {count}명이라 더 넣을 수 없어요(최대 {CAPACITY_MAX}명).</p>}
+        {blocked && <p className="rounded-xl bg-danger-soft p-3 text-base text-danger">이 반은 이미 {count}명이라 더 넣을 수 없어요(최대 {CAPACITY_MAX}명).</p>}
         <Button
           variant="primary"
           className="w-full"

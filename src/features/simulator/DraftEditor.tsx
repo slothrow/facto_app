@@ -286,7 +286,7 @@ export function DraftEditor({ draftId }: { draftId: string }) {
     >
     <div className="space-y-3 pb-24">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => navigate('/roster/sim')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+        <button type="button" onClick={() => navigate('/roster/sim')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
           <ChevronLeft className="h-7 w-7" /> 시안 목록
         </button>
         <h1 className="min-w-0 flex-1 truncate text-lg font-bold">{d.draft.name}</h1>
@@ -303,7 +303,7 @@ export function DraftEditor({ draftId }: { draftId: string }) {
       </div>
 
       {!editable && (
-        <p className="rounded-xl bg-stone-100 px-3 py-2 text-sm text-stone-700">
+        <p className="rounded-xl bg-seg px-3 py-2 text-sm text-ink2">
           {d.draft.status === 'applied' ? '적용된 시안이에요. 읽기 전용입니다.' : '보관한 시안이에요. 목록에서 보관을 풀면 고칠 수 있어요.'}
           {d.draft.status === 'applied' && d.draft.appliedSummary && (
             <>
@@ -318,7 +318,7 @@ export function DraftEditor({ draftId }: { draftId: string }) {
       )}
 
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-stone-200/70 p-1">
+        <div role="tablist" className="grid grid-cols-2 gap-1 rounded-xl bg-seg/70 p-1">
           {(['current', 'next'] as const).map((v) => (
             <button
               key={v}
@@ -326,7 +326,7 @@ export function DraftEditor({ draftId }: { draftId: string }) {
               role="tab"
               aria-selected={d.draft.gradeView === v}
               onClick={() => editable && quiet({ ...d, draft: { ...d.draft, gradeView: v } })}
-              className={`h-9 rounded-lg px-3 text-sm font-semibold ${d.draft.gradeView === v ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-600'}`}
+              className={`h-9 rounded-lg px-3 text-sm font-semibold ${d.draft.gradeView === v ? 'bg-white text-pri shadow-sm' : 'text-ink2'}`}
             >
               {v === 'current' ? '현재 학년도' : '다음 학년도'}
             </button>
@@ -347,11 +347,11 @@ export function DraftEditor({ draftId }: { draftId: string }) {
         )}
       </div>
 
-      <p className="text-sm font-semibold text-stone-700">
+      <p className="text-sm font-semibold text-ink2">
         기준일 {d.draft.baseDate} · {summaryLine(summary)}
       </p>
 
-      <div className="md:grid md:grid-cols-[1fr_14rem] md:items-start md:gap-4">
+      <div className="">
         <SimGrid
           days={days}
           range={range}
@@ -385,7 +385,7 @@ export function DraftEditor({ draftId }: { draftId: string }) {
 
       {selected && (
         <div className="fixed inset-x-0 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-30 flex justify-center px-3">
-          <div className="flex w-full max-w-[480px] flex-wrap items-center gap-2 rounded-2xl bg-stone-900/95 px-3 py-2 text-white shadow-xl md:max-w-2xl">
+          <div className="flex w-full max-w-[480px] flex-wrap items-center gap-2 rounded-2xl bg-ink3/95 px-3 py-2 text-white shadow-xl">
             <span className="min-w-0 flex-1 text-sm">
               <b>{titleOf(selected)}</b>
               {phonePortrait && (
@@ -519,21 +519,21 @@ function RemovedArea({
   const body: ReactNode = (
     <div className="space-y-2">
       {canDrop && (
-        <button type="button" onClick={onDrop} className="h-11 w-full rounded-xl border-2 border-dashed border-stone-400 text-sm font-semibold text-stone-600">
+        <button type="button" onClick={onDrop} className="h-11 w-full rounded-xl border-2 border-dashed border-ink3 text-sm font-semibold text-ink2">
           여기로 빼놓기
         </button>
       )}
-      {classes.length === 0 && !canDrop && <p className="text-sm text-stone-500">빼놓은 반이 없어요. 반을 선택하고 [빼놓기]를 누르세요.</p>}
+      {classes.length === 0 && !canDrop && <p className="text-sm text-ink3">빼놓은 반이 없어요. 반을 선택하고 [빼놓기]를 누르세요.</p>}
       {classes.map((c) => (
         <RemovedItem key={c.id} id={c.id} title={titleOf(c)} count={countOf(c.id)} selected={selectedId === c.id} onPick={onPick} disabled={!dropEnabled} />
       ))}
     </div>
   );
   return (
-    <section ref={setNodeRef} className={`mt-3 rounded-2xl border bg-white p-3 md:sticky md:top-4 md:mt-0 ${isOver ? 'border-violet-500 ring-4 ring-violet-300' : 'border-stone-200'}`}>
+    <section ref={setNodeRef} className={`mt-3 rounded-2xl border bg-white p-3    ${isOver ? 'border-violet-500 ring-4 ring-violet-300' : 'border-line'}`}>
       <button type="button" className="flex h-9 w-full items-center justify-between text-base font-bold" onClick={() => phone && setOpen(!open)}>
         빼놓은 반 ({classes.length})
-        {phone && <span className="text-sm font-normal text-stone-500">{open ? '접기' : '펼치기'}</span>}
+        {phone && <span className="text-sm font-normal text-ink3">{open ? '접기' : '펼치기'}</span>}
       </button>
       {(open || !phone) && <div className="mt-2">{body}</div>}
     </section>
@@ -552,10 +552,10 @@ function RemovedItem({ id, title, count, selected, onPick, disabled }: { id: str
       {...listeners}
       {...attributes}
       style={{ transform: transform ? `translate3d(${transform.x}px, ${transform.y}px, 0)` : undefined }}
-      className={`relative flex min-h-11 w-full items-center justify-between rounded-xl border px-3 text-left text-sm select-none ${selected ? 'border-emerald-600 ring-2 ring-emerald-600' : 'border-stone-300 bg-stone-50'} ${isDragging ? 'z-50 shadow-2xl' : ''}`}
+      className={`relative flex min-h-11 w-full items-center justify-between rounded-xl border px-3 text-left text-sm select-none ${selected ? 'border-pri ring-2 ring-pri' : 'border-line bg-bg'} ${isDragging ? 'z-50 shadow-2xl' : ''}`}
     >
       <span className="font-semibold">{title}</span>
-      <span className="text-stone-500">{count}명</span>
+      <span className="text-ink3">{count}명</span>
     </button>
   );
 }

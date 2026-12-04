@@ -81,7 +81,7 @@ export function useSendFlow(): SendFlow {
 export function TwoStepToggle({ flow }: { flow: SendFlow }) {
   if (!canShare()) return null;
   return (
-    <button type="button" className="mt-2 min-h-11 w-full text-sm text-stone-500 underline" onClick={flow.toggleTwoStep}>
+    <button type="button" className="mt-2 min-h-11 w-full text-sm text-ink3 underline" onClick={flow.toggleTwoStep}>
       {flow.twoStep ? '한 번에 보내기 버튼으로 돌아가기' : '[보내기]가 잘 안 되면: 이름 복사·공유 두 버튼으로 나누기'}
     </button>
   );

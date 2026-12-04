@@ -45,18 +45,18 @@ export function waitDots(
 }
 
 export const TAG_TONE: Record<SimTag, string> = {
-  keep: 'text-stone-800',
+  keep: 'text-ink',
   move: 'text-blue-700 font-semibold',
-  leaving: 'text-stone-400 line-through',
-  new: 'text-emerald-700 font-semibold',
+  leaving: 'text-ink3 line-through',
+  new: 'text-pri font-semibold',
   undecided: 'text-amber-600 font-semibold',
 };
 
 export const TAG_CHIP: Record<SimTag, string> = {
-  keep: 'bg-stone-100 text-stone-700 border-stone-300',
+  keep: 'bg-seg text-ink2 border-line',
   move: 'bg-blue-100 text-blue-800 border-blue-300',
-  leaving: 'bg-stone-200 text-stone-500 border-stone-300 line-through',
-  new: 'bg-emerald-100 text-emerald-800 border-emerald-300',
+  leaving: 'bg-seg text-ink3 border-line line-through',
+  new: 'bg-pri-soft text-pri border-pri',
   undecided: 'bg-amber-100 text-amber-800 border-amber-300',
 };
 

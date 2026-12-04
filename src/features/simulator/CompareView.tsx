@@ -52,7 +52,7 @@ export function CompareView() {
 
   return (
     <div className="space-y-3">
-      <button type="button" onClick={() => navigate('/roster/sim')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+      <button type="button" onClick={() => navigate('/roster/sim')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
         <ChevronLeft className="h-7 w-7" /> 시안 목록
       </button>
       <h1 className="text-lg font-bold">두 시안 비교</h1>
@@ -68,17 +68,17 @@ export function CompareView() {
                 const x = f(sa);
                 const y = f(sb);
                 return (
-                  <tr key={label} className="border-b border-stone-100 last:border-0">
-                    <td className="py-2 text-stone-600">{label}</td>
-                    <td className={`py-2 text-right font-semibold ${x !== y ? 'text-emerald-800' : ''}`}>{x}</td>
-                    <td className={`py-2 text-right font-semibold ${x !== y ? 'text-emerald-800' : ''}`}>{y}</td>
+                  <tr key={label} className="border-b border-line2 last:border-0">
+                    <td className="py-2 text-ink2">{label}</td>
+                    <td className={`py-2 text-right font-semibold ${x !== y ? 'text-pri' : ''}`}>{x}</td>
+                    <td className={`py-2 text-right font-semibold ${x !== y ? 'text-pri' : ''}`}>{y}</td>
                   </tr>
                 );
               })}
             </tbody>
           </table>
         ) : (
-          <p className="text-sm text-stone-500">비교할 시안을 두 개 고르세요.</p>
+          <p className="text-sm text-ink3">비교할 시안을 두 개 고르세요.</p>
         )}
       </Card>
     </div>

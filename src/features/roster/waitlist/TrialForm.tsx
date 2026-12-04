@@ -152,7 +152,7 @@ export function TrialForm({
           저장
         </Button>
         {initial && (
-          <Button variant="ghost" className="w-full text-red-700" onClick={() => setConfirmDelete(true)}>
+          <Button variant="ghost" className="w-full text-danger" onClick={() => setConfirmDelete(true)}>
             이 체험 기록 삭제
           </Button>
         )}

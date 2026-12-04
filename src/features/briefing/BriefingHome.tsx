@@ -21,7 +21,6 @@ import { GuestSheet } from './GuestSheet.tsx';
 import { PersonalPanel } from './PersonalPanel.tsx';
 import { PlanSheet, TextSheet, dateLabel } from './TextsPage.tsx';
 import { TwoStepToggle, useSendFlow } from './useSendFlow.tsx';
-import { useAbsenceMark, type LongPressProps } from './useAbsenceMark.tsx';
 
 const isDate = (s?: string): s is string => Boolean(s && /^\d{4}-\d{2}-\d{2}$/.test(s));
 const nowMinutes = () => {
@@ -56,7 +55,7 @@ export function BriefingHome({ dateParam, classParam, modeParam }: { dateParam?:
         <Button onClick={() => navigate(mode === 'personal' ? '/briefing/texts/P/personal' : '/briefing/texts')}>문구 관리</Button>
       </div>
 
-      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-stone-200/70 p-1 md:max-w-md">
+      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-2xl bg-seg/70 p-1">
         {(['class', 'personal'] as BriefingMode[]).map((m) => (
           <button
             key={m}
@@ -64,14 +63,14 @@ export function BriefingHome({ dateParam, classParam, modeParam }: { dateParam?:
             role="tab"
             aria-selected={mode === m}
             onClick={() => go(date, selected?.id, m)}
-            className={`h-12 rounded-xl text-base font-bold ${mode === m ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-600'}`}
+            className={`h-12 rounded-xl text-base font-bold ${mode === m ? 'bg-white text-pri shadow-sm' : 'text-ink2'}`}
           >
             {m === 'class' ? '전체브리핑' : '개인브리핑'}
           </button>
         ))}
       </div>
 
-      <div className="flex items-center gap-1 md:max-w-md">
+      <div className="flex items-center gap-1">
         <Button variant="ghost" className="px-2" aria-label="전날" onClick={() => go(addDays(date, -1))}>
           <ChevronLeft className="h-6 w-6" />
         </Button>
@@ -87,7 +86,7 @@ export function BriefingHome({ dateParam, classParam, modeParam }: { dateParam?:
 
       {noClassReason || classes.length === 0 ? (
         <Card>
-          <p className="text-base text-stone-600">
+          <p className="text-base text-ink2">
             {date === today ? '오늘은' : `${dateLabel(date)}은`} 수업이 없습니다{noClassReason && noClassReason !== '수업 없음' ? ` (${noClassReason})` : ''}.
           </p>
         </Card>
@@ -109,14 +108,14 @@ export function BriefingHome({ dateParam, classParam, modeParam }: { dateParam?:
                   aria-pressed={on}
                   onClick={() => go(date, c.id)}
                   className={`flex min-h-16 min-w-[5.5rem] flex-col items-center justify-center rounded-2xl border-2 px-2 py-1 leading-tight ${
-                    on ? 'border-emerald-700 bg-emerald-700 text-white' : done ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-stone-200 bg-white'
+                    on ? 'border-pri bg-pri text-white' : done ? 'border-pri bg-pri-soft text-pri' : 'border-line bg-white'
                   }`}
                 >
                   <span className="text-lg font-bold">{shortTime(c.startTime)}</span>
                   {b.code === null ? (
-                    <span className={`text-sm ${on ? 'text-emerald-50' : 'text-stone-500'}`}>진도?</span>
+                    <span className={`text-sm ${on ? 'text-pri' : 'text-ink3'}`}>진도?</span>
                   ) : (
-                    <span className={`text-xs ${on ? 'text-emerald-50' : 'text-stone-500'}`}>
+                    <span className={`text-xs ${on ? 'text-pri' : 'text-ink3'}`}>
                       <span className={mode === 'class' ? 'font-bold' : ''}>전체 {whole.sent}/{whole.total}</span>
                       <br />
                       <span className={mode === 'personal' ? 'font-bold' : ''}>개인 {mine.sent}/{mine.total}</span>
@@ -178,7 +177,6 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
   const [editing, setEditing] = useState(false);
   const [adding, setAdding] = useState(false);
   const [canceling, setCanceling] = useState<BriefingRow | null>(null);
-  const absence = useAbsenceMark(date, cls.id);
 
   const recorder = (studentId: string) => async () => {
     if (!b.code || !b.text) return;
@@ -186,18 +184,18 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
   };
 
   return (
-    <div className="space-y-4 md:grid md:grid-cols-2 md:items-start md:gap-6 md:space-y-0">
+    <div className="space-y-4">
       <CodeCard b={b} cls={cls} date={date}>
         {b.text ? (
           <>
-            <p className="mt-3 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-stone-50 p-3 text-base leading-relaxed">{b.text}</p>
+            <p className="mt-3 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-xl bg-bg p-3 text-base leading-relaxed">{b.text}</p>
             <Button variant="ghost" className="mt-1 w-full" onClick={() => setEditing(true)}>
               문구 수정
             </Button>
           </>
         ) : (
-          <div className="mt-3 space-y-2 rounded-xl border border-dashed border-stone-300 p-3">
-            <p className="text-base text-stone-600">{b.result.kind === 'basic' ? '이 날짜의 베이직 수업 내용이 아직 없어요.' : '이 코드의 전체 문구가 아직 없어요.'}</p>
+          <div className="mt-3 space-y-2 rounded-xl border border-dashed border-line p-3">
+            <p className="text-base text-ink2">{b.result.kind === 'basic' ? '이 날짜의 베이직 수업 내용이 아직 없어요.' : '이 코드의 전체 문구가 아직 없어요.'}</p>
             <Button variant="primary" className="w-full" onClick={() => setEditing(true)}>
               지금 작성
             </Button>
@@ -206,13 +204,12 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
       </CodeCard>
 
       <Card title={`아이 ${list.filter((r) => !r.absent).length}명`}>
-        <ul className="divide-y divide-stone-100">
+        <ul className="divide-y divide-line2">
           {list.map((r) => (
             <RecipientRow
               key={r.student.id}
               r={r}
               date={date}
-              press={absence.bind(r.student.id)}
               canSend={Boolean(b.text && b.code)}
               twoStep={flow.twoStep}
               onSend={() => b.text && void flow.sendOneTap(r.student, b.text, recorder(r.student.id))}
@@ -226,9 +223,8 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
           <PlusIcon className="h-5 w-5" /> 아이 추가 (보강 등)
         </Button>
         <TwoStepToggle flow={flow} />
-        <p className="mt-2 text-center text-xs text-stone-500">결석은 이름을 길게 눌러 표시해요.</p>
+        <p className="mt-2 text-center text-xs text-ink3">결석은 이름을 길게 눌러 표시해요.</p>
       </Card>
-      {absence.dialog}
 
       {editing &&
         (b.result.kind === 'basic' ? (
@@ -270,7 +266,6 @@ function ClassPanel({ data, roster, cls, date, guests, dayClassIds, onAddGuest }
 function RecipientRow({
   r,
   date,
-  press,
   canSend,
   twoStep,
   onSend,
@@ -280,7 +275,6 @@ function RecipientRow({
 }: {
   r: Recipient;
   date: string;
-  press: LongPressProps;
   canSend: boolean;
   twoStep: boolean;
   onSend: () => void;
@@ -290,9 +284,9 @@ function RecipientRow({
 }) {
   const s = r.student;
   return (
-    <li className={`flex min-h-14 items-center gap-2 py-1.5 ${r.absent ? 'text-stone-400' : ''}`}>
-      <span className="min-w-0 flex-1 select-none [-webkit-touch-callout:none]" {...press}>
-        <span className="text-lg font-semibold">{s.name}</span> <span className="text-sm text-stone-500">{studentGradeLabel(s, date)}</span>
+    <li className={`flex min-h-14 items-center gap-2 py-1.5 ${r.absent ? 'text-ink3' : ''}`}>
+      <span className="min-w-0 flex-1 select-none [-webkit-touch-callout:none]">
+        <span className="text-lg font-semibold">{s.name}</span> <span className="text-sm text-ink3">{studentGradeLabel(s, date)}</span>
         <Badges r={r} />
       </span>
       {r.absent ? (

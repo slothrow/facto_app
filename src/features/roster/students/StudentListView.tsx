@@ -63,7 +63,7 @@ function StudentList({ initialReview, initialUnassigned }: { initialReview: bool
       </div>
 
       <label className="relative block">
-        <SearchIcon className="pointer-events-none absolute top-3 left-3 h-5 w-5 text-stone-400" />
+        <SearchIcon className="pointer-events-none absolute top-3 left-3 h-5 w-5 text-ink3" />
         <input
           type="search"
           className={`${inputClass} pl-10`}
@@ -110,15 +110,15 @@ function StudentList({ initialReview, initialUnassigned }: { initialReview: bool
         <Toggle on={review} onClick={() => setReview((v) => !v)} label={`확인 필요${reviewCount ? ` ${reviewCount}` : ''}`} />
       </div>
 
-      <p className="px-1 text-sm text-stone-500">{rows.length}명</p>
+      <p className="px-1 text-sm text-ink3">{rows.length}명</p>
       {rows.length === 0 ? (
-        <p className="py-8 text-center text-base text-stone-500">
+        <p className="py-8 text-center text-base text-ink3">
           {roster.students.length === 0 ? '아직 학생이 없어요. [학생 추가]나 [붙여넣기로 가져오기]로 시작하세요.' : '조건에 맞는 학생이 없어요.'}
         </p>
       ) : (
-        <ul className="overflow-hidden rounded-2xl border border-stone-200 bg-white md:grid md:grid-cols-2">
+        <ul className="overflow-hidden rounded-2xl border border-line bg-white">
           {rows.map(({ s, cls, st }) => (
-            <li key={s.id} className="border-b border-stone-100 md:border-r">
+            <li key={s.id} className="border-b border-line2 md:border-r">
               <StudentRowButton s={s} clsName={cls ? classDisplayName(cls, today) : null} status={st} today={today} />
             </li>
           ))}
@@ -136,7 +136,7 @@ function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; labe
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={`min-h-11 rounded-xl border px-3 text-base font-medium ${on ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-white text-stone-700'}`}
+      className={`min-h-11 rounded-xl border px-3 text-base font-medium ${on ? 'border-pri bg-pri text-white' : 'border-line bg-white text-ink2'}`}
     >
       {label}
     </button>
@@ -145,15 +145,15 @@ function Toggle({ on, onClick, label }: { on: boolean; onClick: () => void; labe
 
 function StudentRowButton({ s, clsName, status, today }: { s: StudentRow; clsName: string | null; status: StudentRow['status']; today: string }) {
   return (
-    <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-stone-50">
+    <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-bg">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5 text-base">
-          <span className="font-semibold text-stone-900">{s.name}</span>
-          <span className="text-stone-500">{studentGradeLabel(s, today)}</span>
-          {status !== 'active' && <span className="rounded-full bg-stone-200 px-2 text-sm text-stone-700">{STATUS_LABEL[status]}</span>}
+          <span className="font-semibold text-ink">{s.name}</span>
+          <span className="text-ink3">{studentGradeLabel(s, today)}</span>
+          {status !== 'active' && <span className="rounded-full bg-seg px-2 text-sm text-ink2">{STATUS_LABEL[status]}</span>}
           {s.needsReview && <span className="rounded-full bg-amber-100 px-2 text-sm text-amber-900">확인 필요</span>}
         </div>
-        <div className="truncate text-sm text-stone-500">{clsName ?? '반 미배정'}</div>
+        <div className="truncate text-sm text-ink3">{clsName ?? '반 미배정'}</div>
       </div>
     </button>
   );

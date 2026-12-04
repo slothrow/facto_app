@@ -95,9 +95,9 @@ export function AppDataProvider({ repo, children }: { repo: Repository; children
   );
 
   if (loadError) {
-    return <p className="p-6 text-red-700">데이터를 불러오지 못했어요: {loadError}</p>;
+    return <p className="p-6 text-danger">데이터를 불러오지 못했어요: {loadError}</p>;
   }
-  if (!data) return <p className="p-6 text-stone-500">불러오는 중…</p>;
+  if (!data) return <p className="p-6 text-ink3">불러오는 중…</p>;
 
   return <Ctx.Provider value={{ data, commit, replaceAll, toast, showToast, revision }}>{children}</Ctx.Provider>;
 }

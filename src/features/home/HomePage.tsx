@@ -42,12 +42,12 @@ export function HomePage() {
   return (
     <div className="space-y-4">
       <h1 className="text-xl font-bold">{mdw(today)}</h1>
-      <div className="md:grid md:grid-cols-[minmax(0,1fr)_320px] md:items-start md:gap-6">
+      <div className="">
         <div className="space-y-4">
           <TodayClasses data={data} roster={roster} today={today} classes={classes} noClassReason={noClassReason} checked={checked} />
           <TaskSections buckets={buckets} today={today} />
         </div>
-        <div className="mt-4 space-y-4 md:sticky md:top-6 md:mt-0">
+        <div className="mt-4 space-y-4">
           <Shortcuts />
         </div>
       </div>
@@ -86,7 +86,7 @@ export function TodayClasses({
     const next = nextClassDay(data, roster, today);
     return (
       <Card title="오늘 수업">
-        <p className="text-base text-stone-600">
+        <p className="text-base text-ink2">
           오늘은 수업이 없습니다
           {noClassReason && !['수업 없음', '주말'].includes(noClassReason) ? ` (${noClassReason})` : ''}
           {next && ` · 다음 수업 ${mdw(next)}`}
@@ -104,19 +104,19 @@ export function TodayClasses({
           const briefed = p.total > 0 && p.sent === p.total;
           const isChecked = checked?.has(c.id);
           return (
-            <li key={c.id} className="flex items-center gap-2 rounded-xl border border-stone-200 px-3 py-2">
+            <li key={c.id} className="flex items-center gap-2 rounded-xl border border-line px-3 py-2">
               <div className="min-w-0 flex-1">
                 <div className="text-lg font-bold">{formatTimeKo(c.startTime)}</div>
-                <div className="truncate text-base text-stone-600">
+                <div className="truncate text-base text-ink2">
                   {classDisplayName(c, today)}
-                  {absent > 0 && <span className="ml-1 text-red-700">· 결석 {absent}</span>}
+                  {absent > 0 && <span className="ml-1 text-danger">· 결석 {absent}</span>}
                 </div>
               </div>
               <button
                 type="button"
                 onClick={() => navigate(`/attend/${today}/${c.id}`)}
                 className={`min-h-11 shrink-0 rounded-xl border px-3 text-base font-semibold ${
-                  isChecked ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-stone-300 bg-white active:bg-stone-100'
+                  isChecked ? 'border-pri bg-pri-soft text-pri' : 'border-line bg-white active:bg-seg'
                 }`}
               >
                 출석{checked ? (isChecked ? ' ✓' : ' 미') : ''}
@@ -125,7 +125,7 @@ export function TodayClasses({
                 type="button"
                 onClick={() => navigate(`/briefing/${today}/${c.id}`)}
                 className={`min-h-11 shrink-0 rounded-xl border px-3 text-base font-semibold ${
-                  briefed ? 'border-emerald-300 bg-emerald-50 text-emerald-900' : 'border-stone-300 bg-white active:bg-stone-100'
+                  briefed ? 'border-pri bg-pri-soft text-pri' : 'border-line bg-white active:bg-seg'
                 }`}
               >
                 전체브리핑 {briefed ? '✓' : `${p.sent}/${p.total}`}

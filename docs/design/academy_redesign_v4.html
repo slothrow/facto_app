@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>학사운영 앱 개편 시안 v4</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{--bg:#FAFAF9;--line:#E7E5E4;--line2:#F1F0EE;--ink:#1C1917;--ink2:#57534E;--ink3:#A8A29E;--acc:#047857;--accs:#ECFDF5;--red:#DC2626;
+--w1:#FFE48A;--w2:#C3E6C9;--w3:#BBDDF3;--w4:#DCD0F4;--trial:#DCEEFB;--trialInk:#1D4E7A;--mkS:#FCE4E2;--mkInk:#9B2C24;
+--g0:#FCE7F3;--g0i:#9D174D;--g1:#FEF3C7;--g1i:#854D0E;--g2:#D1FAE5;--g2i:#065F46;--g3:#DBEAFE;--g3i:#1E40AF}
+*{box-sizing:border-box}
+body{margin:0;background:#E7E3DD;font-family:Pretendard,system-ui,sans-serif;color:var(--ink)}
+.ph{padding:22px 16px 4px;text-align:center}
+.ph h1{margin:0 0 6px;font-size:22px}
+.ph p{margin:0 auto;font-size:13.5px;color:#444;line-height:1.65;max-width:880px}
+h2.sec{max-width:1300px;margin:34px auto 0;padding:0 16px;font-size:19px}
+h2.sec small{display:block;font-size:13px;font-weight:500;color:#555;margin-top:4px;line-height:1.6}
+h3.sub{max-width:1300px;margin:22px auto 0;padding:0 16px;font-size:15.5px;color:#333}
+.stage{display:flex;flex-wrap:wrap;gap:24px;justify-content:center;align-items:flex-start;padding:16px}
+.cap{font-size:13px;color:#444;text-align:center;margin-top:8px;line-height:1.55;max-width:390px}
+.note{max-width:1100px;margin:4px auto 0;padding:0 16px;font-size:13.5px;color:#333;line-height:1.7}
+.note ul{margin:4px 0 0;padding-left:20px}
+.box{max-width:1100px;margin:12px auto 0;padding:14px 18px;background:#fff;border-radius:16px;box-shadow:0 4px 12px rgba(0,0,0,.07);font-size:13.5px;line-height:1.7}
+.box h4{margin:0 0 6px;font-size:15px}
+.box table{width:100%;border-collapse:collapse;font-size:13px}
+.box td,.box th{border-top:1px solid #eee;padding:7px 8px;vertical-align:top;text-align:left}
+.box th{background:#FAFAF9;font-size:12.5px;color:#555}
+.tag{display:inline-block;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;margin-bottom:6px;background:var(--acc);color:#fff}
+.tag.n{background:#B45309}
+/* 폰 */
+.phone{width:390px;height:844px;background:var(--bg);border-radius:36px;border:8px solid #222;box-shadow:0 10px 30px rgba(0,0,0,.18);overflow:hidden;position:relative;display:flex;flex-direction:column}
+.body{flex:1;overflow:hidden;padding:14px 14px 0;position:relative}
+.tabbar{height:66px;border-top:1px solid var(--line);background:#fff;display:flex;flex-shrink:0}
+.tabbar b{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:11.5px;font-weight:600;color:#8A847E;position:relative}
+.tabbar b i{font-style:normal;font-size:20px;line-height:1;filter:grayscale(1);opacity:.75}
+.tabbar b.on{color:var(--acc)}.tabbar b.on i{filter:none;opacity:1}
+.tabbar .bdg{position:absolute;top:8px;right:calc(50% - 20px);background:var(--red);color:#fff;font-size:10px;font-weight:800;border-radius:999px;min-width:16px;height:16px;display:flex;align-items:center;justify-content:center;padding:0 4px}
+.hd{display:flex;align-items:center;gap:6px;height:40px;margin-bottom:6px}
+.hd h3{margin:0;font-size:22px;font-weight:800;flex:1;letter-spacing:-.3px}
+.hbtn{height:36px;padding:0 12px;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;font-size:14px;font-weight:700;color:var(--ink2);white-space:nowrap}
+.gear{width:36px;height:36px;border-radius:10px;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-size:17px}
+.nav{display:flex;align-items:center;gap:4px;margin-bottom:10px}
+.nav .ar{width:34px;height:36px;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--ink2)}
+.nav .t{flex:1;text-align:center;font-size:17px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:6px}
+.state{height:24px;padding:0 9px;border-radius:999px;font-size:12px;font-weight:800;display:inline-flex;align-items:center;gap:3px}
+.state.draft{background:#F1F0EE;color:var(--ink2);border:1px dashed #CFC9C2}
+.state.ok{background:var(--accs);color:var(--acc)}
+.nav .today{height:32px;padding:0 10px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13px;font-weight:700;color:var(--ink2);display:flex;align-items:center}
+.seg{display:flex;background:#EFEDEA;border-radius:12px;padding:3px;margin-bottom:10px}
+.seg b{flex:1;height:36px;display:flex;align-items:center;justify-content:center;border-radius:10px;font-size:14.5px;font-weight:700;color:var(--ink2)}
+.seg b.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.08)}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.grp{font-size:12.5px;font-weight:700;color:var(--ink3);margin:14px 4px 6px;display:flex;justify-content:space-between}
+.row{display:flex;align-items:center;gap:12px;min-height:50px;padding:8px 14px;border-top:1px solid var(--line2)}
+.row:first-child{border-top:none}
+.row .lb{flex:1;min-width:0}
+.row .lb b{display:block;font-size:15px;font-weight:650}
+.row .lb span{display:block;font-size:12.5px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .ch{color:#C9C3BC;font-size:20px}
+.row .v{font-size:14px;color:var(--ink2)}
+.tile{width:30px;height:30px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0;background:#F3F1EE}
+.btn{height:46px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;border:1px solid var(--line);background:#fff;color:var(--ink)}
+.btn.p{background:var(--acc);color:#fff;border-color:var(--acc)}
+.btn.dash{border:1.5px dashed #D6D1CA;color:var(--ink2)}
+.btn.sm{height:38px;font-size:14px}
+.sw{width:44px;height:26px;border-radius:999px;background:#E4DED6;position:relative;flex-shrink:0}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.sw.on{background:var(--acc)}.sw.on::after{left:21px}
+.help{position:absolute;right:14px;bottom:78px;width:36px;height:36px;border-radius:50%;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--ink2);box-shadow:0 2px 6px rgba(0,0,0,.08)}
+/* 달력 */
+.cal{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.cal .wd{display:grid;grid-template-columns:repeat(5,1fr) 1.4fr;font-size:12px;font-weight:700;color:var(--ink3);text-align:center;padding:6px 0;border-bottom:1px solid var(--line2)}
+.cal .wd span:last-child{color:#2563EB}
+.cal .g{display:grid;grid-template-columns:repeat(5,1fr) 1.4fr}
+.c{height:96px;border-top:1px solid var(--line2);border-left:1px solid var(--line2);padding:3px 3px;font-size:12px;position:relative;overflow:hidden}
+.cal .g .c:nth-child(6n+1){border-left:none}
+.c .d{font-weight:700;font-size:12.5px;display:flex;align-items:center;gap:2px;margin-bottom:2px;height:18px}
+.c.sat .d{color:#2563EB}
+.c.hol .d{color:var(--red)}
+.c.off{background:#FAFAF9}
+.c.today .d .n{background:var(--ink);color:#fff;border-radius:999px;width:19px;height:19px;display:inline-flex;align-items:center;justify-content:center;font-size:11.5px}
+.wk{display:block;height:5px;border-radius:3px;margin:0 0 3px}
+.hn{display:block;font-size:10px;font-weight:700;color:var(--red);line-height:1.15;letter-spacing:-.4px;margin-bottom:2px}
+.hn.cls{color:var(--red)}
+.hn small{display:inline-block;margin-top:1px;font-size:9.5px;color:var(--acc);background:var(--accs);border-radius:3px;padding:0 2px}
+.chip{display:block;border-radius:5px;font-size:10px;font-weight:700;padding:1px 3px;margin-top:2px;letter-spacing:-.4px;line-height:1.25}
+.chip.t{background:var(--trial);color:var(--trialInk);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;word-break:keep-all}
+.chip.m{background:var(--mkS);color:var(--mkInk)}
+.chip.m b{display:block;font-size:10px;font-variant-numeric:tabular-nums;white-space:nowrap;letter-spacing:-.5px}
+.lgd{display:flex;flex-wrap:wrap;gap:4px 10px;font-size:11.5px;color:var(--ink2);margin:8px 2px}
+.lgd i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:3px}
+/* 시트 */
+.dim{position:absolute;inset:0;background:rgba(28,25,23,.35)}
+.sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:22px 22px 0 0;padding:10px 16px 18px;max-height:90%;overflow:hidden}
+.grab{width:40px;height:4px;border-radius:4px;background:#DDD;margin:0 auto 10px}
+.sheet h4{margin:0 0 2px;font-size:19px;display:flex;align-items:center;gap:8px}
+.sheet .s2{font-size:13px;color:var(--ink2);margin-bottom:10px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.sh{font-size:13px;font-weight:800;color:var(--ink2);margin:14px 0 6px;display:flex;justify-content:space-between;align-items:center}
+.sh em{font-style:normal;font-weight:600;color:var(--ink3);font-size:12px}
+.tcard{border:1px solid #BFDDF5;background:#F4F9FE;border-radius:12px;padding:8px 10px;margin-bottom:6px}
+.tcard .tm{font-size:15px;font-weight:800;color:var(--trialInk)}
+.tcard .tx{font-size:14px;margin-top:3px;line-height:1.45}
+.pill{display:inline-flex;height:22px;align-items:center;padding:0 8px;border-radius:999px;font-size:12px;font-weight:800}
+.redbox{background:#FEF2F2;border:1px solid #FECACA;border-radius:12px;padding:10px 12px;font-size:14px;color:#7F1D1D;display:flex;align-items:center;gap:10px}
+.redbox .lb{flex:1}
+.redbox .lb small{display:block;font-size:12px;color:#991B1B;opacity:.8;margin-top:2px}
+.opt{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px}
+.opt.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.opt b{font-size:15px;display:block}
+.opt span{font-size:12.5px;color:var(--ink2);display:block;margin-top:2px;line-height:1.45}
+.prev{background:#F7F6F4;border-radius:12px;padding:10px 12px;font-size:13px;line-height:1.6;margin:6px 0 10px}
+.prev b{display:block;font-size:13px;margin-bottom:2px}
+.sel{height:44px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:space-between;padding:0 12px;font-size:15px;font-weight:600;background:#fff}
+.inp{min-height:44px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;padding:8px 12px;font-size:14.5px;background:#fff;line-height:1.45}
+.inp.ph{color:var(--ink3)}
+.fl{font-size:12.5px;font-weight:700;color:var(--ink3);margin:10px 2px 5px}
+.slot{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-top:1px solid var(--line2)}
+.slot:first-of-type{border-top:none}
+.slot .st{width:52px;font-size:14px;font-weight:800;padding-top:5px;font-variant-numeric:tabular-nums}
+.slot .ns{flex:1;display:flex;flex-wrap:wrap;gap:5px}
+.nm{height:30px;padding:0 10px;border-radius:999px;background:var(--mkS);color:var(--mkInk);font-size:13.5px;font-weight:700;display:flex;align-items:center;gap:4px}
+.nm small{font-size:10.5px;background:#fff;border-radius:999px;padding:1px 5px}
+.add{height:30px;padding:0 10px;border-radius:999px;border:1.5px dashed #D6D1CA;color:var(--ink2);font-size:13px;font-weight:700;display:flex;align-items:center}
+.dlg{position:absolute;left:24px;right:24px;top:240px;background:#fff;border-radius:20px;padding:18px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.dlg h4{margin:0 0 8px;font-size:18px}
+.dlg p{margin:0 0 14px;font-size:14px;line-height:1.6;color:var(--ink2)}
+.dlg .bs{display:flex;gap:8px}
+.dlg .bs .btn{flex:1}
+/* 브리핑 */
+.cls{display:flex;gap:6px;margin-bottom:10px}
+.cls b{flex:1;height:54px;border-radius:14px;border:1.5px solid var(--line);background:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:16px;font-weight:800}
+.cls b small{font-size:11.5px;font-weight:600;color:var(--ink3);margin-top:1px}
+.cls b.on{background:var(--ink);color:#fff;border-color:var(--ink)}.cls b.on small{color:#D6D3D1}
+.cls b.done{background:var(--accs);border-color:#A7F3D0}.cls b.done small{color:var(--acc)}
+.code{padding:12px 14px}
+.code .k{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--ink2)}
+.code .k b{font-size:17px;color:var(--ink)}
+.code p{margin:8px 0 0;background:#F7F6F4;border-radius:10px;padding:10px 12px;font-size:14px;line-height:1.6;max-height:96px;overflow:hidden}
+.kid{display:flex;align-items:center;gap:10px;height:50px;padding:0 14px;border-top:1px solid var(--line2)}
+.kid b{flex:1;font-size:15.5px}
+.kid .s{height:34px;padding:0 14px;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;font-size:14px;display:flex;align-items:center}
+.kid .s.ok{background:var(--accs);color:var(--acc)}
+.hs h5{margin:0 0 8px;font-size:17px}
+.hs ol{margin:0;padding-left:18px;font-size:14.5px;line-height:1.7}
+/* 시간표 */
+.sum{display:flex;gap:6px;margin-bottom:10px}
+.sum div{flex:1;background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px 8px;text-align:center}
+.sum b{display:block;font-size:19px;font-weight:800}
+.sum span{font-size:11.5px;color:var(--ink2);font-weight:600}
+.sum div.w{border-color:#FCA5A5;background:#FEF2F2}.sum div.w b{color:var(--red)}
+.ggd{display:flex;gap:8px;font-size:11.5px;color:var(--ink2);margin:0 2px 6px;flex-wrap:wrap}
+.ggd i{display:inline-block;width:11px;height:11px;border-radius:3px;vertical-align:-1px;margin-right:3px}
+.tg{display:flex;gap:3px}
+.tg .ax{width:26px;position:relative;flex-shrink:0}
+.tg .ax span{position:absolute;right:2px;font-size:10.5px;color:var(--ink3);transform:translateY(-50%)}
+.tg .dc{flex:1;min-width:0}
+.tg .dh{text-align:center;font-size:12.5px;font-weight:800;color:var(--ink2);height:18px}
+.tg .col{position:relative;background:#fff;border:1px solid var(--line2);border-radius:8px}
+.kb{position:absolute;left:1px;right:1px;border-radius:7px;overflow:hidden;border:1px solid rgba(0,0,0,.08);background:#fff}
+.kb .kh{display:flex;justify-content:space-between;align-items:center;padding:1px 3px;font-size:10.5px;font-weight:800;letter-spacing:-.4px}
+.kb ul{list-style:none;margin:0;padding:1px 3px}
+.kb li{font-size:10.5px;line-height:13.5px;white-space:nowrap;overflow:hidden;letter-spacing:-.6px;color:var(--ink)}
+.kb li.e{color:#B7B0A8}
+.kb .mn{font-size:9px;font-weight:800;background:#EDE9FE;color:#5B21B6;border-radius:3px;padding:0 2px}
+/* 학생 */
+.sg{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.sc{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 10px;min-height:56px}
+.sc b{display:block;font-size:14.5px;letter-spacing:-.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc span{display:block;font-size:11.5px;color:var(--ink2);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sc .gb{display:inline-block;font-size:10.5px;font-weight:800;border-radius:4px;padding:0 4px;margin-right:4px}
+.fold{display:flex;align-items:center;justify-content:space-between;height:46px;padding:0 14px;background:#fff;border:1px solid var(--line);border-radius:14px;font-size:14.5px;font-weight:650;color:var(--ink2);margin-top:10px}
+.chips{display:flex;gap:6px;margin-bottom:10px}
+.chips b{height:32px;padding:0 12px;border-radius:999px;border:1px solid var(--line);background:#fff;font-size:13.5px;font-weight:700;color:var(--ink2);display:flex;align-items:center}
+.chips b.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+/* 앱개선 */
+.ask{display:flex;gap:8px;margin-bottom:12px}
+.ask .in{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;padding:0 12px;color:var(--ink3);font-size:14px}
+.ask .go{padding:0 14px;height:44px;border-radius:12px;background:var(--acc);color:#fff;font-weight:700;display:flex;align-items:center}
+.req{background:#fff;border:1px solid var(--line);border-radius:16px;padding:12px 14px;margin-bottom:10px}
+.req.dev{border-color:#C7D2FE;background:#FAFAFF}
+.req .top{display:flex;align-items:center;gap:6px;margin-bottom:5px}
+.dot{width:9px;height:9px;border-radius:50%}
+.req .stt{font-size:12.5px;font-weight:800}
+.req .who{font-size:12px;color:var(--ink3);margin-left:auto}
+.req .tx{font-size:15px;line-height:1.5;font-weight:600}
+.th{margin-top:8px;display:flex;flex-direction:column;gap:5px}
+.bub{max-width:88%;padding:7px 10px;border-radius:12px;font-size:13.5px;line-height:1.45}
+.bub.t{background:#F3F1EE;align-self:flex-start;border-top-left-radius:4px}
+.bub.d{background:#E0E7FF;align-self:flex-end;border-top-right-radius:4px}
+.bub small{display:block;font-size:11px;font-weight:700;color:var(--ink2);margin-bottom:1px}
+.rep{margin-top:8px;display:flex;gap:6px}
+.rep .in{flex:1;height:38px;border-radius:10px;border:1px solid var(--line);display:flex;align-items:center;padding:0 10px;color:var(--ink3);font-size:13.5px}
+.rep .ok{height:38px;padding:0 12px;border-radius:10px;background:var(--acc);color:#fff;font-weight:700;font-size:13.5px;display:flex;align-items:center;white-space:nowrap}
+/* 보강 표시 비교 */
+.cmp{display:flex;gap:18px;flex-wrap:wrap;justify-content:center}
+.cmpc{background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.cmpc h5{margin:0 0 2px;font-size:14.5px}
+.cmpc p{margin:0 0 8px;font-size:12px;color:#666;max-width:230px;line-height:1.45;min-height:34px}
+.cmpg{display:flex;gap:10px}
+.zc{transform:scale(1.8);transform-origin:0 0;width:var(--cw)}
+.zw{width:calc(var(--cw)*1.8);height:120px;overflow:hidden}
+.zl{font-size:11px;color:#666;text-align:center;margin-top:2px}
+.c.adj{background:repeating-linear-gradient(135deg,#F1EFEC 0 4px,#F8F7F5 4px 8px)}
+.c.adj .d{color:#A8A29E;font-weight:600;font-size:11px}
+.c.adj .wk{opacity:.4}
+.chip.m.cc{text-align:center;padding:2px 1px}
+.chip.m.cc b{display:block;font-size:10.5px;letter-spacing:-.3px}
+.chip.m.cc span{display:block;font-size:10px;font-weight:700;opacity:.85}
+.crow{display:flex;gap:6px}
+.cb{flex:1;height:50px;border-radius:12px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:15.5px;font-weight:800;border:1.5px solid transparent}
+.cb small{font-size:11px;font-weight:700;opacity:.85}
+.cb.g0{background:var(--g0);color:var(--g0i)}.cb.g1{background:var(--g1);color:var(--g1i)}.cb.g2{background:var(--g2);color:var(--g2i)}.cb.g3{background:var(--g3);color:var(--g3i)}
+.cb.on{border-color:var(--ink);box-shadow:0 2px 6px rgba(0,0,0,.12)}
+.cexp{background:#F7F6F4;border-radius:12px;padding:10px 12px;margin-top:8px}
+.ce-h{display:flex;justify-content:space-between;font-size:14px}
+.ce-h span{color:var(--ink2);font-size:13px}
+.ce-n{font-size:14.5px;font-weight:700;margin-top:4px}
+.ce-n small{font-size:11px;color:var(--ink3);margin-left:2px;font-weight:600}
+.fold2{display:flex;justify-content:space-between;align-items:center;height:46px;border-top:1px solid var(--line2);font-size:14.5px;font-weight:650;color:var(--ink2);margin-top:12px}
+.diag{background:#F7F6F4;border-radius:14px;padding:12px 10px}
+.dl{display:flex;align-items:flex-end;gap:5px}
+.dlb{width:44px;font-size:11.5px;font-weight:800;color:var(--ink2);padding-bottom:7px}
+.dd{flex:1;text-align:center}
+.dd i{display:block;font-style:normal;font-size:11.5px;color:var(--ink2);margin-bottom:3px}
+.dd b{display:flex;align-items:center;justify-content:center;height:30px;border-radius:8px;font-size:12.5px;font-weight:800;color:#3A332D;border:2px solid transparent}
+.dd b.x{background:#fff;border:1.5px dashed #D6433A;color:#B42318}
+.dd.ch b{border-color:var(--ink)}
+.arr{text-align:center;font-size:16px;color:var(--ink3);margin:4px 0 4px 44px}
+.dnote{font-size:12px;color:var(--ink2);margin-top:8px;text-align:center}
+.warn1{background:#FFFBEB;border:1px solid #FDE68A;border-radius:10px;padding:8px 12px;font-size:13.5px;color:#92400E;display:flex;justify-content:space-between;margin-top:8px}
+.warn1 b{color:#B45309}
+.bk{display:flex;align-items:center;gap:10px}
+.bcode{font-size:26px;font-weight:900;letter-spacing:-.5px;color:var(--ink);background:#FFF7E0;border:1.5px solid #F5D77A;border-radius:10px;padding:2px 10px}
+.bt{margin-left:auto;display:flex;align-items:center;gap:6px}
+.bt b{font-size:17px}
+.gch{font-size:13px;font-weight:800;border-radius:7px;padding:3px 8px}
+.gch.g3{background:#1E40AF;color:#fff}
+.tg2{font-size:11.5px;color:var(--ink3);font-weight:600;margin-left:3px}
+.kid .s.ok{font-variant-numeric:tabular-nums}
+.stp2{height:44px;border:1px solid var(--line);border-radius:12px;display:flex;align-items:center;justify-content:space-between;padding:0 6px;background:#fff}
+.stp2 span{width:32px;height:32px;border-radius:9px;background:#F4F1EC;display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--ink2)}
+.stp2 b{font-size:16px}
+.kb li{font-size:13px;line-height:16px;font-weight:700;letter-spacing:-.5px}
+.kb li small{font-size:9.5px;color:#A8A29E;font-weight:600;margin-left:1px;letter-spacing:-.3px}
+.kb li.e{height:16px}
+.kb .kh{font-size:11px}
+.kb.full .kh{font-weight:900}
+.cal .wd{grid-template-columns:repeat(6,1fr)!important}
+.cal .g{grid-template-columns:repeat(6,1fr)!important}
+.c{height:112px}
+.chip.t{-webkit-line-clamp:3;white-space:normal;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25}
+.mk2{display:flex;align-items:stretch;background:var(--mkS);color:var(--mkInk);border-radius:6px;margin-top:3px;overflow:hidden}
+.mk2 .tt{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:2px 0;font-size:10.5px;font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.4px;line-height:1.2}
+.mk2 .tt i{font-style:normal;display:block;height:1px;width:60%;background:currentColor;opacity:.35;margin:1px 0}
+.mk2 .nn{width:17px;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:900;background:rgba(155,44,36,.1);writing-mode:horizontal-tb}
+.mkday{display:block;text-align:center;font-size:10px;font-weight:800;color:var(--mkInk);background:var(--mkS);border-radius:5px;margin-top:3px;padding:2px 0;opacity:.7}
+.ttxt{font-size:14px;line-height:1.5;white-space:pre-line}
+.icn svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.tabbar b i.icn{filter:none;opacity:1}
+.iopt{display:flex;gap:14px;justify-content:center;flex-wrap:wrap}
+.iopt div{background:#fff;border-radius:14px;padding:12px 16px;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,.08);font-size:13px;color:#444;width:120px}
+.iopt div svg{width:34px;height:34px;stroke:#047857;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;margin:0 auto 6px}
+.iopt div.rec{outline:2.5px solid #047857}
+.kb li small{color:#78716C!important;font-weight:700!important}
+.tag40{position:absolute;top:-9px;right:2px;background:var(--ink);color:#fff;font-size:9.5px;font-weight:800;border-radius:5px;padding:0 4px;line-height:14px;z-index:2;font-variant-numeric:tabular-nums}
+.hh{position:absolute;left:0;right:0;border-top:1px dashed #E2DED8}
+.len{display:flex;gap:6px}
+.len b{flex:1;height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;display:flex;align-items:center;justify-content:center;font-size:15px;font-weight:700;color:var(--ink2)}
+.len b.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.gch2{font-size:13px;font-weight:800;border-radius:7px;padding:3px 8px}
+.zbox{background:#fff;border-radius:14px;padding:12px 14px;box-shadow:0 4px 12px rgba(0,0,0,.08);text-align:center}
+.zbox h5{margin:0 0 2px;font-size:14px}
+.zbox p{margin:0 0 8px;font-size:12px;color:#666}
+.zrow{display:flex;gap:10px;justify-content:center}
+.zcell{width:104px;height:150px;overflow:hidden}
+.zcell .in{transform:scale(1.8);transform-origin:0 0;width:57px}
+</style></head><body>
+<div class="ph">
+  <h1>학사운영 앱 개편 시안 v4</h1>
+  <p>v3 피드백 반영분만. 학생 이름은 모두 가짜.</p>
+</div>
+
+<h2 class="sec">1. 체험/보강
+<small><b>6칸 모두 같은 폭</b>. 보강은 보통 <b>한 달에 한 번</b>(예: 12/26 토) 몰아서. 체험은 칸 높이를 조금 늘려 <b>3줄까지</b>, 적은 그대로(시간도 손으로) 보여 줌.</small></h2>
+<div class="stage">
+  <div><div class="phone"><div class="body">
+    <div class="hd"><h3>체험/보강</h3><span class="hbtn">안내 달력</span><span class="gear">⚙</span></div>
+    <div class="nav"><span class="ar">‹</span><span class="t">2026년 12월 <span class="state draft">초안</span></span><span class="ar">›</span><span class="today">오늘</span></div>
+    <div class="cal"><div class="wd"><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span></div><div class="g" id="calA"></div></div>
+    <div class="lgd"><span><i style="background:var(--w1)"></i>1주</span><span><i style="background:var(--w2)"></i>2주</span><span><i style="background:var(--w3)"></i>3주</span><span><i style="background:var(--w4)"></i>4주</span><span><i style="background:var(--trial)"></i>체험</span><span><i style="background:var(--mkS)"></i>보강</span></div>
+  </div><span class="help">?</span><div class="tabbar" id="tb1"></div></div>
+  <div class="cap"><span class="tag">첫 화면</span><br>보강데이로 지정만 한 토요일은 <b>"보강데이"</b>, 아이가 들어가면 <b>시간 + 인원</b>으로 바뀜(12/26). 체험은 띄어쓰기 기준으로 줄바꿈해 <b>3줄</b>까지, 넘으면 "…".</div></div>
+
+  <div><div class="phone"><div class="body"><div class="hd"><h3>체험/보강</h3></div></div><div class="tabbar" id="tb2"></div>
+  <div class="dim"></div><div class="sheet" style="max-height:93%">
+    <div class="grab"></div>
+    <h4>12월 9일 (수) <span class="pill" style="background:var(--w2);color:#1E4D2B">12월 2주</span></h4>
+    <div class="sh">이 날 수업 <em>반을 누르면 그 반에 체험 넣기</em></div>
+    <div class="crow"><b class="cb g2">2:30<small>초2 4</small></b><b class="cb g3">3:30<small>초3 3</small></b><b class="cb g1">4:30<small>초1 2</small></b><b class="cb g0">5:30<small>7세 4</small></b></div>
+    <div class="sh">체험수업 <em>시간·내용 자유롭게</em></div>
+    <div class="tcard"><div class="ttxt">7시 이서윤 7세
+엄마 010-****-1234 · 지인 소개, 연산 관심</div></div>
+    <div class="tcard"><div class="ttxt">6시반 한지우 1학년 오빠랑 같이</div></div>
+    <div class="btn dash sm">＋ 체험수업 칸 추가</div>
+    <div class="s2" style="margin-top:8px">칸을 누르면 메모장처럼 바로 써요. 시간 고르는 칸 없음.</div>
+    <div class="fold2"><span>이 날 수업 바꾸기 (휴강·진도)</span><span>›</span></div>
+  </div></div><div class="cap"><span class="tag">날짜 누름</span><br>"따로 하는 체험" → <b>"체험수업"</b>. 시간 칸을 없애고 <b>메모 한 칸</b>(시간도 손으로: 7시, 6:40, 6시반…). 반에 넣는 체험은 그대로.</div></div>
+</div>
+
+<h3 class="sub">1-1. 보강 칸 표시 — 실제 칸 폭(약 57px) 1.8배 확대</h3>
+<div class="stage">
+  <div class="zbox"><h5>추천: 2줄 + 오른쪽 인원</h5><p>시간을 위아래(시작 / 끝), 칸 오른쪽을 갈라 인원</p><div class="zrow" id="z1"></div></div>
+  <div class="zbox"><h5>참고: 한 줄 압축</h5><p>"10:30-12:30" 자간 줄임 + 아래 인원</p><div class="zrow" id="z2"></div></div>
+</div>
+<div class="note"><b>추천안</b>: 글자 10.5px(지금 다른 칩과 같은 크기)로 세 경우 모두 들어가고 끊기지 않습니다. 시작과 끝 사이에 가는 선을 넣어 "~" 없이도 범위로 읽힘. 오른쪽 띠의 숫자 = 인원. 한 줄 압축은 "10:00-12:30"에서 자간을 줄여도 칸 끝에 닿아 답답합니다.</div>
+
+<h2 class="sec">2. 브리핑
+<small>학년 칩 = <b>시간표와 같은 학년 색</b>. <b>탭 빨간 숫자</b> = 오늘 끝난 수업 중 아직 다 안 보낸 반 수.</small></h2>
+<div class="stage">
+  <div><div class="phone"><div class="body">
+    <div class="hd"><h3>브리핑</h3><span class="hbtn">문구 관리</span><span class="gear">⚙</span></div>
+    <div class="nav"><span class="ar">‹</span><span class="t">12월 9일 (수)</span><span class="ar">›</span><span class="today">오늘</span></div>
+    <div class="seg"><b class="on">전체</b><b>개인</b></div>
+    <div class="cls"><b class="done">2:30<small>보냄 4/4</small></b><b class="on">3:30<small>1/3</small></b><b>4:30<small>0/2</small></b><b>5:30<small>0/4</small></b></div>
+    <div class="card code">
+      <div class="bk"><span class="bcode">A8-4</span><span class="bt"><b>3:30반</b><span class="gch2" style="background:var(--g3);color:var(--g3i)">초3</span></span></div>
+      <p>오늘은 시계 보기를 배웠어요. 긴바늘과 짧은바늘의 역할을 구분하고, 5분 단위로 시각을 읽는 연습을 했습니다.</p></div>
+    <div class="card" style="margin-top:8px">
+      <div class="kid"><b>박선우<small class="tg2" style="color:#78716C">초3</small></b><span class="s ok">✓ 3:52 보냄</span></div>
+      <div class="kid"><b>서지안</b><span class="s">보내기</span></div>
+      <div class="kid"><b>장하은</b><span class="s">보내기</span></div>
+    </div>
+  </div><span class="help">?</span><div class="tabbar" id="tb3"></div></div><div class="cap"><span class="tag">바뀐 것</span><br>학년 칩은 시간표 범례와 같은 색(초3 = 하늘). 아래 탭의 <b>브리핑 3</b> = 오늘 수업이 끝난 반 중 덜 보낸 반 3개(3:30·4:30·5:30). 다 보내면 사라짐. 앱개선 숫자와 같은 모양.</div></div>
+</div>
+<div class="note"><b>브리핑 숫자 규칙</b>: 오늘 날짜에서 <b>끝난 시간이 지난 반</b> 중 [보냄]이 다 안 된 반의 개수(전체·개인 중 하나라도 남으면 셈). 앱을 열 때·화면에 돌아올 때 다시 계산. 폰 알림(푸시)은 아님 — 앱에 들어갔을 때 보이는 숫자.</div>
+
+<h2 class="sec">3. 시간표
+<small>동명이인 구분 글자는 더 진하게(#78716C). <b>30분마다 점선</b>을 깔고, <b>:30이 아닌 시작(예 3:40)만 블록 위에 작은 꼬리표 ":40"</b> — 칸 안 글자를 밀지 않음.</small></h2>
+<div class="stage">
+  <div><div class="phone"><div class="body">
+    <div class="hd"><h3>시간표</h3><span class="hbtn">🗓️ 하린</span><span class="gear">⚙</span></div>
+    <div class="sum"><div><b>16</b><span>반</span></div><div><b>49</b><span>학생</span></div><div><b>15</b><span>빈자리</span></div><div class="w"><b>2</b><span>대기</span></div></div>
+    <div class="seg"><b class="on">시간표</b><b>학생</b><b>대기자 <span style="color:var(--red);margin-left:3px">2</span></b></div>
+    <div class="ggd"><span><i style="background:var(--g0)"></i>7세</span><span><i style="background:var(--g1)"></i>초1</span><span><i style="background:var(--g2)"></i>초2</span><span><i style="background:var(--g3)"></i>초3</span><span>점선 = 30분</span></div>
+    <div class="tg" id="tg"></div>
+  </div><span class="help">?</span><div class="tabbar" id="tb4"></div></div><div class="cap"><span class="tag">첫 화면</span><br>화 4:40반·목 3:40반처럼 <b>:30이 아닌 반만</b> 검은 꼬리표 ":40". 점선(30분)보다 한 칸 아래에서 시작해 위치로도 구분됨. 반 머리줄·이름은 그대로.</div></div>
+
+  <div><div class="phone"><div class="body"><div class="hd"><h3>시간표</h3></div></div><div class="tabbar" id="tb5"></div>
+  <div class="dim"></div><div class="sheet" style="max-height:93%">
+    <div class="grab"></div>
+    <h4>‹ 수 4:30반 고치기</h4>
+    <div class="fl">요일</div><div class="chips"><b>월</b><b>화</b><b class="on">수</b><b>목</b><b>금</b></div>
+    <div class="fl">시작</div><div class="stp2"><span>−</span><b>4:30</b><span>+</span></div>
+    <div class="fl">수업 길이</div>
+    <div class="len"><b>50분</b><b class="on">90분</b><b>그 외 ›</b></div>
+    <div class="s2" style="margin-top:6px">4:30 ~ 6:00 · [그 외]를 누르면 −/+ 10분</div>
+    <div class="fl">학년</div><div class="chips"><b>7세</b><b>초1</b><b>초2</b><b class="on">초3</b></div>
+    <div class="btn p" style="margin-top:12px">저장</div>
+  </div></div><div class="cap"><span class="tag">반 고치기</span><br>수업 길이 <b>[50분] [90분] [그 외 ›]</b>. 그 외를 누르면 −/+ 10분 칸이 열림.</div></div>
+</div>
+
+<h2 class="sec">4. 탭 아이콘 — 사람 두 명 대신
+<small>실제 앱은 이모지가 아니라 선 아이콘(지금 앱과 같은 방식)으로 그립니다. 시간표 후보 3개.</small></h2>
+<div class="stage"><div class="iopt">
+  <div class="rec"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M9 9v11M15 9v11M3 14.5h18"/></svg><b>표 (추천)</b><br>요일×시간 칸</div>
+  <div><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18"/><circle cx="12" cy="14.5" r="3.5"/><path d="M12 13v1.6l1 .8"/></svg><b>시계 달력</b><br>시간 강조</div>
+  <div><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20l2-4M16 20l-2-4M7 9h6M7 12h9"/></svg><b>칠판</b><br>반·수업</div>
+</div></div>
+<div class="note">아래 탭(선 아이콘): 체험/보강 = 달력, 브리핑 = 말풍선, <b>시간표 = 표</b>, 앱개선 = 렌치, 설정 = 톱니. 고른 탭만 초록.</div>
+<div style="height:40px"></div>
+
+<script>const IC={
+ cal:'<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>',
+ chat:'<svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>',
+ grid:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="M3 9h18M9 9v11M15 9v11M3 14.5h18"/></svg>',
+ wrench:'<svg viewBox="0 0 24 24"><path d="M14.5 6.5a4 4 0 0 0 5 5L12 19a2.1 2.1 0 0 1-3-3l7.5-7.5a4 4 0 0 0-2-2z"/></svg>',
+ gear:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1"/></svg>'};
+const TABS=[['cal','체험/보강'],['chat','브리핑'],['grid','시간표'],['wrench','앱개선'],['gear','설정']];
+function tb(id,on){document.getElementById(id).innerHTML=TABS.map((t,i)=>{let bd='';if(i===3)bd='<span class="bdg">1</span>';if(i===1&&on!==1)bd='<span class="bdg">3</span>';return `<b class="${i===on?'on':''}"><i class="icn">${IC[t[0]]}</i>${t[1]}${bd}</b>`}).join('')}
+[['tb1',0],['tb2',0],['tb3',1],['tb4',2],['tb5',2]].forEach(a=>tb(...a));
+const W=['var(--w1)','var(--w2)','var(--w3)','var(--w4)'];
+const HOL={25:'성탄절'};
+const TRI={3:['7시 이서윤 7세 엄마 지인소개 연산관심'],9:['7시 이서윤 7세 엄마 010 지인 소개','6시반 한지우 1학년'],15:['6:40 박다온 초2 언니 다님'],19:['1시 윤서아 6세 아빠 문의']};
+const MKDAY={26:['10:30','12:30',5]};
+function mk2(a,b,n){return `<div class="mk2"><span class="tt">${a}<i></i>${b}</span><span class="nn">${n}</span></div>`}
+function cal(id){
+  const cells=[{m:11,d:30}];for(let d=1;d<=31;d++)cells.push({m:12,d});cells.push({m:1,d:1},{m:1,d:2});
+  let h='';
+  cells.forEach((c,i)=>{const wd=i%7;if(wd===6)return;const sat=wd===5;
+    if(c.m!==12){h+=`<div class="c adj ${sat?'sat':''}"><span class="d">${c.m}/${c.d}</span>${!sat&&!(c.m===1&&c.d===1)?`<span class="wk" style="background:${c.m===11?W[3]:W[0]}"></span>`:''}${c.m===1&&c.d===1?'<span class="hn" style="opacity:.5">신정</span>':''}</div>`;return;}
+    const d=c.d,hol=HOL[d];const wk=Math.min(3,Math.floor((d-1)/7));
+    let inner=`<span class="d"><span class="n">${d}</span></span>`;
+    if(hol) inner+=`<span class="hn">${hol}</span>`; else if(!sat) inner+=`<span class="wk" style="background:${W[wk]}"></span>`;
+    (TRI[d]||[]).forEach(t=>inner+=`<span class="chip t">${t}</span>`);
+    if(sat&&MKDAY[d]) inner+=mk2(...MKDAY[d]);
+    h+=`<div class="c ${sat?'sat':''} ${hol?'hol':''} ${d===4?'today':''}">${inner}</div>`;});
+  document.getElementById(id).innerHTML=h;
+}
+cal('calA');
+const cases=[['10:00','1:00',5],['10:30','12:30',12],['10:00','12:30',4]];
+document.getElementById('z1').innerHTML=cases.map(c=>`<div><div class="zcell"><div class="in"><div class="c sat" style="border:1px solid var(--line2);height:70px;background:#fff"><span class="d">26</span>${mk2(...c)}</div></div></div></div>`).join('');
+document.getElementById('z2').innerHTML=cases.map(c=>`<div><div class="zcell"><div class="in"><div class="c sat" style="border:1px solid var(--line2);height:70px;background:#fff"><span class="d">26</span><span class="chip m" style="text-align:center;letter-spacing:-.9px;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden">${c[0]}-${c[1]}<br>${c[2]}명</span></div></div></div></div>`).join('');
+(function(){
+  const S=13*60+30,E=18*60+30,U=1.9;
+  const G={0:['var(--g0)','var(--g0i)','7세'],1:['var(--g1)','var(--g1i)','초1'],2:['var(--g2)','var(--g2i)','초2'],3:['var(--g3)','var(--g3i)','초3']};
+  const D=[
+   [[14*60+30,50,2,['김도윤','박하윤','정민서','이도현']],[15*60+30,50,3,['박선우|초3','서지안','장하은']],[16*60+30,50,1,['한지우','오세린']],[17*60+30,50,0,['최서준','김하준','윤아린']]],
+   [[14*60+30,50,0,['박선우|7세','유하람','민채아','강도겸']],[15*60+30,50,2,['이준호','한예린','조은우']],[16*60+40,50,2,['이준호','배시윤','홍다인','남윤호']],[17*60+40,50,1,['문서율']]],
+   [[14*60+30,50,2,['김도윤','박하윤','정민서','이도현']],[15*60+30,50,3,['박선우|초3','서지안','장하은']],[16*60+30,90,3,['임태오','송지아','권민재']]],
+   [[14*60+30,50,0,['박선우|7세','유하람','민채아','강도겸']],[15*60+40,50,2,['이준호','한예린','조은우']],[16*60+40,50,2,['배시윤','홍다인','남윤호','진하율']],[17*60+40,50,1,['문서율','진하율']]],
+   [[15*60+30,50,3,['서지안','장하은','고은찬']],[16*60+30,50,1,['한지우','오세린']],[17*60+30,50,1,['신예준']]],
+  ];
+  let h=`<div class="ax"><div style="height:18px"></div><div style="position:relative;height:${(E-S)*U}px">`;
+  for(let m=14*60;m<=E;m+=60)h+=`<span style="top:${(m-S)*U}px">${m/60>12?m/60-12:m/60}시</span>`;
+  h+='</div></div>';
+  D.forEach((day,i)=>{
+    h+=`<div class="dc"><div class="dh">${'월화수목금'[i]}</div><div class="col" style="height:${(E-S)*U}px">`;
+    for(let m=S+30;m<E;m+=30) h+= (m%60===0)?`<div class="hl" style="top:${(m-S)*U}px"></div>`:`<div class="hh" style="top:${(m-S)*U}px"></div>`;
+    day.forEach(([st,len,g,ns])=>{
+      const [bg,ink,gl]=G[g];const mm=st%60;
+      const list=ns.map(n=>{const [a,b]=n.split('|');return `<li>${a}${b?'<small>'+b+'</small>':''}</li>`}).join('');
+      h+=`<div class="kb ${ns.length>=4?'full':''}" style="top:${(st-S)*U+1}px;height:${len*U-2}px;overflow:visible">${mm!==30?'<span class="tag40">:'+mm+'</span>':''}<div style="overflow:hidden;height:100%;border-radius:7px"><div class="kh" style="background:${bg};color:${ink}"><span>${gl}</span><span>${ns.length}/4</span></div><ul>${list}</ul>${len!==50?'<div style="position:absolute;bottom:2px;left:3px"><span class="mn">'+len+'분 수업</span></div>':''}</div></div>`;
+    });
+    h+='</div></div>';
+  });
+  document.getElementById('tg').innerHTML=h;
+})();
+</script></body></html>

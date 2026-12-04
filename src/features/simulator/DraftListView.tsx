@@ -12,9 +12,9 @@ import { draftInsertChange, draftOf, draftRemoveChange, hoursOf } from './simMod
 
 const STATUS_LABEL: Record<SimDraftStatus, string> = { editing: '편집 중', applied: '적용됨', archived: '보관' };
 const STATUS_TONE: Record<SimDraftStatus, string> = {
-  editing: 'bg-emerald-100 text-emerald-800',
+  editing: 'bg-pri-soft text-pri',
   applied: 'bg-sky-100 text-sky-800',
-  archived: 'bg-stone-200 text-stone-600',
+  archived: 'bg-seg text-ink2',
 };
 
 const editedText = (iso: string) => {
@@ -54,9 +54,9 @@ export function DraftListView() {
           <PlusIcon className="inline h-4 w-4" /> 새 시안
         </Button>
       </div>
-      <details className="rounded-2xl border border-emerald-200 bg-emerald-50 p-3 text-sm" open={roster.simDrafts.length === 0}>
-        <summary className="min-h-8 cursor-pointer font-bold text-emerald-900">편성 사용 안내</summary>
-        <ol className="mt-2 list-decimal space-y-1 pl-5 text-stone-700">
+      <details className="rounded-2xl border border-pri-soft bg-pri-soft p-3 text-sm" open={roster.simDrafts.length === 0}>
+        <summary className="min-h-8 cursor-pointer font-bold text-pri">편성 사용 안내</summary>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-ink2">
           <li>[새 시안] → 지금 시간표가 복사돼요. 여기서 무엇을 해도 실제 반은 그대로예요.</li>
           <li>반을 톡 누르고 초록 칸을 누르면 이동(길게 눌러 끌어도 돼요). 다른 반을 누르면 합치기.</li>
           <li>[상세](또는 길게 눌렀다 떼기) → 아이 태그·대기자·임시 이름·메모.</li>
@@ -67,28 +67,28 @@ export function DraftListView() {
 
       {visible.length === 0 && (
         <Card>
-          <p className="text-base text-stone-600">아직 시안이 없어요. [새 시안]으로 지금 시간표를 복사해 시작하세요.</p>
+          <p className="text-base text-ink2">아직 시안이 없어요. [새 시안]으로 지금 시간표를 복사해 시작하세요.</p>
         </Card>
       )}
-      <div className="grid gap-2 md:grid-cols-2">
+      <div className="grid gap-2">
         {visible.map((d) => (
-          <div key={d.id} className="flex items-stretch gap-1 rounded-2xl border border-stone-200 bg-white">
+          <div key={d.id} className="flex items-stretch gap-1 rounded-2xl border border-line bg-white">
             <button type="button" onClick={() => navigate(`/roster/sim/${d.id}`)} className="min-w-0 flex-1 p-3 text-left">
               <span className="flex items-center gap-2">
                 <span className="truncate text-base font-bold">{d.name}</span>
                 <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${STATUS_TONE[d.status]}`}>{STATUS_LABEL[d.status]}</span>
               </span>
-              <span className="mt-1 block text-sm text-stone-500">
+              <span className="mt-1 block text-sm text-ink3">
                 기준일 {d.baseDate} · 수정 {editedText(d.editedAt)}
               </span>
-              <span className="mt-0.5 block text-sm text-stone-700">{summaryOf(d.id)}</span>
+              <span className="mt-0.5 block text-sm text-ink2">{summaryOf(d.id)}</span>
               {d.status === 'applied' && d.appliedSummary && (
                 <span className="mt-0.5 block text-xs text-sky-800">
                   {d.appliedSummary.option}: {d.appliedSummary.lines.join(', ')}
                 </span>
               )}
             </button>
-            <button type="button" aria-label="시안 메뉴" onClick={() => setMenu(d)} className="w-12 shrink-0 rounded-r-2xl text-xl text-stone-500 active:bg-stone-100">
+            <button type="button" aria-label="시안 메뉴" onClick={() => setMenu(d)} className="w-12 shrink-0 rounded-r-2xl text-xl text-ink3 active:bg-seg">
               ⋯
             </button>
           </div>
@@ -147,7 +147,7 @@ function NewDraftSheet({ onClose, onCreate }: { onClose: () => void; onCreate: (
             <input type="date" className={inputClass} value={baseDate} onChange={(e) => e.target.value && setBaseDate(e.target.value)} />
           </Field>
         ) : (
-          <p className="text-sm text-stone-500">기준일은 원본 시안({src?.draft.baseDate})과 같아요.</p>
+          <p className="text-sm text-ink3">기준일은 원본 시안({src?.draft.baseDate})과 같아요.</p>
         )}
         <div className="flex justify-end gap-2">
           <Button onClick={onClose}>취소</Button>

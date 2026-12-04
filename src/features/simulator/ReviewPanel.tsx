@@ -20,8 +20,8 @@ export function ReviewPanel({
     { id: 'sum' as const, label: '요약' },
   ];
   return (
-    <section className="rounded-2xl border border-stone-200 bg-white p-3">
-      <div role="tablist" className="mb-2 grid grid-cols-3 gap-1 rounded-xl bg-stone-100 p-1">
+    <section className="rounded-2xl border border-line bg-white p-3">
+      <div role="tablist" className="mb-2 grid grid-cols-3 gap-1 rounded-xl bg-seg p-1">
         {tabs.map((t) => (
           <button
             key={t.id}
@@ -29,7 +29,7 @@ export function ReviewPanel({
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`h-9 rounded-lg text-sm font-semibold ${tab === t.id ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-600'}`}
+            className={`h-9 rounded-lg text-sm font-semibold ${tab === t.id ? 'bg-white text-pri shadow-sm' : 'text-ink2'}`}
           >
             {t.label}
           </button>
@@ -55,15 +55,15 @@ export function ReviewPanel({
 }
 
 const TONE: Partial<Record<DraftWarning['kind'], string>> = {
-  availability: 'border-red-300 bg-red-50',
-  over: 'border-red-300 bg-red-50',
-  overlap: 'border-red-300 bg-red-50',
-  availabilityMissing: 'border-stone-200 bg-stone-50',
-  empty: 'border-stone-200 bg-stone-50',
+  availability: 'border-danger/30 bg-danger-soft',
+  over: 'border-danger/30 bg-danger-soft',
+  overlap: 'border-danger/30 bg-danger-soft',
+  availabilityMissing: 'border-line bg-bg',
+  empty: 'border-line bg-bg',
 };
 
 function List({ items, empty, onPick }: { items: { key: string; id: string; text: string; tone: string }[]; empty: string; onPick: (id: string) => void }) {
-  if (items.length === 0) return <p className="py-2 text-sm text-stone-500">{empty}</p>;
+  if (items.length === 0) return <p className="py-2 text-sm text-ink3">{empty}</p>;
   return (
     <ul className="max-h-80 space-y-1 overflow-y-auto">
       {items.map((it) => (
@@ -89,8 +89,8 @@ export function SummaryTable({ summary }: { summary: DraftSummary }) {
     <table className="w-full text-sm">
       <tbody>
         {rows.map(([k, v]) => (
-          <tr key={k} className="border-b border-stone-100 last:border-0">
-            <td className="py-1.5 text-stone-600">{k}</td>
+          <tr key={k} className="border-b border-line2 last:border-0">
+            <td className="py-1.5 text-ink2">{k}</td>
             <td className="py-1.5 text-right font-semibold">{v}</td>
           </tr>
         ))}

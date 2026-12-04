@@ -66,18 +66,18 @@ function WaitlistList() {
         </Button>
       </div>
 
-      {open.length === 0 && <p className="py-6 text-center text-base text-stone-500">진행 중인 대기자가 없어요.</p>}
+      {open.length === 0 && <p className="py-6 text-center text-base text-ink3">진행 중인 대기자가 없어요.</p>}
       {OPEN_STAGES.map((stage) => {
         const list = open.filter((w) => w.stage === stage).sort((a, b) => (a.inquiredOn ?? '').localeCompare(b.inquiredOn ?? ''));
         if (list.length === 0) return null;
         return (
           <section key={stage}>
-            <h2 className="mb-2 px-1 text-base font-bold text-stone-700">
+            <h2 className="mb-2 px-1 text-base font-bold text-ink2">
               {STAGE_LABEL[stage]} {list.length}
             </h2>
-            <ul className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+            <ul className="overflow-hidden rounded-2xl border border-line bg-white">
               {list.map((w) => (
-                <li key={w.id} className="border-b border-stone-100 last:border-b-0">
+                <li key={w.id} className="border-b border-line2 last:border-b-0">
                   <WaitlistRowButton w={w} today={today} />
                 </li>
               ))}
@@ -94,13 +94,13 @@ function WaitlistList() {
 
       {closed.length > 0 && (
         <div>
-          <Button variant="ghost" className="w-full text-stone-500" onClick={() => setShowClosed((v) => !v)}>
+          <Button variant="ghost" className="w-full text-ink3" onClick={() => setShowClosed((v) => !v)}>
             등록·포기 {closed.length}명 {showClosed ? '숨기기' : '보기'}
           </Button>
           {showClosed && (
-            <ul className="overflow-hidden rounded-2xl border border-stone-200 bg-white opacity-70">
+            <ul className="overflow-hidden rounded-2xl border border-line bg-white opacity-70">
               {closed.map((w) => (
-                <li key={w.id} className="border-b border-stone-100 last:border-b-0">
+                <li key={w.id} className="border-b border-line2 last:border-b-0">
                   <WaitlistRowButton w={w} today={today} />
                 </li>
               ))}
@@ -119,14 +119,14 @@ function WaitlistRowButton({ w, today }: { w: WaitlistRow; today: string }) {
   const { roster } = useRoster();
   const matches = OPEN_STAGES.includes(w.stage) ? classMatchesForWaitlist(roster, w, today).length : 0;
   return (
-    <button type="button" onClick={() => navigate(`/roster/waitlist/${w.id}`)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-stone-50">
+    <button type="button" onClick={() => navigate(`/roster/waitlist/${w.id}`)} className="flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-bg">
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-1.5 text-base">
           <span className="font-semibold">{w.name}</span>
-          <span className="text-stone-500">{gradeLabel(waitlistGradeOn(w, today))}</span>
-          {!OPEN_STAGES.includes(w.stage) && <span className="rounded-full bg-stone-200 px-2 text-sm">{STAGE_LABEL[w.stage]}</span>}
+          <span className="text-ink3">{gradeLabel(waitlistGradeOn(w, today))}</span>
+          {!OPEN_STAGES.includes(w.stage) && <span className="rounded-full bg-seg px-2 text-sm">{STAGE_LABEL[w.stage]}</span>}
         </div>
-        <div className="truncate text-sm text-stone-500">
+        <div className="truncate text-sm text-ink3">
           {wishText(w)}
           {w.inquiredOn && ` · 문의 ${w.inquiredOn}`}
           {w.wishStartMonth && ` · ${Number(w.wishStartMonth.slice(5, 7))}월 시작 희망`}
@@ -145,13 +145,13 @@ function ClassMatches({ classId }: { classId: string }) {
   const list = waitlistMatchesForClass(roster, cls, today);
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => navigate(`/roster/class/${classId}`)} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+      <button type="button" onClick={() => navigate(`/roster/class/${classId}`)} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
         <ChevronLeft className="h-7 w-7" /> {classDisplayName(cls, today)}
       </button>
       <h1 className="text-xl font-bold">이 반에 맞는 대기자 {list.length}명</h1>
-      <ul className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+      <ul className="overflow-hidden rounded-2xl border border-line bg-white">
         {list.map((w) => (
-          <li key={w.id} className="border-b border-stone-100 last:border-b-0">
+          <li key={w.id} className="border-b border-line2 last:border-b-0">
             <WaitlistRowButton w={w} today={today} />
           </li>
         ))}
@@ -210,7 +210,7 @@ function WaitlistDetail({ id }: { id: string }) {
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => navigate('/roster/waitlist')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+      <button type="button" onClick={() => navigate('/roster/waitlist')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
         <ChevronLeft className="h-7 w-7" /> 대기자 목록
       </button>
 
@@ -218,27 +218,27 @@ function WaitlistDetail({ id }: { id: string }) {
         <div className="flex items-start gap-2">
           <div className="flex-1">
             <h1 className="text-2xl font-bold">{w.name}</h1>
-            <p className="mt-1 text-base text-stone-600">
+            <p className="mt-1 text-base text-ink2">
               {gradeLabel(waitlistGradeOn(w, today))} · {wishText(w)}
             </p>
           </div>
           <Button onClick={() => setEditing(true)}>수정</Button>
         </div>
         {w.guardian?.phone && (
-          <a href={`tel:${w.guardian.phone}`} className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-emerald-700 text-lg font-semibold text-white">
+          <a href={`tel:${w.guardian.phone}`} className="mt-3 flex min-h-12 items-center justify-center rounded-xl bg-pri text-lg font-semibold text-white">
             {w.guardian.name || RELATION_LABEL[w.guardian.relation]} {formatPhone(w.guardian.phone)} 전화
           </a>
         )}
         <dl className="mt-3 grid grid-cols-[5rem_1fr] gap-y-1 text-base">
           {w.inquiredOn && (
             <>
-              <dt className="text-stone-500">문의일</dt>
+              <dt className="text-ink3">문의일</dt>
               <dd>{w.inquiredOn}</dd>
             </>
           )}
           {w.wishStartMonth && (
             <>
-              <dt className="text-stone-500">시작 희망</dt>
+              <dt className="text-ink3">시작 희망</dt>
               <dd>
                 {w.wishStartMonth.slice(0, 4)}년 {Number(w.wishStartMonth.slice(5, 7))}월
               </dd>
@@ -246,12 +246,12 @@ function WaitlistDetail({ id }: { id: string }) {
           )}
           {w.source && (
             <>
-              <dt className="text-stone-500">유입</dt>
+              <dt className="text-ink3">유입</dt>
               <dd>{SOURCE_LABEL[w.source]}</dd>
             </>
           )}
         </dl>
-        {w.memo && <p className="mt-2 whitespace-pre-wrap rounded-xl bg-stone-50 p-3 text-base">{w.memo}</p>}
+        {w.memo && <p className="mt-2 whitespace-pre-wrap rounded-xl bg-bg p-3 text-base">{w.memo}</p>}
       </Card>
 
       <Card title="진행 단계">
@@ -262,14 +262,14 @@ function WaitlistDetail({ id }: { id: string }) {
               type="button"
               aria-pressed={w.stage === s}
               onClick={() => setStage(s)}
-              className={`min-h-11 rounded-xl border text-base font-medium ${w.stage === s ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-white'}`}
+              className={`min-h-11 rounded-xl border text-base font-medium ${w.stage === s ? 'border-pri bg-pri text-white' : 'border-line bg-white'}`}
             >
               {STAGE_LABEL[s]}
             </button>
           ))}
         </div>
         {w.stageHistory.length > 0 && (
-          <ol className="mt-3 space-y-1 text-sm text-stone-600">
+          <ol className="mt-3 space-y-1 text-sm text-ink2">
             {[...w.stageHistory].reverse().map((h, i) => (
               <li key={i}>
                 {h.date} {STAGE_LABEL[h.stage]}
@@ -290,9 +290,9 @@ function WaitlistDetail({ id }: { id: string }) {
 
       <Card title={`가능한 반 ${matches.length}`}>
         {matches.length === 0 ? (
-          <p className="text-base text-stone-500">지금 조건(학년·희망 시간·빈자리)에 맞는 반이 없어요.</p>
+          <p className="text-base text-ink3">지금 조건(학년·희망 시간·빈자리)에 맞는 반이 없어요.</p>
         ) : (
-          <ul className="divide-y divide-stone-100">
+          <ul className="divide-y divide-line2">
             {matches.sort(compareClasses).map((c) => (
               <li key={c.id}>
                 <button type="button" className="min-h-12 w-full text-left text-base" onClick={() => navigate(`/roster/class/${c.id}`)}>
@@ -311,10 +311,10 @@ function WaitlistDetail({ id }: { id: string }) {
           </span>
         }
       >
-        {trials.length === 0 ? <p className="text-base text-stone-500">체험 기록이 없어요.</p> : <TrialList trials={trials} />}
+        {trials.length === 0 ? <p className="text-base text-ink3">체험 기록이 없어요.</p> : <TrialList trials={trials} />}
       </Card>
 
-      <Button variant="ghost" className="w-full text-red-700" onClick={() => setDeleting(true)}>
+      <Button variant="ghost" className="w-full text-danger" onClick={() => setDeleting(true)}>
         대기자 삭제
       </Button>
 
@@ -354,20 +354,20 @@ export function TrialList({ trials }: { trials: TrialLessonRow[] }) {
   const [editing, setEditing] = useState<TrialLessonRow | null>(null);
   return (
     <>
-      <ul className="divide-y divide-stone-100">
+      <ul className="divide-y divide-line2">
         {trials.map((t) => {
           const c = t.classId ? roster.classes.find((x) => x.id === t.classId) : null;
           const w = t.waitlistId ? roster.waitlist.find((x) => x.id === t.waitlistId) : null;
           return (
             <li key={t.id} className="flex items-center gap-2 py-2">
-              <button type="button" onClick={() => setEditing(t)} className="min-h-11 min-w-0 flex-1 text-left text-base active:bg-stone-50">
+              <button type="button" onClick={() => setEditing(t)} className="min-h-11 min-w-0 flex-1 text-left text-base active:bg-bg">
                 <span className="font-semibold">{t.date}{t.startTime && ` ${shortTime(t.startTime)}`}</span> {w ? w.name : t.name}
-                <div className="text-sm text-stone-500">
+                <div className="text-sm text-ink3">
                   {c ? classDisplayName(c, today) : '따로'}
                   {t.memo && ` · ${t.memo}`} · 눌러서 수정
                 </div>
               </button>
-              <Button variant="ghost" className="px-3 text-stone-400" onClick={() => setRemoving(t)}>
+              <Button variant="ghost" className="px-3 text-ink3" onClick={() => setRemoving(t)}>
                 삭제
               </Button>
             </li>
@@ -467,9 +467,9 @@ export function WaitlistForm({ initial, preset, onClose }: { initial?: WaitlistR
             <input type="date" className={inputClass} value={w.birthday ?? ''} onChange={(e) => set('birthday', e.target.value || null)} />
           </Field>
         </div>
-        <div className="space-y-2 rounded-xl border border-stone-200 p-3">
+        <div className="space-y-2 rounded-xl border border-line p-3">
           <div className="flex items-center gap-2">
-            <span className="flex-1 text-sm font-semibold text-stone-600">학부모 연락처</span>
+            <span className="flex-1 text-sm font-semibold text-ink2">학부모 연락처</span>
             <ContactPickButton onPick={(c) => set('guardian', { ...g, name: c.name, phone: c.phone })} />
           </div>
           <div className="grid grid-cols-[1fr_6rem] gap-2">
@@ -491,7 +491,7 @@ export function WaitlistForm({ initial, preset, onClose }: { initial?: WaitlistR
           />
         </div>
         <div>
-          <span className="mb-1 block text-sm font-medium text-stone-600">희망 요일·시간 (비우면 학년만 비교)</span>
+          <span className="mb-1 block text-sm font-medium text-ink2">희망 요일·시간 (비우면 학년만 비교)</span>
           <div className="space-y-2">
             {CLASS_WEEKDAYS.map((wd) => {
               const on = wd in w.wish;
@@ -501,7 +501,7 @@ export function WaitlistForm({ initial, preset, onClose }: { initial?: WaitlistR
                     type="button"
                     aria-pressed={on}
                     onClick={() => toggleDay(wd)}
-                    className={`h-11 w-11 shrink-0 rounded-full border text-base ${on ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-white'}`}
+                    className={`h-11 w-11 shrink-0 rounded-full border text-base ${on ? 'border-pri bg-pri text-white' : 'border-line bg-white'}`}
                   >
                     {WEEKDAY_NAMES[wd]}
                   </button>
@@ -515,7 +515,7 @@ export function WaitlistForm({ initial, preset, onClose }: { initial?: WaitlistR
                         onChange={(e) => set('wish', { ...w.wish, [wd]: e.target.value || null })}
                         aria-label={`${WEEKDAY_NAMES[wd]}요일 몇 시 이후`}
                       />
-                      <span className="shrink-0 text-sm text-stone-500">이후</span>
+                      <span className="shrink-0 text-sm text-ink3">이후</span>
                     </>
                   )}
                 </div>

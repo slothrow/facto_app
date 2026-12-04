@@ -48,15 +48,15 @@ export function ImportView() {
 
   return (
     <div className="space-y-4">
-      <button type="button" onClick={() => navigate('/roster/students')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-stone-300 bg-white pr-4 pl-2 text-lg font-semibold text-stone-800 shadow-sm active:bg-stone-100">
+      <button type="button" onClick={() => navigate('/roster/students')} className="flex h-12 shrink-0 items-center gap-1 rounded-xl border border-line bg-white pr-4 pl-2 text-lg font-semibold text-ink shadow-sm active:bg-seg">
         <ChevronLeft className="h-7 w-7" /> 학생 목록
       </button>
       <h1 className="text-xl font-bold">붙여넣기로 가져오기</h1>
 
       {step === 'paste' && (
         <Card>
-          <p className="mb-2 text-base text-stone-700">엑셀에서 표를 복사해 붙여 넣거나, CSV 파일 내용을 붙여 넣으세요. 첫 줄은 열 이름이어야 해요.</p>
-          <p className="mb-3 text-sm text-stone-500">자동으로 알아보는 열 이름: {IMPORT_FIELDS.map((f) => FIELD_LABEL[f]).join(', ')}</p>
+          <p className="mb-2 text-base text-ink2">엑셀에서 표를 복사해 붙여 넣거나, CSV 파일 내용을 붙여 넣으세요. 첫 줄은 열 이름이어야 해요.</p>
+          <p className="mb-3 text-sm text-ink3">자동으로 알아보는 열 이름: {IMPORT_FIELDS.map((f) => FIELD_LABEL[f]).join(', ')}</p>
           <textarea
             className={`${inputClass} min-h-48 py-2 font-mono text-sm`}
             value={text}
@@ -64,7 +64,7 @@ export function ImportView() {
             placeholder={'요일,시작시간,반학년,이름,상태,확인필요,메모\n화,16:30,초2,홍길동,재원,,'}
           />
           <label className="mt-2 block">
-            <span className="text-sm text-stone-600">또는 파일 선택</span>
+            <span className="text-sm text-ink2">또는 파일 선택</span>
             <input
               type="file"
               accept=".csv,.txt,.tsv"
@@ -83,7 +83,7 @@ export function ImportView() {
 
       {step === 'map' && (
         <Card title="열 매칭">
-          <p className="mb-3 text-base text-stone-600">각 열이 무엇인지 확인하세요. 필요 없는 열은 "사용 안 함".</p>
+          <p className="mb-3 text-base text-ink2">각 열이 무엇인지 확인하세요. 필요 없는 열은 "사용 안 함".</p>
           <div className="space-y-2">
             {(table[0] ?? []).map((h, i) => (
               <div key={i} className="grid grid-cols-2 items-center gap-2">
@@ -115,7 +115,7 @@ export function ImportView() {
               <input type="date" className={inputClass} value={startDate} onChange={(e) => setStartDate(e.target.value || today)} />
             </Field>
           </div>
-          {!mapping.includes('name') && <p className="mt-3 text-base text-red-700">"이름" 열을 골라 주세요.</p>}
+          {!mapping.includes('name') && <p className="mt-3 text-base text-danger">"이름" 열을 골라 주세요.</p>}
           <div className="mt-4 flex gap-2">
             <Button className="flex-1" onClick={() => setStep('paste')}>
               이전
@@ -135,7 +135,7 @@ export function ImportView() {
               <b>{plan.newClasses.length}개</b> · 확인 필요 <b>{plan.rows.filter((r) => r.student.needsReview && !skip.has(r.line)).length}명</b>
             </p>
             {plan.newClasses.length > 0 && (
-              <p className="mt-2 text-sm text-stone-600">
+              <p className="mt-2 text-sm text-ink2">
                 새로 만들 반:{' '}
                 {plan.newClasses
                   .map((c) => `${WEEKDAY_NAMES[c.row.weekday]} ${shortTime(c.row.startTime)} ${c.row.gradeCode === null ? '학년 미정' : gradeLabel(c.row.gradeCode + (schoolYearOf(today) - basisYear))}`)
@@ -150,15 +150,15 @@ export function ImportView() {
                 ? (roster.classes.find((c) => c.id === r.classKey) ?? plan.newClasses.find((c) => c.key === r.classKey)?.row)
                 : null;
               return (
-                <li key={r.line} className={`rounded-xl border bg-white p-3 ${skipped ? 'border-stone-200 opacity-50' : 'border-stone-300'}`}>
+                <li key={r.line} className={`rounded-xl border bg-white p-3 ${skipped ? 'border-line opacity-50' : 'border-line'}`}>
                   <div className="flex flex-wrap items-center gap-1.5 text-base">
-                    <span className="text-sm text-stone-400">{r.line}</span>
+                    <span className="text-sm text-ink3">{r.line}</span>
                     <span className="font-semibold">{r.student.name}</span>
-                    <span className="text-stone-500">{gradeLabel(gradeCodeOn(r.student, today))}</span>
-                    <span className="text-sm text-stone-600">{cls ? `${WEEKDAY_NAMES[cls.weekday]} ${shortTime(cls.startTime)}` : '반 미배정'}</span>
+                    <span className="text-ink3">{gradeLabel(gradeCodeOn(r.student, today))}</span>
+                    <span className="text-sm text-ink2">{cls ? `${WEEKDAY_NAMES[cls.weekday]} ${shortTime(cls.startTime)}` : '반 미배정'}</span>
                     {r.student.needsReview && <span className="rounded-full bg-amber-100 px-2 text-sm text-amber-900">확인 필요</span>}
                   </div>
-                  {r.problems.length > 0 && <p className="mt-1 text-sm text-red-700">{r.problems.join(' / ')}</p>}
+                  {r.problems.length > 0 && <p className="mt-1 text-sm text-danger">{r.problems.join(' / ')}</p>}
                   {r.duplicate && (
                     <div className="mt-2 flex items-center gap-2">
                       <span className="flex-1 text-sm font-semibold text-amber-800">중복 의심: 같은 이름이 이미 있어요</span>

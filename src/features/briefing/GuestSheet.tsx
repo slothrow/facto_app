@@ -29,14 +29,14 @@ export function GuestSheet({
   return (
     <BottomSheet title="아이 추가" onClose={onClose}>
       <div className="space-y-2">
-        <p className="text-sm text-stone-600">다른 반 아이가 보강으로 왔을 때 이 반 목록에 오늘만 넣어요.</p>
+        <p className="text-sm text-ink2">다른 반 아이가 보강으로 왔을 때 이 반 목록에 오늘만 넣어요.</p>
         <input className={inputClass} autoFocus placeholder="이름 검색" value={q} onChange={(e) => setQ(e.target.value)} />
         {found.map((s) => (
           <Button key={s.id} className="w-full text-left" onClick={() => onPick(s.id)}>
-            {s.name} <span className="text-sm text-stone-500">{studentGradeLabel(s, date)}</span>
+            {s.name} <span className="text-sm text-ink3">{studentGradeLabel(s, date)}</span>
           </Button>
         ))}
-        {q.trim() && found.length === 0 && <p className="text-base text-stone-500">찾는 아이가 없어요.</p>}
+        {q.trim() && found.length === 0 && <p className="text-base text-ink3">찾는 아이가 없어요.</p>}
       </div>
     </BottomSheet>
   );

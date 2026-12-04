@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { navigate } from '../../../app/router.ts';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
-import { CheckIcon, PlusIcon } from '../../../components/icons.tsx';
+import { PlusIcon } from '../../../components/icons.tsx';
 import { Button, Card } from '../../../components/ui.tsx';
 import { formatTimeKo, isClassActive } from '../../../engine/classTime.ts';
 import { schoolYearOf } from '../../../engine/grade.ts';
@@ -46,7 +46,7 @@ export function ClassListView({ mode }: { mode?: string }) {
       <NewSchoolYearNotice today={today} hasClasses={active.length > 0} />
 
       <div className="flex items-center gap-2">
-        <div className="flex rounded-xl border border-stone-300 bg-white p-0.5">
+        <div className="flex rounded-xl border border-line bg-white p-0.5">
           {[
             { on: timetable, label: '시간표', to: '/roster/classes' },
             { on: !timetable, label: '목록', to: '/roster/classes/list' },
@@ -56,23 +56,20 @@ export function ClassListView({ mode }: { mode?: string }) {
               type="button"
               aria-pressed={b.on}
               onClick={() => navigate(b.to)}
-              className={`h-10 rounded-lg px-3 text-base font-medium ${b.on ? 'bg-emerald-700 text-white' : 'text-stone-600'}`}
+              className={`h-10 rounded-lg px-3 text-base font-medium ${b.on ? 'bg-pri text-white' : 'text-ink2'}`}
             >
               {b.label}
             </button>
           ))}
         </div>
-        <Button variant="primary" className="ml-auto flex items-center gap-1 px-3" onClick={() => navigate(`/attend/${today}`)}>
-          <CheckIcon className="h-5 w-5" /> 오늘 출석
-        </Button>
-        <Button className="flex items-center gap-1 px-3" onClick={() => setAdding(true)} aria-label="반 추가">
+        <Button className="ml-auto flex items-center gap-1 px-3" onClick={() => setAdding(true)} aria-label="반 추가">
           <PlusIcon className="h-5 w-5" /> 반
         </Button>
       </div>
 
       {active.length === 0 && (
         <Card>
-          <p className="text-base text-stone-600">
+          <p className="text-base text-ink2">
             아직 반이 없어요. [반 추가]로 만들거나, 학생 탭의 [붙여넣기로 가져오기]로 명단을 넣으면 반이 함께 만들어져요.
           </p>
         </Card>
@@ -80,7 +77,7 @@ export function ClassListView({ mode }: { mode?: string }) {
 
       {changeDates.length > 0 && (
         <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="어느 날짜 시간표">
-          <span className="mr-1 text-sm text-stone-500">시간표 바뀜:</span>
+          <span className="mr-1 text-sm text-ink3">시간표 바뀜:</span>
           {[undefined, ...changeDates].map((dt) => (
             <button
               key={dt ?? 'now'}
@@ -88,7 +85,7 @@ export function ClassListView({ mode }: { mode?: string }) {
               role="tab"
               aria-selected={view === dt}
               onClick={() => setAsOf(dt)}
-              className={`h-9 rounded-full border px-3 text-sm font-semibold ${view === dt ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-white text-stone-700'}`}
+              className={`h-9 rounded-full border px-3 text-sm font-semibold ${view === dt ? 'border-pri bg-pri text-white' : 'border-line bg-white text-ink2'}`}
             >
               {dt ? `${Number(dt.slice(5, 7))}/${Number(dt.slice(8, 10))}부터` : '지금'}
             </button>
@@ -105,7 +102,7 @@ export function ClassListView({ mode }: { mode?: string }) {
 
       {closed.length > 0 && (
         <div>
-          <Button variant="ghost" className="w-full text-stone-500" onClick={() => setShowClosed((v) => !v)}>
+          <Button variant="ghost" className="w-full text-ink3" onClick={() => setShowClosed((v) => !v)}>
             폐반한 반 {closed.length}개 {showClosed ? '숨기기' : '보기'}
           </Button>
           {showClosed && <ClassList classes={closed} roster={roster} today={today} muted />}
@@ -127,10 +124,10 @@ function ClassList({ classes, roster, today, muted }: { classes: ClassRow[]; ros
         if (list.length === 0) return null;
         return (
           <section key={wd}>
-            <h2 className="mb-2 px-1 text-base font-bold text-stone-700">{WEEKDAY_NAMES[wd]}요일</h2>
-            <ul className="overflow-hidden rounded-2xl border border-stone-200 bg-white">
+            <h2 className="mb-2 px-1 text-base font-bold text-ink2">{WEEKDAY_NAMES[wd]}요일</h2>
+            <ul className="overflow-hidden rounded-2xl border border-line bg-white">
               {list.map((c) => (
-                <li key={c.id} className="border-b border-stone-100 last:border-b-0">
+                <li key={c.id} className="border-b border-line2 last:border-b-0">
                   <ClassRowButton cls={c} roster={roster} today={today} muted={muted} current={current} />
                 </li>
               ))}
@@ -164,15 +161,15 @@ function ClassRowButton({
     <button
       type="button"
       onClick={() => navigate(`/roster/class/${cls.id}`)}
-      className={`flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-stone-50 ${muted ? 'opacity-60' : ''}`}
+      className={`flex min-h-14 w-full items-center gap-3 px-4 py-2 text-left active:bg-bg ${muted ? 'opacity-60' : ''}`}
     >
       <div className="min-w-0 flex-1">
-        <div className="text-base font-semibold text-stone-900">
-          {formatTimeKo(cls.startTime)} <span className="text-emerald-800">{classGradeLabel(cls, today)}</span>
-          {cls.alias && <span className="ml-1 text-stone-600">{cls.alias}</span>}
+        <div className="text-base font-semibold text-ink">
+          {formatTimeKo(cls.startTime)} <span className="text-pri">{classGradeLabel(cls, today)}</span>
+          {cls.alias && <span className="ml-1 text-ink2">{cls.alias}</span>}
         </div>
         {!muted && (
-          <div className={`text-sm ${now.progress.kind === 'unset' ? 'text-amber-700' : 'text-stone-600'}`}>
+          <div className={`text-sm ${now.progress.kind === 'unset' ? 'text-amber-700' : 'text-ink2'}`}>
             진도 <b>{formatProgress(now.progress, curriculumOf(data))}</b>
             {now.session && now.progress.kind !== 'unset' && <> · {courseMonthLabel(now.session.courseMonth)}</>}
           </div>
@@ -184,10 +181,10 @@ function ClassRowButton({
             </span>
           ))}
           {waiting > 0 && <span className="rounded-full bg-sky-100 px-2 py-0.5 text-sm text-sky-900">대기 {waiting}</span>}
-          {muted && cls.closedOn && <span className="text-sm text-stone-500">{cls.closedOn} 폐반</span>}
+          {muted && cls.closedOn && <span className="text-sm text-ink3">{cls.closedOn} 폐반</span>}
         </div>
       </div>
-      <span className={`shrink-0 text-lg font-bold ${count > CAPACITY ? 'text-red-700' : 'text-stone-700'}`}>
+      <span className={`shrink-0 text-lg font-bold ${count > CAPACITY ? 'text-danger' : 'text-ink2'}`}>
         {count}/{CAPACITY}
       </span>
     </button>

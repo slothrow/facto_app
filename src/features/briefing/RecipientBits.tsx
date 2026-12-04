@@ -16,7 +16,7 @@ export function Badges({ r }: { r: Recipient }) {
 /** 보냄 표시(✓ 시각). 누르면 보냄 취소 확인 */
 export function SentMark({ row, onCancel }: { row: BriefingRow; onCancel: () => void }) {
   return (
-    <button type="button" onClick={onCancel} className="flex h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-base font-semibold text-emerald-700 active:bg-emerald-50">
+    <button type="button" onClick={onCancel} className="flex h-11 shrink-0 items-center gap-1 rounded-xl px-2 text-base font-semibold text-pri active:bg-pri-soft">
       <CheckIcon className="h-5 w-5" /> {format(new Date(row.sharedAt), 'H:mm')}
     </button>
   );

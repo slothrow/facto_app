@@ -29,14 +29,14 @@ export function TaskSections({ buckets, today }: { buckets: Buckets; today: stri
       <Card
         title={
           <span className="flex items-center">
-            <span className="flex-1">오늘 할 일 {buckets.today.length > 0 && <span className="text-emerald-800">{buckets.today.length}</span>}</span>
-            <button type="button" aria-label="할 일 추가" onClick={() => setAdding(true)} className="flex h-10 items-center gap-1 rounded-xl border border-stone-300 px-3 text-base font-semibold active:bg-stone-100">
+            <span className="flex-1">오늘 할 일 {buckets.today.length > 0 && <span className="text-pri">{buckets.today.length}</span>}</span>
+            <button type="button" aria-label="할 일 추가" onClick={() => setAdding(true)} className="flex h-10 items-center gap-1 rounded-xl border border-line px-3 text-base font-semibold active:bg-seg">
               <PlusIcon className="h-4 w-4" /> 추가
             </button>
           </span>
         }
       >
-        {buckets.today.length === 0 ? <p className="text-base text-stone-500">{empty ? '할 일이 없어요.' : '오늘은 할 일이 없어요.'}</p> : <TaskList tasks={buckets.today} today={today} onPick={setPicked} />}
+        {buckets.today.length === 0 ? <p className="text-base text-ink3">{empty ? '할 일이 없어요.' : '오늘은 할 일이 없어요.'}</p> : <TaskList tasks={buckets.today} today={today} onPick={setPicked} />}
       </Card>
       {buckets.week.length > 0 && (
         <Card title={`이번 주 ${buckets.week.length}`}>
@@ -56,17 +56,17 @@ export function TaskSections({ buckets, today }: { buckets: Buckets; today: stri
 
 function TaskList({ tasks, today, onPick }: { tasks: ShownTask[]; today: string; onPick: (t: ShownTask) => void }) {
   return (
-    <ul className="divide-y divide-stone-100">
+    <ul className="divide-y divide-line2">
       {tasks.map((t) => (
         <li key={t.key}>
-          <button type="button" onClick={() => onPick(t)} className="flex min-h-12 w-full items-start gap-2 py-2 text-left active:bg-stone-50">
-            <span className={`mt-0.5 shrink-0 rounded px-1.5 text-sm font-bold ${t.overdue ? 'bg-red-600 text-white' : 'bg-stone-100 text-stone-700'}`}>{dueText(t.effectiveDue, today)}</span>
+          <button type="button" onClick={() => onPick(t)} className="flex min-h-12 w-full items-start gap-2 py-2 text-left active:bg-bg">
+            <span className={`mt-0.5 shrink-0 rounded px-1.5 text-sm font-bold ${t.overdue ? 'bg-danger text-white' : 'bg-seg text-ink2'}`}>{dueText(t.effectiveDue, today)}</span>
             <span className="min-w-0 flex-1">
-              <span className={`block text-base font-semibold ${t.overdue ? 'text-red-700' : ''}`}>
-                {t.category && <span className="mr-1 text-sm font-normal text-stone-500">[{t.category}]</span>}
+              <span className={`block text-base font-semibold ${t.overdue ? 'text-danger' : ''}`}>
+                {t.category && <span className="mr-1 text-sm font-normal text-ink3">[{t.category}]</span>}
                 {t.title}
               </span>
-              {t.detail && <span className="block truncate text-sm text-stone-600">{t.detail}</span>}
+              {t.detail && <span className="block truncate text-sm text-ink2">{t.detail}</span>}
               {t.lastMemo && <span className="block truncate text-sm text-sky-800">지난번 메모: {t.lastMemo}</span>}
             </span>
           </button>
@@ -105,7 +105,7 @@ function TaskSheet({ task, today, onClose }: { task: ShownTask; today: string; o
   return (
     <BottomSheet title={task.title} onClose={onClose}>
       <div className="space-y-3">
-        <p className="text-base text-stone-600">
+        <p className="text-base text-ink2">
           기한 {dueText(task.due, today)}
           {task.detail && <> · {task.detail}</>}
         </p>
@@ -123,7 +123,7 @@ function TaskSheet({ task, today, onClose }: { task: ShownTask; today: string; o
           </Button>
         )}
         {!task.autoResolve && (
-          <div className="space-y-2 rounded-xl border border-stone-200 p-3">
+          <div className="space-y-2 rounded-xl border border-line p-3">
             <Field label="메모 (선택)">
               <textarea className={`${inputClass} min-h-16 py-2`} value={memo} onChange={(e) => setMemo(e.target.value)} placeholder="다음에 같은 할 일이 뜰 때 함께 보여요" />
             </Field>
@@ -132,7 +132,7 @@ function TaskSheet({ task, today, onClose }: { task: ShownTask; today: string; o
             </Button>
           </div>
         )}
-        {task.autoResolve && <p className="text-sm text-stone-500">처리하면 저절로 사라져요.</p>}
+        {task.autoResolve && <p className="text-sm text-ink3">처리하면 저절로 사라져요.</p>}
         <div className="grid grid-cols-2 gap-2">
           <Button onClick={() => save({ status: 'snoozed', snoozeUntil: addDays(today, 1) }, '내일로 미뤘어요')}>내일로 미루기</Button>
           <Button onClick={() => save({ status: 'snoozed', snoozeUntil: nextMonday(today) }, '다음 주 월요일로 미뤘어요')}>다음 주 월요일</Button>
@@ -143,7 +143,7 @@ function TaskSheet({ task, today, onClose }: { task: ShownTask; today: string; o
           </Button>
         )}
         {manual && (
-          <Button variant="ghost" className="w-full text-red-700" onClick={() => setConfirmDelete(true)}>
+          <Button variant="ghost" className="w-full text-danger" onClick={() => setConfirmDelete(true)}>
             할 일 지우기
           </Button>
         )}

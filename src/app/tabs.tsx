@@ -1,16 +1,14 @@
-// 하단 탭 설정. 새 탭(반 편성, 학생 등록 등)은 이 배열에 한 줄 추가하면 된다.
+// 하단 탭 설정. 새 탭은 이 배열에 한 줄 추가하면 된다.
+// 학사운영 앱 개편 1차(PROMPTS_18): 체험/보강 · 브리핑 · 시간표 · 앱개선 · 설정 (할 일 탭은 없앴다. 데이터는 그대로)
 import { Suspense, lazy, type ComponentType, type ReactNode } from 'react';
 
-// 안내 달력 만들기(이미지 도구 포함)는 열 때만 불러온다
+// 안내 달력(이미지 도구 포함)은 열 때만 불러온다
 const ExportPage = lazy(() => import('../features/export/ExportPage.tsx').then((m) => ({ default: m.ExportPage })));
-import { CalendarIcon, ChatIcon, CheckIcon, GearIcon, UsersIcon } from '../components/icons.tsx';
-// 예전 홈(features/home: 오늘 수업·할 일 알림)은 보관 중(26단계, CLAUDE.md "보관 중인 모듈")
-import { TodoPage } from '../features/todos/TodoPage.tsx';
+import { CalendarIcon, ChatIcon, GearIcon, HammerIcon, TableIcon } from '../components/icons.tsx';
 import { BriefingPage } from '../features/briefing/BriefingPage.tsx';
-import { AttendancePage } from '../features/attendance/AttendancePage.tsx';
-
-import { MakeupPage } from '../features/makeup/MakeupPage.tsx';
+import { DevPage } from '../features/dev/DevPage.tsx';
 import { PlanPage } from '../features/plan/PlanPage.tsx';
+import { PlanSettingsPage } from '../features/plan/PlanSettingsPage.tsx';
 import { RosterPage } from '../features/roster/RosterPage.tsx';
 import { SettingsPage } from '../features/settings/SettingsPage.tsx';
 import { HarinPage } from '../features/harin/HarinPage.tsx';
@@ -28,19 +26,29 @@ export interface TabDef {
   fullScreen?: boolean;
 }
 
-// SPEC_home 1.1·6장: 할 일(주소는 예전 그대로 #/home) / 브리핑 / 시간표 / 달력 / 설정. 숨은 화면은 hiddenUnder 탭이 켜진 것으로 표시
+const Loading = () => <p className="py-8 text-center text-[15px] text-ink3">불러오는 중…</p>;
+
 export const TABS: TabDef[] = [
-  { id: 'home', label: '할 일', icon: CheckIcon, render: () => <TodoPage /> },
+  {
+    id: 'plan',
+    label: '체험/보강',
+    icon: CalendarIcon,
+    render: ([a, b]) => (a === 'settings' ? <PlanSettingsPage /> : <PlanPage month={a} date={b} />),
+  },
   { id: 'briefing', label: '브리핑', icon: ChatIcon, render: (params) => <BriefingPage params={params} /> },
-  { id: 'roster', label: '시간표', icon: UsersIcon, render: (params) => <RosterPage params={params} /> },
-  { id: 'plan', label: '달력', icon: CalendarIcon, render: ([month]) => <PlanPage month={month} /> },
-  { id: 'settings', label: '설정', icon: GearIcon, render: () => <SettingsPage /> },
-  { id: 'export', label: '안내 달력 만들기', icon: CalendarIcon, hiddenUnder: 'plan', render: () => (
-      <Suspense fallback={<p className="py-8 text-center text-base text-stone-500">불러오는 중…</p>}>
+  { id: 'roster', label: '시간표', icon: TableIcon, render: (params) => <RosterPage params={params} /> },
+  { id: 'dev', label: '앱개선', icon: HammerIcon, render: () => <DevPage /> },
+  { id: 'settings', label: '설정', icon: GearIcon, render: (params) => <SettingsPage params={params} /> },
+  {
+    id: 'export',
+    label: '안내 달력',
+    icon: CalendarIcon,
+    hiddenUnder: 'plan',
+    render: () => (
+      <Suspense fallback={<Loading />}>
         <ExportPage />
       </Suspense>
-    ) },
-  { id: 'attend', label: '출석', icon: CalendarIcon, hiddenUnder: 'plan', render: (params) => <AttendancePage params={params} /> },
-  { id: 'harin', label: '하린', icon: CalendarIcon, hiddenUnder: 'home', fullScreen: true, render: () => <HarinPage /> },
-  { id: 'makeup', label: '토요보강', icon: CalendarIcon, hiddenUnder: 'plan', render: ([month]) => <MakeupPage month={month} /> },
+    ),
+  },
+  { id: 'harin', label: '하린', icon: CalendarIcon, hiddenUnder: 'roster', fullScreen: true, render: () => <HarinPage /> },
 ];

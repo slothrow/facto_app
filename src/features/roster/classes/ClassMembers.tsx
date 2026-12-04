@@ -34,14 +34,14 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
   return (
     <Card title={`현재 명단 ${members.length}명`}>
       {members.length === 0 ? (
-        <p className="mb-3 text-base text-stone-500">배정된 학생이 없어요.</p>
+        <p className="mb-3 text-base text-ink3">배정된 학생이 없어요.</p>
       ) : (
-        <ul className="mb-3 divide-y divide-stone-100">
+        <ul className="mb-3 divide-y divide-line2">
           {members.map((s) => (
             <li key={s.id} className="flex items-center gap-2 py-1">
               <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="flex min-h-12 flex-1 items-center gap-2 text-left text-base">
                 <span className="font-medium">{s.name}</span>
-                <span className="text-stone-500">{studentGradeLabel(s, today)}</span>
+                <span className="text-ink3">{studentGradeLabel(s, today)}</span>
                 {leaving.has(s.id) && <span className="text-sm text-amber-700">{leaving.get(s.id)}까지</span>}
               </button>
               {active && (
@@ -49,7 +49,7 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
                   <Button className="px-3" onClick={() => setMoveId(s.id)}>
                     이동
                   </Button>
-                  <Button variant="ghost" className="px-3 text-red-700" onClick={() => setRemoveId(s.id)}>
+                  <Button variant="ghost" className="px-3 text-danger" onClick={() => setRemoveId(s.id)}>
                     빼기
                   </Button>
                 </>
@@ -61,12 +61,12 @@ export function ClassMembers({ cls }: { cls: ClassRow }) {
 
       {upcoming.length > 0 && (
         <div className="mb-3">
-          <h3 className="mb-1 text-sm font-semibold text-stone-600">들어올 예정</h3>
+          <h3 className="mb-1 text-sm font-semibold text-ink2">들어올 예정</h3>
           <ul className="space-y-1">
             {upcoming.map(({ e, s }) => (
               <li key={e.id}>
                 <button type="button" onClick={() => navigate(`/roster/student/${s.id}`)} className="min-h-11 text-left text-base">
-                  {s.name} <span className="text-sm text-stone-500">{e.startDate}부터</span>
+                  {s.name} <span className="text-sm text-ink3">{e.startDate}부터</span>
                 </button>
               </li>
             ))}
@@ -130,17 +130,17 @@ function StudentPicker({ cls, onClose, onPick }: { cls: ClassRow; onClose: () =>
   return (
     <BottomSheet title={`${classDisplayName(cls, today)}에 넣을 학생`} onClose={onClose}>
       <input className={`${inputClass} mb-3`} placeholder="이름 검색 (초성 가능)" value={q} onChange={(e) => setQ(e.target.value)} />
-      <ul className="divide-y divide-stone-100">
+      <ul className="divide-y divide-line2">
         {list.map(({ s, cur }) => (
           <li key={s.id}>
             <button type="button" onClick={() => onPick(s.id)} className="flex min-h-12 w-full items-center gap-2 text-left text-base">
               <span className="font-medium">{s.name}</span>
-              <span className="text-stone-500">{studentGradeLabel(s, today)}</span>
-              <span className="ml-auto text-sm text-stone-500">{cur ? classDisplayName(cur, today) : '반 미배정'}</span>
+              <span className="text-ink3">{studentGradeLabel(s, today)}</span>
+              <span className="ml-auto text-sm text-ink3">{cur ? classDisplayName(cur, today) : '반 미배정'}</span>
             </button>
           </li>
         ))}
-        {list.length === 0 && <li className="py-4 text-center text-stone-500">넣을 수 있는 학생이 없어요.</li>}
+        {list.length === 0 && <li className="py-4 text-center text-ink3">넣을 수 있는 학생이 없어요.</li>}
       </ul>
     </BottomSheet>
   );

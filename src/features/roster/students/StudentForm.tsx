@@ -166,9 +166,9 @@ export function StudentForm({ student, onClose }: { student: StudentRow; onClose
                 </Button>
               );
             return (
-              <div key={i} className="space-y-2 rounded-xl border border-stone-200 p-3">
+              <div key={i} className="space-y-2 rounded-xl border border-line p-3">
                 <div className="flex items-center gap-2">
-                  <span className="flex-1 text-sm font-semibold text-stone-600">학부모 {i + 1}</span>
+                  <span className="flex-1 text-sm font-semibold text-ink2">학부모 {i + 1}</span>
                   <ContactPickButton onPick={(c) => setGuardian(i, { name: c.name, phone: c.phone })} />
                 </div>
                 <div className="grid grid-cols-[1fr_6rem] gap-2">
@@ -193,7 +193,7 @@ export function StudentForm({ student, onClose }: { student: StudentRow; onClose
                     <input type="radio" checked={g.isPrimary} onChange={() => setGuardian(i, { isPrimary: true })} className="h-5 w-5" />
                     대표 연락처
                   </label>
-                  <Button variant="ghost" className="text-red-700" onClick={() => set('guardians', guardians.filter((_, j) => j !== i))}>
+                  <Button variant="ghost" className="text-danger" onClick={() => set('guardians', guardians.filter((_, j) => j !== i))}>
                     삭제
                   </Button>
                 </div>
@@ -254,7 +254,7 @@ export function StudentForm({ student, onClose }: { student: StudentRow; onClose
             </>
           )}
           <div>
-            <span className="mb-1 block text-sm font-medium text-stone-600">가능 시간</span>
+            <span className="mb-1 block text-sm font-medium text-ink2">가능 시간</span>
             <div className="space-y-2">
               {CLASS_WEEKDAYS.map((wd) => {
                 const on = wd in s.availability;
@@ -264,7 +264,7 @@ export function StudentForm({ student, onClose }: { student: StudentRow; onClose
                       type="button"
                       aria-pressed={on}
                       onClick={() => toggleDay(wd)}
-                      className={`h-11 w-11 shrink-0 rounded-full border text-base ${on ? 'border-emerald-700 bg-emerald-700 text-white' : 'border-stone-300 bg-white'}`}
+                      className={`h-11 w-11 shrink-0 rounded-full border text-base ${on ? 'border-pri bg-pri text-white' : 'border-line bg-white'}`}
                     >
                       {WEEKDAY_NAMES[wd]}
                     </button>
@@ -278,7 +278,7 @@ export function StudentForm({ student, onClose }: { student: StudentRow; onClose
                         aria-label={`${WEEKDAY_NAMES[wd]}요일 몇 시 이후`}
                       />
                     )}
-                    {on && <span className="shrink-0 text-sm text-stone-500">이후</span>}
+                    {on && <span className="shrink-0 text-sm text-ink3">이후</span>}
                   </div>
                 );
               })}
@@ -293,9 +293,9 @@ export function StudentForm({ student, onClose }: { student: StudentRow; onClose
                 key={id}
                 type="button"
                 onClick={() => setSiblings(siblings.filter((x) => x !== id))}
-                className="min-h-11 rounded-full bg-stone-100 px-3 text-base"
+                className="min-h-11 rounded-full bg-seg px-3 text-base"
               >
-                {roster.students.find((x) => x.id === id)?.name ?? '?'} ✕
+                {roster.students.find((x) => x.id === id)?.name ?? '?'} ×
               </button>
             ))}
           </div>
@@ -338,7 +338,7 @@ export function StudentForm({ student, onClose }: { student: StudentRow; onClose
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="space-y-3">
-      <h3 className="border-b border-stone-200 pb-1 text-base font-bold text-stone-800">{title}</h3>
+      <h3 className="border-b border-line pb-1 text-base font-bold text-ink">{title}</h3>
       {children}
     </section>
   );

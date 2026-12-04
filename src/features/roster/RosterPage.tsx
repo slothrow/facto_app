@@ -1,9 +1,11 @@
-// 시간표 탭. 상단 전환: [시간표] [학생] [대기자] [빈자리] [편성]. 빈자리: #/roster/vacancy
+// 시간표 탭. 상단 전환: [시간표] [학생] [대기자] [편성]. (빈자리 탭은 없앴다 — 예전 주소 #/roster/vacancy는 #/roster로 넘어간다)
 // 주소: #/roster/classes, #/roster/students, #/roster/waitlist, #/roster/class/<id>, #/roster/student/<id>,
 // #/roster/sim(시안 목록), #/roster/sim/<시안 id>, #/roster/sim/<시안 id>/apply, #/roster/sim-compare
 // (주소에는 id만 넣는다. 이름은 넣지 않는다)
 import { Suspense, lazy, type ReactNode } from 'react';
 import { navigate } from '../../app/router.ts';
+import { KidTableIcon } from '../../components/icons.tsx';
+import { PageHeader } from '../../components/PageHeader.tsx';
 import { ClassDetail } from './classes/ClassDetail.tsx';
 import { ClassListView } from './classes/ClassListView.tsx';
 import { StudentCard } from './students/StudentCard.tsx';
@@ -21,7 +23,6 @@ const SECTIONS = [
   { id: 'classes', label: '시간표' },
   { id: 'students', label: '학생' },
   { id: 'waitlist', label: '대기자' },
-  { id: 'vacancy', label: '빈자리' },
   { id: 'sim', label: '편성' },
 ] as const;
 
@@ -53,7 +54,6 @@ export function RosterPage({ params }: { params: string[] }) {
     section = 'students';
     body = <StudentListView filterParam={id} />;
   } else if (view === 'vacancy') {
-    section = 'vacancy';
     body = <VacancyView />;
   } else if (view === 'waitlist') {
     section = 'waitlist';
@@ -62,9 +62,17 @@ export function RosterPage({ params }: { params: string[] }) {
     body = <ClassListView mode={id} />;
   }
 
+  const top = ['classes', 'students', 'waitlist', 'sim'].includes(view) && !(view === 'sim' && id);
   return (
     <div className="space-y-4">
-      <div role="tablist" className="grid grid-cols-5 gap-1 rounded-2xl bg-stone-200/70 p-1 md:max-w-xl">
+      {top && (
+        <PageHeader
+          title="시간표"
+          shortcut={{ label: '하린시간표', onClick: () => navigate('/harin'), icon: <KidTableIcon className="h-[18px] w-[18px]" />, tone: 'harin' }}
+          onGear={() => navigate('/settings')}
+        />
+      )}
+      <div role="tablist" className="grid grid-cols-4 gap-1 rounded-2xl bg-seg/70 p-1">
         {SECTIONS.map((s) => (
           <button
             key={s.id}
@@ -73,14 +81,14 @@ export function RosterPage({ params }: { params: string[] }) {
             aria-selected={section === s.id}
             onClick={() => navigate(`/roster/${s.id}`)}
             className={`h-11 rounded-xl text-[15px] font-semibold md:text-base ${
-              section === s.id ? 'bg-white text-emerald-800 shadow-sm' : 'text-stone-600'
+              section === s.id ? 'bg-white text-pri shadow-sm' : 'text-ink2'
             }`}
           >
             {s.label}
           </button>
         ))}
       </div>
-      <Suspense fallback={<p className="py-8 text-center text-base text-stone-500">불러오는 중…</p>}>{body}</Suspense>
+      <Suspense fallback={<p className="py-8 text-center text-base text-ink3">불러오는 중…</p>}>{body}</Suspense>
     </div>
   );
 }
