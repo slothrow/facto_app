@@ -3,7 +3,8 @@
 // 폰: 전체 화면. PC(≥1024): 오른쪽 편집 칸 자리(폭 440).
 import { useState } from 'react';
 import { useRoster } from '../../../app/RosterContext.tsx';
-import { ConfirmDialog } from '../../../components/ui.tsx';
+import { BottomSheet, ConfirmDialog } from '../../../components/ui.tsx';
+import { useInstallPrompt } from '../../../lib/installPrompt.ts';
 import { shortTime, toMinutes, fromMinutes } from '../../../engine/classTime.ts';
 import { VIEW_END, VIEW_START } from '../../../engine/harin/index.ts';
 import { HARIN_COLORS as C, academyPalette, useHarinScale } from '../harinTheme.ts';
@@ -63,6 +64,7 @@ function Home({ currentId, nav, onOpenTimetable, onClose }: { currentId: string 
   const list = [...roster.kidTimetables].sort((a, b) => a.sort - b.sort);
   const t = list.find((x) => x.id === currentId);
   const [confirmDel, setConfirmDel] = useState(false);
+  const [installOpen, setInstallOpen] = useState(false);
   const blocksOfT = t ? roster.kidBlocks.filter((b) => b.timetableId === t.id).length : 0;
   void onOpenTimetable;
 
@@ -117,6 +119,12 @@ function Home({ currentId, nav, onOpenTimetable, onClose }: { currentId: string 
       </Card>
 
       {t && <DangerZone label="이 시간표 지우기" onClick={() => setConfirmDel(true)} />}
+
+      <Group>홈 화면</Group>
+      <Card>
+        <Row title="홈 화면에 하린 아이콘 만들기" sub="학사운영 앱과 따로 아이콘이 생겨요" onClick={() => setInstallOpen(true)} />
+      </Card>
+      {installOpen && <InstallSheet onClose={() => setInstallOpen(false)} />}
       {confirmDel && t && (
         <ConfirmDialog
           title={`"${t.name}"을 지울까요?`}
@@ -191,5 +199,29 @@ function Clone({ currentId, nav, onOpenTimetable }: { currentId: string | null; 
         </Field>
       </Card>
     </>
+  );
+}
+
+/** 홈 화면에 하린 아이콘 만들기 안내(안드로이드·아이폰). 크롬이 설치 요청을 줬으면 [바로 추가]도 보인다 */
+function InstallSheet({ onClose }: { onClose: () => void }) {
+  const { canPrompt, prompt } = useInstallPrompt();
+  const atHarin = window.location.pathname.startsWith('/harin');
+  return (
+    <BottomSheet title="홈 화면에 하린 아이콘 만들기" onClose={onClose}>
+      <div className="space-y-3 text-[15px]" style={{ color: C.ink }}>
+        {!atHarin && <p style={{ color: C.ink2 }}>하린 아이콘은 주소 끝에 /harin이 붙은 화면에서 추가해야 해요. 주소창에 직접 /harin으로 들어와 주세요.</p>}
+        <p>
+          <b>안드로이드</b> 크롬: ⋮ 메뉴 → <b>홈 화면에 추가</b>
+        </p>
+        <p>
+          <b>아이폰</b> 사파리: 공유 → <b>홈 화면에 추가</b>
+        </p>
+        {canPrompt && (
+          <button type="button" onClick={() => void prompt().then((ok) => ok && onClose())} className="h-12 w-full rounded-2xl text-[15px] font-bold text-white" style={{ background: C.accent }}>
+            바로 추가
+          </button>
+        )}
+      </div>
+    </BottomSheet>
   );
 }

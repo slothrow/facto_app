@@ -1,6 +1,7 @@
 import { AppDataProvider, useAppData } from './app/AppDataContext.tsx';
 import { navigate, redirectFor, useHashRoute } from './app/router.ts';
 import { useEffect } from 'react';
+import { applyAppIdentity } from './lib/appIdentity.ts';
 import { useRoster } from './app/RosterContext.tsx';
 import { useDevBadge } from './features/dev/devSeen.ts';
 import { useBriefingBadge } from './features/briefing/useBriefingBadge.ts';
@@ -53,6 +54,9 @@ function Shell() {
   const { roster } = useRoster();
   const me = useMe();
   const tab = TABS.find((t) => t.id === tabId) ?? TABS[0];
+  // 하린 시간표 화면 ↔ 다른 탭: 홈 화면에 추가할 때 쓰이는 manifest·아이콘·제목을 화면에 맞춘다(처음 한 번은 index.html <head> 스크립트가 한다)
+  const isHarinTab = tab.id === 'harin';
+  useEffect(() => applyAppIdentity(isHarinTab), [isHarinTab]);
   const help = helpFor(tab.id, tab.id === tabId ? params : []);
   const badges: Record<string, number> = { dev: useDevBadge(roster, me.role), briefing: useBriefingBadge() };
 

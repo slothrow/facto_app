@@ -3,11 +3,42 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#1F3A8A" />
+    <!-- 주소가 /harin이면 하린 시간표로 홈 화면에 추가되게 manifest·아이콘·제목·색을 바꾼다.
+         브라우저가 manifest를 읽기 전에 바뀌어야 해서 여기(<head> 맨 앞쪽)에서 처리한다. 같은 값이 src/lib/appIdentity.ts에도 있다 -->
+    <script>
+      (function () {
+        var p = location.pathname;
+        var harin = p === '/harin' || p.indexOf('/harin/') === 0;
+        var d = document;
+        function link(rel, href, type) {
+          var l = d.createElement('link');
+          l.rel = rel;
+          l.href = href;
+          if (type) l.type = type;
+          d.head.appendChild(l);
+        }
+        function meta(name, content) {
+          var m = d.createElement('meta');
+          m.name = name;
+          m.content = content;
+          d.head.appendChild(m);
+        }
+        link('manifest', harin ? '/harin.webmanifest' : '/manifest.webmanifest');
+        link('apple-touch-icon', harin ? '/icons/harin-apple-touch-180.png' : '/apple-touch-icon-180x180.png');
+        link('icon', harin ? '/icons/harin-icon.svg' : '/icon.svg', 'image/svg+xml');
+        meta('apple-mobile-web-app-title', harin ? '하린' : '학사운영');
+        meta('theme-color', harin ? '#C2185B' : '#1F3A8A');
+        meta('mobile-web-app-capable', 'yes');
+        // 빌드 도구가 뒤에 넣는 manifest 링크는 쓰이지 않게 정리(처음 것이 쓰인다)
+        d.addEventListener('DOMContentLoaded', function () {
+          var ls = d.querySelectorAll('link[rel="manifest"]');
+          for (var i = 1; i < ls.length; i++) ls[i].remove();
+          if (harin) d.title = '하린 시간표';
+        });
+      })();
+    </script>
     <meta name="description" content="요일별 회차 계획과 수업 안내 달력 만들기" />
     <link rel="icon" href="/favicon.ico" sizes="48x48" />
-    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
-    <link rel="apple-touch-icon" href="/apple-touch-icon-180x180.png" />
     <title>망포꿈수학 학사운영</title>
   </head>
   <body>

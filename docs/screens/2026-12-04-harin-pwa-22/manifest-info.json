@@ -1,0 +1,102 @@
+{
+  "/harin": {
+    "count": 1,
+    "href": "http://localhost:5199/harin.webmanifest",
+    "apple": "http://localhost:5199/icons/harin-apple-touch-180.png",
+    "title": "하린 시간표",
+    "theme": "#C2185B",
+    "appTitle": "하린",
+    "manifest": {
+      "id": "/harin",
+      "name": "하린 시간표",
+      "short_name": "하린",
+      "description": "하린이 평일 시간표",
+      "lang": "ko",
+      "start_url": "/harin",
+      "scope": "/harin",
+      "display": "standalone",
+      "orientation": "any",
+      "background_color": "#FBF8F3",
+      "theme_color": "#C2185B",
+      "icons": [
+        {
+          "src": "/icons/harin-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        },
+        {
+          "src": "/icons/harin-512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        },
+        {
+          "src": "/icons/harin-maskable-512.png",
+          "sizes": "512x512",
+          "type": "image/png",
+          "purpose": "maskable"
+        }
+      ]
+    },
+    "hash": "#/harin",
+    "path": "/harin"
+  },
+  "/": {
+    "count": 1,
+    "href": "http://localhost:5199/manifest.webmanifest",
+    "apple": "http://localhost:5199/apple-touch-icon-180x180.png",
+    "title": "망포꿈수학 학사운영",
+    "theme": "#1F3A8A",
+    "appTitle": "학사운영",
+    "manifest": {
+      "name": "망포꿈수학 학사운영",
+      "short_name": "학사운영",
+      "description": "요일별 회차 계획과 수업 안내 달력 만들기",
+      "start_url": "/",
+      "display": "standalone",
+      "background_color": "#ffffff",
+      "theme_color": "#1F3A8A",
+      "lang": "ko",
+      "scope": "/",
+      "orientation": "portrait",
+      "shortcuts": [
+        {
+          "name": "하린 시간표",
+          "short_name": "하린",
+          "url": "/#/harin",
+          "icons": [
+            {
+              "src": "icons/harin-192.png",
+              "sizes": "192x192",
+              "type": "image/png"
+            }
+          ]
+        }
+      ],
+      "icons": [
+        {
+          "src": "pwa-64x64.png",
+          "sizes": "64x64",
+          "type": "image/png"
+        },
+        {
+          "src": "pwa-192x192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        },
+        {
+          "src": "pwa-512x512.png",
+          "sizes": "512x512",
+          "type": "image/png"
+        },
+        {
+          "src": "maskable-icon-512x512.png",
+          "sizes": "512x512",
+          "type": "image/png",
+          "purpose": "maskable"
+        }
+      ]
+    },
+    "hash": "",
+    "path": "/"
+  }
+}
