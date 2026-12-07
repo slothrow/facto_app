@@ -13,7 +13,7 @@ export function CallNamesSection() {
   const list = callNameList(roster);
   const custom = list.filter((x) => x.custom).length;
   return (
-    <Card title="부르는 이름 확인">
+    <Card>
       <p className="text-base text-ink2">
         개인브리핑 문구의 {'{이름}'} 자리에 들어가는 이름이에요. 비어 있으면 이름에서 자동으로 만들어요(최하솜 → 하솜이).
       </p>

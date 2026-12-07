@@ -1,4 +1,4 @@
-// 설정 → 앱개선 → 내 이름·역할. 이름만 고친다. 역할(선생님/개발자)은 로그인 명단(app_members)에서 와서 보기만 한다.
+// 설정 → 앱개선 → 내 이름(역할은 보기만). 이름만 고친다. 역할(선생님/개발자)은 로그인 명단(app_members)에서 와서 보기만 한다.
 import { useEffect, useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import { Card, Field, inputClass } from '../../components/ui.tsx';
@@ -15,7 +15,7 @@ export function MeSection() {
     else showToast('이름을 바꾸지 못했어요');
   };
   return (
-    <Card title="내 이름 · 역할">
+    <Card>
       <Field label="이름" hint="앱개선 대화에 이 이름으로 보여요.">
         <input className={inputClass} value={name} placeholder={me.role === 'developer' ? '개발자' : '원장님'} onChange={(e) => setName(e.target.value)} onBlur={() => void save()} />
       </Field>

@@ -11,7 +11,7 @@ export function MakeupHoursSection() {
   const hours = defaultMakeupHours(data.settings);
   const isDefault = hours.start === DEFAULT_MAKEUP_HOURS.start && hours.end === DEFAULT_MAKEUP_HOURS.end;
   return (
-    <Card title="보강데이 시간">
+    <Card>
       <p className="mb-2 text-[13px] text-ink2">토요 보강 타임(30분)이 이 시간에 맞춰 나와요. 그날만 다르게 하려면 날짜를 눌러 바꿔요.</p>
       <MakeupHoursEditor value={hours} onChange={(h) => commit(updateSettings(data, { makeup: { ...data.settings.makeup, ...h } }))} />
       <p className="mt-2 text-[13px] text-ink2">

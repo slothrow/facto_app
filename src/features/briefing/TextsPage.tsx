@@ -6,6 +6,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import { navigate } from '../../app/router.ts';
+import { backTarget } from '../settings/origin.ts';
 import { todayStr, useRoster } from '../../app/RosterContext.tsx';
 import { ChevronLeft } from '../../components/icons.tsx';
 import { BottomSheet, Button, Card, ConfirmDialog, Field, inputClass } from '../../components/ui.tsx';
@@ -39,7 +40,7 @@ export function TextsPage({ stage: stageParam, target }: { stage?: string; targe
   return (
     <div className="space-y-4">
       <header className="flex min-h-11 items-center gap-1">
-        <button type="button" onClick={() => navigate('/briefing')} aria-label="브리핑으로 돌아가기" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-ctl text-ink2 hover:bg-hover">
+        <button type="button" onClick={() => navigate(backTarget('/briefing'))} aria-label="뒤로" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-ctl text-ink2 hover:bg-hover">
           <ChevronLeft className="h-[22px] w-[22px]" />
         </button>
         <h1 className="flex-1 text-[24px] font-extrabold tracking-[-0.4px]">문구 관리</h1>

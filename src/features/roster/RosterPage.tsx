@@ -4,6 +4,7 @@
 // (주소에는 id만 넣는다. 이름은 넣지 않는다)
 import { Suspense, lazy, type ReactNode } from 'react';
 import { navigate } from '../../app/router.ts';
+import { backTarget } from '../settings/origin.ts';
 import { useRoster } from '../../app/RosterContext.tsx';
 import { ChevronLeft, KidTableIcon } from '../../components/icons.tsx';
 import { PageHeader } from '../../components/PageHeader.tsx';
@@ -98,7 +99,7 @@ export function RosterPage({ params }: { params: string[] }) {
       )}
       {back && (
         <header className="flex min-h-11 items-center gap-1">
-          <button type="button" onClick={() => navigate('/settings/roster')} aria-label="설정으로 돌아가기" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-ctl text-ink2 hover:bg-hover">
+          <button type="button" onClick={() => navigate(backTarget('/settings/roster'))} aria-label="설정으로 돌아가기" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-ctl text-ink2 hover:bg-hover">
             <ChevronLeft className="h-[22px] w-[22px]" />
           </button>
           <h1 className="text-[24px] font-extrabold tracking-[-0.4px]">{back}</h1>

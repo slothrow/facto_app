@@ -28,6 +28,11 @@ export function navigate(path: string) {
  */
 export function redirectFor(segments: string[]): string | null {
   const [tab, a] = segments;
+  if (tab === 'settings' && segments.length === 2) {
+    // 설정 메뉴 개편(PROMPTS_25): 예전에 두 줄이 같이 쓰던 주소를 줄마다 하나씩으로
+    if (a === 'dev') return '/settings/me';
+    if (a === 'academy') return '/settings/academy-info';
+  }
   if (tab === 'home' || tab === 'attend' || tab === 'makeup') return '/plan';
   if (tab === 'roster' && a === 'vacancy') return '/roster';
   return null;

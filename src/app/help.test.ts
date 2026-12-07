@@ -23,6 +23,21 @@ const ROUTES: [string, string[], string][] = [
   ['export', [], '안내 달력'],
   ['dev', [], '앱개선'],
   ['settings', [], '설정'],
+  ['settings', ['briefing'], '브리핑 설정'],
+  ['settings', ['roster'], '시간표 설정'],
+  ['settings', ['holidays'], '공휴일'],
+  ['settings', ['closures'], '휴원·행사'],
+  ['settings', ['makeup-hours'], '보강데이 시간'],
+  ['settings', ['anchors'], '진도 시작점'],
+  ['settings', ['notice'], '안내 달력 문구'],
+  ['settings', ['curriculum'], '교육과정'],
+  ['settings', ['call-names'], '부르는 이름'],
+  ['settings', ['hours'], '운영 요일·시간'],
+  ['settings', ['import'], '엑셀로 가져오기'],
+  ['settings', ['me'], '내 이름'],
+  ['settings', ['academy-info'], '공부방 정보'],
+  ['settings', ['account'], '계정'],
+  ['settings', ['backup'], '백업·복원'],
 ];
 
 describe('helpFor', () => {
