@@ -1,6 +1,6 @@
-// 시간표 탭. 선택 메뉴: [시간표] [학생] [대기자 n]. 편성·진도 가져오기는 ⚙ 시간표 설정에서 연다(주소는 그대로 #/roster/sim…).
-// 주소: #/roster/classes, #/roster/students, #/roster/waitlist, #/roster/class/<id>(반 시트가 열린 시간표), #/roster/student/<id>,
-// #/roster/sim(시안 목록), #/roster/sim/<시안 id>, #/roster/sim/<시안 id>/apply, #/roster/sim-compare, #/roster/progress-import
+// 시간표 탭. 선택 메뉴: [시간표] [학생] [대기자 n] [반편성]. 진도 가져오기는 ⚙ 시간표 설정에서 연다.
+// 주소: #/roster/classes, #/roster/students, #/roster/waitlist, #/roster/sim(반편성 연습판), #/roster/class/<id>(반 시트가 열린 시간표), #/roster/student/<id>, #/roster/progress-import
+// 예전 #/roster/sim/<id>·/apply·sim-compare는 router.redirectFor가 #/roster/sim으로 넘긴다
 // (주소에는 id만 넣는다. 이름은 넣지 않는다)
 import { Suspense, lazy, type ReactNode } from 'react';
 import { navigate } from '../../app/router.ts';
@@ -16,14 +16,11 @@ import { StudentCard } from './students/StudentCard.tsx';
 import { StudentListView } from './students/StudentListView.tsx';
 import { OPEN_STAGES } from './waitlist/waitlistModel.ts';
 import { WaitlistView } from './waitlist/WaitlistView.tsx';
-// 편성 화면(드래그 도구 포함)은 열 때만 불러온다(첫 화면 로딩을 가볍게)
-const DraftEditor = lazy(() => import('../simulator/DraftEditor.tsx').then((m) => ({ default: m.DraftEditor })));
-const DraftListView = lazy(() => import('../simulator/DraftListView.tsx').then((m) => ({ default: m.DraftListView })));
-const CompareView = lazy(() => import('../simulator/CompareView.tsx').then((m) => ({ default: m.CompareView })));
-const ApplyView = lazy(() => import('../simulator/ApplyView.tsx').then((m) => ({ default: m.ApplyView })));
+// 반편성 연습판(PROMPTS_26)은 열 때만 불러온다(첫 화면 로딩을 가볍게)
+const BoardEditor = lazy(() => import('../simulator/BoardEditor.tsx').then((m) => ({ default: m.BoardEditor })));
 import { VacancyView } from '../vacancy/VacancyView.tsx';
 
-type Section = 'classes' | 'students' | 'waitlist';
+type Section = 'classes' | 'students' | 'waitlist' | 'sim';
 
 export function RosterPage({ params }: { params: string[] }) {
   const [view = 'classes', id, ...rest] = params;
@@ -33,22 +30,9 @@ export function RosterPage({ params }: { params: string[] }) {
   let body: ReactNode;
   let sheet: ReactNode = null;
   let back: string | null = null;
-  if (view === 'sim-compare') {
-    section = null;
-    back = '시안 비교';
-    body = <CompareView />;
-  } else if (view === 'sim' && id && rest[0] === 'apply') {
-    section = null;
-    back = '시안 적용';
-    body = <ApplyView key={id} draftId={id} />;
-  } else if (view === 'sim' && id) {
-    section = null;
-    back = '시안 고치기';
-    body = <DraftEditor key={id} draftId={id} />;
-  } else if (view === 'sim') {
-    section = null;
-    back = '반 편성';
-    body = <DraftListView />;
+  if (view === 'sim') {
+    section = 'sim';
+    body = <BoardEditor />;
   } else if (view === 'progress-import') {
     section = null;
     back = '진도 가져오기';
@@ -93,6 +77,7 @@ export function RosterPage({ params }: { params: string[] }) {
               { id: 'classes', label: '시간표' },
               { id: 'students', label: '학생' },
               { id: 'waitlist', label: '대기자', count: waiting },
+              { id: 'sim', label: '반편성' },
             ]}
           />
         </>

@@ -1,6 +1,7 @@
 // 아주 작은 해시 라우터. 주소 예: #/plan/2027-01, #/settings
 // 페이지 3개뿐이라 라우터 라이브러리 없이 처리한다.
 import { useEffect, useState } from 'react';
+import { pickDraft } from './simPick.ts';
 
 const parse = () =>
   window.location.hash
@@ -35,5 +36,11 @@ export function redirectFor(segments: string[]): string | null {
   }
   if (tab === 'home' || tab === 'attend' || tab === 'makeup') return '/plan';
   if (tab === 'roster' && a === 'vacancy') return '/roster';
+  // 반편성 개편(PROMPTS_26): 예전 시안 목록·고치기·적용·비교 주소는 모두 반편성 한 화면으로. 시안 주소면 그 시안을 연다
+  if (tab === 'roster' && a === 'sim-compare') return '/roster/sim';
+  if (tab === 'roster' && a === 'sim' && segments.length > 2) {
+    pickDraft(segments[2]);
+    return '/roster/sim';
+  }
   return null;
 }

@@ -4,205 +4,112 @@
 // - 50분이 아닌 반은 블록 길이대로 + 아래 작은 "90분 수업"
 // - 눈금 16px(숫자만), 폰 좌우 여백 6px, 요일 사이 2px. PC도 폰과 같은 크기(가운데 640px 칸 안)
 // - 이름 탭 → 시트(정보 수정 / 반 이동 / 학생 카드), 반 머리 탭 → 반 시트, 빈 곳 탭 → 그 요일·시간(10분 단위)으로 반 추가
-import { useState, type MouseEvent } from 'react';
+import { useState } from 'react';
 import { navigate } from '../../../app/router.ts';
+import { useAppData } from '../../../app/AppDataContext.tsx';
 import { todayStr, useRoster } from '../../../app/RosterContext.tsx';
-import { TONE_EDGE, TONE_HEAD, gradeTone } from '../../../components/ClassChip.tsx';
-import { NameParts } from '../../../components/NameParts.tsx';
 import { BottomSheet, Button, Field, inputClass } from '../../../components/ui.tsx';
 import { useClassLengthOn } from '../../../app/courseMonth.ts';
-import { CLASS_MINUTES, fromMinutes, toMinutes } from '../../../engine/classTime.ts';
+import { fromMinutes, toMinutes } from '../../../engine/classTime.ts';
 import { weekdayOf } from '../../../engine/dates.ts';
 import { classGradeCodeOn } from '../../../engine/grade.ts';
 import type { Weekday } from '../../../engine/types.ts';
-import type { ClassRow, EnrollmentRow, RosterChange, RosterData, StudentRow } from '../../../storage/rosterTypes.ts';
+import type { ClassRow, EnrollmentRow, RosterChange, StudentRow } from '../../../storage/rosterTypes.ts';
+import { ClassBoard, type BoardClass } from '../board/ClassBoard.tsx';
+import { MoveConfirm } from '../board/MoveConfirm.tsx';
+import { slotIsFree } from '../board/moveClass.ts';
 import { EnrollSheet } from '../students/EnrollSheet.tsx';
 import { StudentForm } from '../students/StudentForm.tsx';
-import {
-  CAPACITY,
-  CLASS_WEEKDAYS,
-  WEEKDAY_NAMES,
-  classDisplayName,
-  classHeaderParts,
-  layoutDayBlocks,
-  classHeadcount,
-  classMembersOn,
-  freeStandardSlots,
-  type LengthOf,
-  studentGradeLabel,
-  timetableRange,
-} from '../rosterModel.ts';
+import { WEEKDAY_NAMES, classDisplayName, classHeadcount, classMembersOn, freeStandardSlots, studentGradeLabel, timetableRange } from '../rosterModel.ts';
 import { ClassForm } from './ClassForm.tsx';
 
-type Range = { start: number; end: number };
-/** 1분의 높이(px). CSS 변수 --u와 같은 값 */
-const UNIT_PX = 1.8;
-/** 분 → CSS 길이. --u = 1분의 높이 */
-const px = (minutes: number) => `calc(${minutes} * var(--u))`;
-
 export function TimetableGrid({ classes, asOf }: { classes: ClassRow[]; /** 이 날짜 기준 명단(반 편성 적용 후 "그날부터" 보기). 없으면 오늘 */ asOf?: string }) {
-  const { roster } = useRoster();
-  const today = asOf ?? todayStr();
+  const { roster, mutate } = useRoster();
+  const { showToast } = useAppData();
+  const real = todayStr();
+  const today = asOf ?? real;
   const todayWd = asOf ? -1 : weekdayOf(today);
   const lengthOf = useClassLengthOn(today);
   const range = timetableRange(classes, lengthOf);
   const [picked, setPicked] = useState<StudentRow | null>(null);
   const [newAt, setNewAt] = useState<{ weekday: Weekday; startTime: string } | null>(null);
-  // 왼쪽 눈금은 정시(2·3·4·5)만. 숫자만 적는다
-  const hours: number[] = [];
-  for (let m = Math.ceil(range.start / 60) * 60; m < range.end; m += 60) hours.push(m);
+  const [moving, setMoving] = useState<{ id: string; weekday: Weekday; startTime: string } | null>(null);
 
-  return (
-    <>
-      <div className="-mx-2 [--u:1.8px]">
-        <div className="flex gap-0.5">
-          <div className="w-4 shrink-0" />
-          {CLASS_WEEKDAYS.map((wd) => (
-            <div key={wd} className="flex min-w-0 flex-1 justify-center py-0.5">
-              <span className={`border-b-2 px-1 text-[12.5px] leading-[18px] ${wd === todayWd ? 'border-pri font-extrabold text-pri' : 'border-transparent font-bold text-ink2'}`}>{WEEKDAY_NAMES[wd]}</span>
-            </div>
-          ))}
-        </div>
-        <div className="mt-0.5 flex gap-0.5">
-          <div className="relative w-4 shrink-0" style={{ height: px(range.end - range.start) }}>
-            {hours.map((m) => (
-              <span key={m} className="absolute right-0.5 -translate-y-1/2 text-[10.5px] leading-none text-ink3" style={{ top: px(m - range.start) }}>
-                {m / 60 > 12 ? m / 60 - 12 : m / 60}
-              </span>
-            ))}
-          </div>
-          {CLASS_WEEKDAYS.map((wd) => (
-            <DayColumn
-              key={wd}
-              weekday={wd}
-              classes={classes.filter((c) => c.weekday === wd)}
-              range={range}
-              roster={roster}
-              today={today}
-              lengthOf={lengthOf}
-              onPick={setPicked}
-              onEmpty={setNewAt}
-            />
-          ))}
-        </div>
-      </div>
-
-      {picked && <StudentActions student={picked} onClose={() => setPicked(null)} />}
-      {newAt && <ClassForm preset={newAt} onClose={() => setNewAt(null)} />}
-    </>
-  );
-}
-
-function DayColumn({
-  weekday,
-  classes,
-  range,
-  roster,
-  today,
-  lengthOf,
-  onPick,
-  onEmpty,
-}: {
-  weekday: Weekday;
-  classes: ClassRow[];
-  range: Range;
-  roster: RosterData;
-  today: string;
-  lengthOf: LengthOf;
-  onPick: (s: StudentRow) => void;
-  onEmpty: (at: { weekday: Weekday; startTime: string }) => void;
-}) {
-  const free = freeStandardSlots(classes, lengthOf).filter((t) => toMinutes(t) >= range.start && toMinutes(t) + CLASS_MINUTES <= range.end);
-  // 블록마다 이름 줄 수를 세어 높이·위치를 정한다(정원 초과 반만 늘어나고, 아래 블록은 밀려 내려간다)
-  const sorted = [...classes].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
-  const items = sorted.map((c) => {
+  const boardClasses: BoardClass[] = classes.map((c) => {
     const members = classMembersOn(roster, c.id, today);
     const upcoming = roster.enrollments
       .filter((e) => e.classId === c.id && e.startDate > today)
       .map((e) => roster.students.find((s) => s.id === e.studentId))
       .filter((s): s is StudentRow => Boolean(s && s.status !== 'left' && !members.some((m) => m.id === s.id)));
-    return { c, members, upcoming, minutes: lengthOf(c) };
+    return {
+      id: c.id,
+      weekday: c.weekday,
+      startTime: c.startTime,
+      minutes: lengthOf(c),
+      gradeCode: classGradeCodeOn(c, today),
+      count: classHeadcount(roster, c.id, today),
+      names: [
+        ...members.map((s) => ({ key: s.id, text: s.name, review: s.needsReview })),
+        ...upcoming.map((s) => ({ key: `up-${s.id}`, text: s.name, upcoming: true })),
+      ],
+    };
   });
-  const lay = layoutDayBlocks(
-    items.map((i) => ({ startMin: toMinutes(i.c.startTime), minutes: i.minutes, rows: i.members.length + i.upcoming.length, hasLongLabel: i.minutes !== CLASS_MINUTES })),
-    range.start,
-    UNIT_PX,
-  );
-  const colHeight = Math.max((range.end - range.start) * UNIT_PX, lay.bottom);
+  const byId = new Map(classes.map((c) => [c.id, c]));
+  const othersOf = (id: string, wd: Weekday) =>
+    classes.filter((c) => c.id !== id && c.weekday === wd).map((c) => ({ startMin: toMinutes(c.startTime), minutes: lengthOf(c) }));
 
-  // 빈 곳을 누르면 그 위치의 시간(10분 단위로 내림)으로 반 추가
-  const onBackground = (e: MouseEvent<HTMLDivElement>) => {
-    if (e.target !== e.currentTarget) return;
-    const unit = parseFloat(getComputedStyle(e.currentTarget).getPropertyValue('--u')) || 2;
-    const y = e.clientY - e.currentTarget.getBoundingClientRect().top;
-    const m = range.start + Math.floor(y / unit / 10) * 10;
-    onEmpty({ weekday, startTime: fromMinutes(Math.min(m, range.end - CLASS_MINUTES)) });
+  // 끌어 놓기: 겹치면 확인 없이 원래 자리로, 아니면 확인 시트
+  const onDrop = (id: string, wd: Weekday, startMin: number) => {
+    const c = byId.get(id);
+    if (!c || asOf) return;
+    const startTime = fromMinutes(startMin);
+    if (c.weekday === wd && c.startTime === startTime) return;
+    if (!slotIsFree(othersOf(id, wd), startMin, lengthOf(c))) {
+      showToast('다른 반과 겹쳐요');
+      return;
+    }
+    setMoving({ id, weekday: wd, startTime });
   };
 
   return (
-    <div
-      className="relative min-w-0 flex-1 rounded-md border border-line2 bg-surface"
-      style={{ height: colHeight }}
-      onClick={onBackground}
-    >
-      {free.map((t) => (
-        <button
-          key={t}
-          type="button"
-          aria-label={`${WEEKDAY_NAMES[weekday]} ${t.replace(/^0/, '')} 반 추가`}
-          onClick={() => onEmpty({ weekday, startTime: t })}
-          className="absolute inset-x-0 rounded-md hover:bg-hover"
-          style={{ top: px(toMinutes(t) - range.start), height: px(CLASS_MINUTES) }}
+    <>
+      <ClassBoard
+        classes={boardClasses}
+        range={range}
+        todayWd={todayWd}
+        freeSlots={(wd) => freeStandardSlots(classes.filter((c) => c.weekday === wd), lengthOf)}
+        onClassClick={(id) => navigate(`/roster/class/${id}`)}
+        onName={(_id, n) => {
+          const s = roster.students.find((x) => x.id === n.key.replace(/^up-/, ''));
+          if (s) setPicked(s);
+        }}
+        onEmpty={(weekday, startMin) => setNewAt({ weekday, startTime: fromMinutes(startMin) })}
+        onDrop={asOf ? undefined : onDrop}
+        resolveDrop={(id, wd, startMin) => {
+          const c = byId.get(id);
+          return c && slotIsFree(othersOf(id, wd), startMin, lengthOf(c)) ? startMin : null;
+        }}
+        labelOf={(c) => `${WEEKDAY_NAMES[c.weekday]} ${c.startTime} 반`}
+      />
+
+      {picked && <StudentActions student={picked} onClose={() => setPicked(null)} />}
+      {newAt && <ClassForm preset={newAt} onClose={() => setNewAt(null)} />}
+      {moving && byId.get(moving.id) && (
+        <MoveConfirm
+          cls={byId.get(moving.id)!}
+          to={moving}
+          today={real}
+          onClose={() => setMoving(null)}
+          onDone={async (change) => {
+            const ok = await mutate(change, '시간표를 옮겼어요');
+            if (ok) setMoving(null);
+          }}
+          minutes={lengthOf}
         />
-      ))}
-      {items.map((i, k) => (
-        <div key={i.c.id} className="absolute inset-x-0 px-px" style={{ top: lay.places[k].top, height: lay.places[k].height }}>
-          <ClassCell cls={i.c} roster={roster} today={today} minutes={i.minutes} members={i.members} upcoming={i.upcoming} onPick={onPick} />
-        </div>
-      ))}
-    </div>
+      )}
+    </>
   );
 }
-
-function ClassCell({ cls, roster, today, minutes, members, upcoming, onPick }: { cls: ClassRow; roster: RosterData; today: string; minutes: number; members: StudentRow[]; upcoming: StudentRow[]; onPick: (s: StudentRow) => void }) {
-  const count = classHeadcount(roster, cls.id, today);
-  const tone = gradeTone(classGradeCodeOn(cls, today));
-  const head = classHeaderParts(cls, count, minutes);
-
-  return (
-    <div className={`relative h-full min-w-0 overflow-hidden rounded-[7px] border bg-surface ${TONE_EDGE[tone]}`}>
-      <button
-        type="button"
-        onClick={() => navigate(`/roster/class/${cls.id}`)}
-        className={`flex min-h-[18px] w-full items-center justify-between gap-0.5 px-1 py-px text-left ${TONE_HEAD[tone]}`}
-        aria-label={`${classDisplayName(cls, today)} 반`}
-      >
-        <span className="text-[11px] font-extrabold">{head.time}</span>
-        <span className={`text-[11px] font-extrabold ${count > CAPACITY ? 'text-danger' : 'text-ink2'}`}>{head.count}</span>
-      </button>
-      {/* 정원보다 많으면 블록이 길어져 이름이 전부 보인다("+N" 줄 없음) */}
-      <ul className="px-1 py-px">
-        {members.map((s) => (
-          <li key={s.id}>
-            <button type="button" onClick={() => onPick(s)} className="block h-4 w-full overflow-hidden text-left leading-4 tracking-[-0.5px] whitespace-nowrap hover:bg-hover">
-              <NameParts name={s.name} size={13} subSize={9.5} className={s.needsReview ? 'text-[#7A4A00]' : ''} />
-            </button>
-          </li>
-        ))}
-        {upcoming.map((s) => (
-          <li key={s.id}>
-            <button type="button" onClick={() => onPick(s)} className="block h-4 w-full truncate text-left text-[12px] leading-4 text-ink2 italic">
-              +{splitMain(s.name)}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {head.long && <span className="absolute bottom-0.5 left-1 text-[10px] font-extrabold text-dev-ink">{head.long}</span>}
-    </div>
-  );
-}
-
-const splitMain = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 /** 이름을 눌렀을 때: 정보 수정 / 반 이동 / 학생 카드 */
 function StudentActions({ student, onClose }: { student: StudentRow; onClose: () => void }) {

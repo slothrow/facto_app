@@ -33,7 +33,7 @@ export function helpFor(tabId: string, params: string[]): Help | null {
       );
 
     case 'roster':
-      return rosterHelp(p0, p1, p2);
+      return rosterHelp(p0, p1);
 
     case 'plan':
       if (p0 === 'settings')
@@ -95,30 +95,14 @@ function settingsHelp(screen?: string): Help {
   }
 }
 
-function rosterHelp(view = 'classes', id?: string, rest?: string): Help | null {
-  if (view === 'sim-compare')
-    return H('시안 비교', '두 시안을 고르면 반 수·학생 수·빈자리·경고를 나란히 비교해요.', '마음에 드는 시안을 열어 이어서 고쳐요.');
-  if (view === 'sim' && id && rest === 'apply')
-    return H(
-      '시안 적용',
-      '적용하면 실제 반·배정이 시안대로 바뀌어요. 먼저 [백업 내보내기]를 해 두세요.',
-      '언제부터 바뀔지(○월 진도 기준 또는 날짜)를 고르고 미리보기를 확인해요.',
-      '퇴원 예정 아이는 체크한 아이만 퇴원 처리돼요.',
-    );
-  if (view === 'sim' && id)
-    return H(
-      '시안 고치기',
-      '반을 톡 누르고 초록 칸을 누르면 그 시간으로 옮겨져요(PC는 끌어도 돼요).',
-      '반을 다른 반 위에 놓으면 합치기, [빼놓은 반]에 놓으면 시간표에서 빠져요.',
-      '고른 반을 한 번 더 누르면(PC는 더블클릭) 반 상세: 아이별 유지·이동·퇴원 예정 표시.',
-      '오른쪽(폰은 아래) 경고·변경 목록을 확인하고, 다 되면 [적용하기].',
-    );
+function rosterHelp(view = 'classes', id?: string): Help | null {
   if (view === 'sim')
     return H(
-      '반 편성 시안',
-      '[새 시안]을 만들면 지금 시간표가 복사돼요. 여기서 고쳐도 실제 반은 그대로예요.',
-      '시안을 눌러 고치고, 두 시안은 [두 시안 비교]로 나란히 볼 수 있어요.',
-      '다 되면 시안 안에서 [적용하기] → 백업 → 미리보기 확인 후 적용.',
+      '반편성',
+      '여기는 **연습판**이에요. 무엇을 해도 실제 반·학생은 그대로예요.',
+      '**빈칸**을 누르면 새 반, **반**을 누르면 선택돼요. 아래 줄에서 길이·학년을 고르고 이름을 써요(여러 명은 쉼표).',
+      '반 안 **이름**을 누르면 빠져요. 반을 **길게 눌러(PC는 그냥) 끌어서** 옮겨요. 잘못하면 [되돌리기].',
+      '위 시안 이름을 누르면 시안을 바꾸거나 새로 만들 수 있어요.',
     );
   if (view === 'vacancy')
     return H(

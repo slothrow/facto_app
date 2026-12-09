@@ -23,7 +23,7 @@ export function useSimEditor(draftId: string) {
   const apply = useCallback(
     (next: SimDraft) => {
       const cur = ref.current;
-      if (!cur || cur.draft.status !== 'editing') return;
+      if (!cur) return;
       setPast((p) => [...p, cur].slice(-MAX_HISTORY));
       setFuture([]);
       void save(cur, next);
@@ -35,7 +35,7 @@ export function useSimEditor(draftId: string) {
   const quiet = useCallback(
     (next: SimDraft) => {
       const cur = ref.current;
-      if (cur && cur.draft.status === 'editing') void save(cur, next);
+      if (cur) void save(cur, next);
     },
     [save],
   );
@@ -43,7 +43,7 @@ export function useSimEditor(draftId: string) {
   const undo = useCallback(() => {
     const cur = ref.current;
     const prev = past[past.length - 1];
-    if (!cur || !prev || cur.draft.status !== 'editing') return;
+    if (!cur || !prev) return;
     setPast((p) => p.slice(0, -1));
     setFuture((f) => [cur, ...f]);
     void save(cur, { ...prev, draft: { ...prev.draft, gradeView: cur.draft.gradeView, name: cur.draft.name } });
@@ -52,7 +52,7 @@ export function useSimEditor(draftId: string) {
   const redo = useCallback(() => {
     const cur = ref.current;
     const next = future[0];
-    if (!cur || !next || cur.draft.status !== 'editing') return;
+    if (!cur || !next) return;
     setFuture((f) => f.slice(1));
     setPast((p) => [...p, cur].slice(-MAX_HISTORY));
     void save(cur, { ...next, draft: { ...next.draft, gradeView: cur.draft.gradeView, name: cur.draft.name } });

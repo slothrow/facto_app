@@ -1,4 +1,4 @@
-// 수업 길이·기간 한정 입력(SPEC_students 14.1). 반 추가·수정(ClassForm)과 시안 반(SimClassSheet)이 같이 쓴다.
+// 수업 길이·기간 한정 입력(SPEC_students 14.1). 반 추가·수정(ClassForm)이 쓴다.
 import { useState } from 'react';
 import { Field, inputClass } from '../../../components/ui.tsx';
 import { CLASS_MINUTES, MAX_LESSON_MINUTES, MIN_LESSON_MINUTES, type LessonLength } from '../../../engine/classTime.ts';
