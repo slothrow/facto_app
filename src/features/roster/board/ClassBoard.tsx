@@ -8,6 +8,8 @@ import { NameParts } from '../../../components/NameParts.tsx';
 import { CLASS_MINUTES, fromMinutes, shortTime, toMinutes } from '../../../engine/classTime.ts';
 import type { Weekday } from '../../../engine/types.ts';
 import { CAPACITY, CLASS_WEEKDAYS, WEEKDAY_NAMES, classHeaderParts, layoutDayBlocks } from '../rosterModel.ts';
+import { notesExtraPx, splitName } from '../nameParts.ts';
+import { TOUCH_HOLD_MS, TOUCH_SLOP, touchStep } from './boardModel.ts';
 
 /** 1분의 높이(px). CSS 변수 --u와 같은 값 */
 export const UNIT_PX = 1.8;
@@ -38,15 +40,12 @@ type Range = { start: number; end: number };
 export function ClassBlock({
   cls,
   selected,
-  showRemove,
   onClick,
   onName,
   label,
 }: {
   cls: BoardClass;
   selected?: boolean;
-  /** 이름마다 작은 × */
-  showRemove?: boolean;
   onClick?: () => void;
   onName?: (n: BoardName) => void;
   label?: string;
@@ -71,21 +70,23 @@ export function ClassBlock({
         <span className={`text-[11px] font-extrabold ${cls.count > CAPACITY ? 'text-danger' : 'text-ink2'}`}>{head.count}</span>
       </div>
       <ul className="px-1 py-px">
-        {cls.names.map((n) => (
-          <li key={n.key}>
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onName?.(n);
-              }}
-              className={`flex h-4 w-full items-center justify-between overflow-hidden text-left leading-4 tracking-[-0.5px] whitespace-nowrap hover:bg-hover ${n.upcoming ? 'text-[12px] text-ink2 italic' : ''}`}
-            >
-              {n.upcoming ? <span className="truncate">+{n.text.split(/\s+/)[0]}</span> : <NameParts name={n.text} size={13} subSize={9.5} className={n.review ? 'text-[#7A4A00]' : ''} />}
-              {showRemove && !n.upcoming && <span aria-hidden className="ml-0.5 shrink-0 text-[11px] font-bold text-ink3">×</span>}
-            </button>
-          </li>
-        ))}
+        {cls.names.map((n) => {
+          const hasNote = !n.upcoming && !!splitName(n.text).note;
+          return (
+            <li key={n.key}>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onName?.(n);
+                }}
+                className={`block w-full text-left leading-4 tracking-[-0.5px] hover:bg-hover ${hasNote ? 'min-h-4' : 'h-4 overflow-hidden whitespace-nowrap'} ${n.upcoming ? 'truncate text-[12px] text-ink2 italic' : ''}`}
+              >
+                {n.upcoming ? `+${n.text.split(/\s+/)[0]}` : <NameParts name={n.text} size={13} subSize={11} className={n.review ? 'text-[#7A4A00]' : ''} />}
+              </button>
+            </li>
+          );
+        })}
       </ul>
       {head.long && <span className="absolute bottom-0.5 left-1 text-[10px] font-extrabold text-dev-ink">{head.long}</span>}
     </div>
@@ -117,7 +118,6 @@ export function ClassBoard({
   range,
   todayWd,
   selectedId,
-  showRemove,
   freeSlots,
   onClassClick,
   onName,
@@ -132,7 +132,6 @@ export function ClassBoard({
   /** 오늘 요일(강조). 없으면 -1 */
   todayWd: number;
   selectedId?: string | null;
-  showRemove?: boolean;
   /** 빈 기본 시간 버튼(실제 시간표) */
   freeSlots?: (weekday: Weekday) => string[];
   onClassClick: (id: string) => void;
@@ -152,8 +151,8 @@ export function ClassBoard({
   const [hover, setHover] = useState<Hover | null>(null);
   const last = useRef({ x: 0, y: 0 });
   const suppressClick = useRef(false);
-  const live = useRef({ onDrop, resolveDrop, range, classes });
-  live.current = { onDrop, resolveDrop, range, classes };
+  const live = useRef({ onDrop, resolveDrop, range, classes, selectedId });
+  live.current = { onDrop, resolveDrop, range, classes, selectedId };
 
   const hours: number[] = [];
   for (let m = Math.ceil(range.start / 60) * 60; m < range.end; m += 60) hours.push(m);
@@ -216,60 +215,33 @@ export function ClassBoard({
 
   useEffect(() => () => cleanup(), []);
 
-  const startDrag = (e: React.PointerEvent<HTMLDivElement>, id: string) => {
-    if (!onDrop || e.button > 0 || drag.current) return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    const d: DragState = {
-      id,
-      pointerId: e.pointerId,
-      type: e.pointerType,
-      startX: e.clientX,
-      startY: e.clientY,
-      grabDy: e.clientY - rect.top,
-      w: rect.width,
-      h: rect.height,
-      active: false,
-      timer: null,
-    };
-    last.current = { x: e.clientX, y: e.clientY };
+  // 끌기 시작(마우스: 조금 움직이면 / 폰: 누른 채 0.25초 가만히 있으면, 선택된 반은 바로).
+  // 폰은 pointer 이벤트가 아니라 touch 이벤트를 {passive:false}로 걸어야 끌기 시작 뒤 스크롤을 막을 수 있다(B1).
+  const beginDrag = (id: string, x: number, y: number, el: HTMLElement, type: 'mouse' | 'touch', pointerId: number, immediate: boolean) => {
+    if (drag.current) return;
+    const rect = el.getBoundingClientRect();
+    const d: DragState = { id, pointerId, type, startX: x, startY: y, grabDy: y - rect.top, w: rect.width, h: rect.height, active: false, timer: null };
+    last.current = { x, y };
     drag.current = d;
 
     const activate = () => {
+      if (d.active) return;
       d.active = true;
       suppressClick.current = true;
       document.body.style.userSelect = 'none';
-      if (navigator.vibrate) navigator.vibrate(8);
+      navigator.vibrate?.(10);
       update();
     };
-    if (d.type === 'mouse') {
-      /* 마우스는 조금 움직이면 시작 */
-    } else {
-      d.timer = window.setTimeout(activate, 250);
-    }
-
-    const onMove = (ev: PointerEvent) => {
-      if (ev.pointerId !== d.pointerId) return;
-      last.current = { x: ev.clientX, y: ev.clientY };
-      const moved = Math.hypot(ev.clientX - d.startX, ev.clientY - d.startY);
-      if (!d.active) {
-        if (d.type === 'mouse') {
-          if (moved > 5) activate();
-        } else if (moved > 10) {
-          // 길게 누르기 전에 움직였으면 스크롤로 본다
-          detach();
-          cleanup();
-        }
-        return;
-      }
-      update();
+    const detach = () => {
+      window.removeEventListener('pointermove', onMouseMove);
+      window.removeEventListener('pointerup', onMouseUp);
+      document.removeEventListener('touchmove', onTouchMove);
+      document.removeEventListener('touchend', onTouchEnd);
+      document.removeEventListener('touchcancel', onTouchCancel);
     };
-    const onTouchMove = (ev: TouchEvent) => {
-      if (drag.current?.active) ev.preventDefault();
-    };
-    const onUp = (ev: PointerEvent) => {
-      if (ev.pointerId !== d.pointerId) return;
+    const finish = (px: number, py: number) => {
       const was = d.active;
-      const h = was ? locate(ev.clientX, ev.clientY, d) : null;
+      const h = was ? locate(px, py, d) : null;
       detach();
       cleanup();
       if (was) {
@@ -277,27 +249,86 @@ export function ClassBoard({
         if (h) live.current.onDrop?.(id, h.weekday, h.startMin);
       }
     };
-    const onCancel = () => {
+    const abort = () => {
       detach();
       cleanup();
-      suppressClick.current = false;
     };
-    const detach = () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onCancel);
-      document.removeEventListener('touchmove', onTouchMove);
+
+    const onMouseMove = (ev: PointerEvent) => {
+      if (ev.pointerType !== 'mouse') return;
+      last.current = { x: ev.clientX, y: ev.clientY };
+      if (!d.active) {
+        if (Math.hypot(ev.clientX - d.startX, ev.clientY - d.startY) > 5) activate();
+        return;
+      }
+      update();
     };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onCancel);
-    document.addEventListener('touchmove', onTouchMove, { passive: false });
+    const onMouseUp = (ev: PointerEvent) => {
+      if (ev.pointerType === 'mouse') finish(ev.clientX, ev.clientY);
+    };
+    const onTouchMove = (ev: TouchEvent) => {
+      const t = ev.touches[0];
+      if (!t) return;
+      last.current = { x: t.clientX, y: t.clientY };
+      const step = touchStep({ active: d.active, immediate, moved: Math.hypot(t.clientX - d.startX, t.clientY - d.startY), waited: d.timer === null });
+      if (step === 'abort') return abort(); // 기다리기 전에 움직임 → 끌기 포기, 화면은 그대로 스크롤
+      if (step === 'start') activate();
+      if (d.active) {
+        if (ev.cancelable) ev.preventDefault(); // 끌기 시작 뒤에는 스크롤을 막는다
+        update();
+      }
+    };
+    const onTouchEnd = (ev: TouchEvent) => {
+      const t = ev.changedTouches[0];
+      finish(t?.clientX ?? last.current.x, t?.clientY ?? last.current.y);
+    };
+    const onTouchCancel = () => abort();
+
+    if (type === 'mouse') {
+      window.addEventListener('pointermove', onMouseMove);
+      window.addEventListener('pointerup', onMouseUp);
+    } else {
+      if (!immediate) {
+        d.timer = window.setTimeout(() => {
+          d.timer = null;
+          // 0.25초 동안 거의 안 움직였으면 끌기 시작(떠오름 + 진동)
+          if (drag.current === d && Math.hypot(last.current.x - d.startX, last.current.y - d.startY) <= TOUCH_SLOP) activate();
+          else if (drag.current === d && !d.active) abort();
+        }, TOUCH_HOLD_MS);
+      }
+      document.addEventListener('touchmove', onTouchMove, { passive: false });
+      document.addEventListener('touchend', onTouchEnd);
+      document.addEventListener('touchcancel', onTouchCancel);
+    }
   };
+
+  const startMouse = (e: React.PointerEvent<HTMLDivElement>, id: string) => {
+    if (!onDrop || e.pointerType !== 'mouse' || e.button > 0) return;
+    beginDrag(id, e.clientX, e.clientY, e.currentTarget, 'mouse', e.pointerId, false);
+  };
+
+  // 폰: 반 칸 위의 touchstart를 root에서 비수동(passive:false)으로 받는다
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || !onDrop) return;
+    const onStart = (ev: TouchEvent) => {
+      if (ev.touches.length !== 1) return;
+      const el = (ev.target as HTMLElement | null)?.closest<HTMLElement>('[data-class]');
+      if (!el) return;
+      const t = ev.touches[0];
+      beginDrag(el.dataset.class!, t.clientX, t.clientY, el, 'touch', -1, el.dataset.class === live.current.selectedId);
+    };
+    root.addEventListener('touchstart', onStart, { passive: false });
+    return () => root.removeEventListener('touchstart', onStart);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [!!onDrop]);
 
   const dragged = ghost ? classes.find((c) => c.id === ghost.id) : null;
 
   return (
     <div
+      ref={rootRef}
       className="-mx-2 [--u:1.8px]"
       onClickCapture={(e) => {
         if (suppressClick.current) {
@@ -332,14 +363,13 @@ export function ClassBoard({
             classes={classes.filter((c) => c.weekday === wd)}
             range={range}
             selectedId={selectedId ?? null}
-            showRemove={!!showRemove}
             freeSlots={freeSlots?.(wd) ?? []}
             colRef={(el) => (colRefs.current[wd] = el)}
             hover={hover && hover.weekday === wd ? hover : null}
             draggingId={ghost?.id ?? null}
             dragMinutes={dragged?.minutes ?? CLASS_MINUTES}
             draggable={!!onDrop}
-            onPointerDown={startDrag}
+            onPointerDown={startMouse}
             onClassClick={onClassClick}
             onName={onName}
             onEmpty={onEmpty}
@@ -364,7 +394,6 @@ function DayColumn({
   classes,
   range,
   selectedId,
-  showRemove,
   freeSlots,
   colRef,
   hover,
@@ -381,7 +410,6 @@ function DayColumn({
   classes: BoardClass[];
   range: Range;
   selectedId: string | null;
-  showRemove: boolean;
   freeSlots: string[];
   colRef: (el: HTMLDivElement | null) => void;
   hover: Hover | null;
@@ -396,7 +424,7 @@ function DayColumn({
 }) {
   const sorted = [...classes].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
   const lay = layoutDayBlocks(
-    sorted.map((c) => ({ startMin: toMinutes(c.startTime), minutes: c.minutes, rows: c.names.length, hasLongLabel: c.minutes !== CLASS_MINUTES })),
+    sorted.map((c) => ({ startMin: toMinutes(c.startTime), minutes: c.minutes, rows: c.names.length, hasLongLabel: c.minutes !== CLASS_MINUTES, extraPx: notesExtraPx(c.names.filter((n) => !n.upcoming).map((n) => n.text)) })),
     range.start,
     UNIT_PX,
   );
@@ -433,13 +461,12 @@ function DayColumn({
           key={c.id}
           data-class={c.id}
           className="absolute inset-x-0 px-px"
-          style={{ top: lay.places[k].top, height: lay.places[k].height, opacity: draggingId === c.id ? 0.35 : 1, touchAction: 'manipulation', WebkitTouchCallout: 'none' }}
+          style={{ top: lay.places[k].top, height: lay.places[k].height, opacity: draggingId === c.id ? 0.35 : 1, touchAction: selectedId === c.id ? 'none' : 'auto', WebkitTouchCallout: 'none', userSelect: 'none' }}
           onPointerDown={draggable ? (e) => onPointerDown(e, c.id) : undefined}
         >
           <ClassBlock
             cls={c}
             selected={selectedId === c.id}
-            showRemove={showRemove && selectedId === c.id}
             onClick={() => onClassClick(c.id)}
             onName={(n) => onName(c.id, n)}
             label={labelOf?.(c)}
@@ -451,7 +478,7 @@ function DayColumn({
           className="pointer-events-none absolute inset-x-0 z-10 px-px"
           style={{ top: px((hover.fixed ?? hover.startMin) - range.start), height: px(dragMinutes) }}
         >
-          <div className={`flex h-full items-start justify-center rounded-[7px] border-2 border-dashed pt-1 text-[11px] font-extrabold ${hover.fixed === null ? 'border-danger/60 bg-danger/10 text-danger' : 'border-pri/60 bg-pri/10 text-pri'}`}>
+          <div className={`flex h-full items-start justify-center rounded-[7px] border-2 border-solid pt-1 text-[11px] font-extrabold ${hover.fixed === null ? 'border-danger bg-danger/10 text-danger' : 'border-pri bg-pri/10 text-pri'}`}>
             {hover.fixed === null ? '자리 없음' : `${WEEKDAY_NAMES[weekday]} ${shortTime(fromMinutes(hover.fixed))}`}
           </div>
         </div>

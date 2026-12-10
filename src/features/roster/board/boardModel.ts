@@ -184,3 +184,35 @@ export function eulReul(name: string): string {
   if (c >= 0xac00 && c <= 0xd7a3) return (c - 0xac00) % 28 === 0 ? '를' : '을';
   return '을(를)';
 }
+
+/** 폰 끌기: 누른 채 이만큼(ms) 가만히 있으면 끌기 시작 */
+export const TOUCH_HOLD_MS = 250;
+/** 이 거리(px) 안의 흔들림은 가만히 있는 것으로 본다 */
+export const TOUCH_SLOP = 6;
+
+/**
+ * 폰 끌기 흐름(B1). touchmove가 올 때마다 다음에 할 일을 정한다.
+ * - 끌기 중이면 계속 끈다(스크롤 막기)
+ * - 선택된 반(immediate)은 기다림 없이, 움직이면 바로 시작
+ * - 그 밖의 반은 0.25초 기다리는 중(waited=false)에 움직이면 끌기를 포기하고 화면 스크롤에 맡긴다
+ */
+export function touchStep(s: { active: boolean; immediate: boolean; moved: number; waited: boolean }): 'drag' | 'start' | 'abort' | 'wait' {
+  if (s.active) return 'drag';
+  if (s.immediate) return s.moved > TOUCH_SLOP ? 'start' : 'wait';
+  if (!s.waited) return s.moved > TOUCH_SLOP ? 'abort' : 'wait';
+  return 'wait';
+}
+
+/**
+ * 반편성 격자 범위(분, B5): 그 시안의 가장 이른 반 30분 전 ~ 가장 늦은 반 끝 30분 뒤(반이 없으면 3:00~7:00).
+ * extraHours = [▲ 더 이른 시각]을 누른 횟수(1시간씩 위로, 6:00보다 이르게는 안 늘어난다)
+ */
+export function boardRange(classes: { startTime: string; minutes: number }[], extraHours = 0): { start: number; end: number } {
+  let start = 15 * 60;
+  let end = 19 * 60;
+  if (classes.length) {
+    start = Math.floor((Math.min(...classes.map((c) => toMinutes(c.startTime))) - 30) / 30) * 30;
+    end = Math.ceil((Math.max(...classes.map((c) => toMinutes(c.startTime) + c.minutes)) + 30) / 30) * 30;
+  }
+  return { start: Math.max(6 * 60, start - extraHours * 60), end };
+}

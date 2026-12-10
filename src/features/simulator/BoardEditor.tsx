@@ -11,12 +11,13 @@ import { classGradeCodeOn } from '../../engine/grade.ts';
 import { liveClasses, type SimDraft } from '../../engine/simulator/index.ts';
 import type { Weekday } from '../../engine/types.ts';
 import { ClassBoard, type BoardClass } from '../roster/board/ClassBoard.tsx';
-import { BOARD_GRADES, boardGradeLabel, draftFromRealText, eulReul, emptyDraft, latestDraftId, nextDraftName, simMinutes, splitNames, uniqueName } from '../roster/board/boardModel.ts';
-import { WEEKDAY_NAMES, timetableRange } from '../roster/rosterModel.ts';
+import { BOARD_GRADES, boardGradeLabel, boardRange, draftFromRealText, eulReul, emptyDraft, latestDraftId, nextDraftName, simMinutes, splitNames, uniqueName } from '../roster/board/boardModel.ts';
+import { WEEKDAY_NAMES } from '../roster/rosterModel.ts';
 import { draftInsertChange, draftOf, draftRemoveChange } from './simModel.ts';
 import { cloneDraft } from '../../engine/simulator/index.ts';
 import { addBoardClass, addBoardNames, dropBoardClass, dropBoardMember, eraseBoardClass, memberText, setBoardGrade, setBoardLength, visibleMembers } from './boardOps.ts';
 import { useSimEditor } from './useSimEditor.ts';
+import { NameGuide, GUIDE_FIRST_OPENS, bumpGuideOpens } from './NameGuide.tsx';
 
 const editedText = (iso: string) => {
   const d = new Date(iso);
@@ -60,6 +61,12 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
   const [notice, setNotice] = useState<Notice>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
+  const [extraTop, setExtraTop] = useState(0);
+  const [guideOpen, setGuideOpen] = useState(() => bumpGuideOpens() <= GUIDE_FIRST_OPENS);
+  // 아래 줄 높이(이름표가 늘면 같이 늘어난다): 화면 아래 여백 + 선택한 반이 가려지지 않게(B4)
+  const barRef = useRef<HTMLDivElement>(null);
+  const [barH, setBarH] = useState(0);
+  const [vvTick, setVvTick] = useState(0);
 
   // 되돌리기 알림은 5초 뒤 사라진다
   useEffect(() => {
@@ -70,16 +77,33 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
   useEffect(() => {
     if (selected) inputRef.current?.focus();
   }, [selected]);
-  // 선택한 반이 아래 줄에 가려지지 않게 위로 스크롤(이름이 늘어 반이 길어질 때도)
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el) {
+      setBarH(0);
+      return;
+    }
+    const ro = new ResizeObserver(() => setBarH(el.getBoundingClientRect().height));
+    ro.observe(el);
+    setBarH(el.getBoundingClientRect().height);
+    return () => ro.disconnect();
+  }, [selected]);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const f = () => setVvTick((n) => n + 1);
+    vv.addEventListener('resize', f);
+    return () => vv.removeEventListener('resize', f);
+  }, []);
   const selCount = selected ? d?.members.filter((m) => m.simClassId === selected).length : 0;
   useEffect(() => {
-    if (!selected) return;
+    if (!selected || !barH) return;
     const el = document.querySelector(`[data-class="${selected}"]`);
     if (!el) return;
     const vh = window.visualViewport?.height ?? window.innerHeight;
-    const over = el.getBoundingClientRect().bottom - (vh - 300);
-    if (over > 0) window.scrollBy({ top: over + 12 });
-  }, [selected, selCount]);
+    const over = el.getBoundingClientRect().bottom - (vh - barH - 10);
+    if (over > 0) window.scrollBy({ top: over });
+  }, [selected, selCount, barH, vvTick]);
 
   const view = useMemo(() => {
     if (!d) return null;
@@ -97,9 +121,9 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
         names: mem.map((m) => ({ key: m.id, text: memberText(m, roster) })),
       };
     });
-    const range = timetableRange(live, simMinutes);
+    const range = boardRange(classes, extraTop);
     return { live, classes, range, kids: classes.reduce((n, c) => n + c.count, 0) };
-  }, [d, roster]);
+  }, [d, roster, extraTop]);
 
   if (!d || !view) return <p className="py-8 text-center text-[15px] text-ink3">시안을 찾을 수 없어요.</p>;
   const sel = selected ? d.classes.find((c) => c.id === selected && view.live.some((x) => x.id === c.id)) : null;
@@ -142,7 +166,13 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
       setSelected(classId);
       return;
     }
-    run(dropBoardMember(d, n.key), `${n.text.split(' ')[0]}${eulReul(n.text.split(' ')[0])} 뺐어요`);
+    // 반 칸 안 이름은 눌러도 빠지지 않는다(실수 방지). 빼기는 아래 이름표 ×로만
+    void n;
+  };
+
+  const removeMember = (id: string, text: string) => {
+    const nm = text.split(' ')[0];
+    run(dropBoardMember(d, id), `${nm}${eulReul(nm)} 뺐어요`);
   };
 
   const submit = () => {
@@ -169,14 +199,18 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
   );
 
   return (
-    <div className={`space-y-2 ${sel ? 'pb-72' : ''}`} onClick={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
+    <div className="space-y-2" style={{ paddingBottom: sel ? barH + 24 : undefined }} onClick={(e) => { if (e.target === e.currentTarget) setSelected(null); }}>
       {draftHeader}
+      {view.range.start > 6 * 60 && (
+        <button type="button" onClick={() => setExtraTop((n) => n + 1)} className="min-h-9 w-full rounded-ctl text-[12.5px] font-bold text-ink2 hover:bg-hover">
+          ▲ 더 이른 시각
+        </button>
+      )}
       <ClassBoard
         classes={view.classes}
         range={view.range}
         todayWd={-1}
         selectedId={sel?.id ?? null}
-        showRemove
         onClassClick={(id) => setSelected(id)}
         onName={onName}
         onEmpty={onEmpty}
@@ -207,7 +241,7 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
               </div>
             )}
             {sel && selView && (
-              <div className="rounded-t-box border border-b-0 border-line bg-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" style={{ boxShadow: '0 -4px 16px rgba(0,0,0,.06)' }} onClick={(e) => e.stopPropagation()}>
+              <div ref={barRef} className="rounded-t-box border border-b-0 border-line bg-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]" style={{ boxShadow: '0 -4px 16px rgba(0,0,0,.06)' }} onClick={(e) => e.stopPropagation()}>
                 <div className="flex items-center gap-2">
                   <span className="min-w-0 flex-1 truncate text-[15px] font-extrabold">
                     {WEEKDAY_NAMES[sel.weekday]} {shortTime(sel.startTime)} 반
@@ -246,18 +280,35 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
                     submit();
                   }}
                 >
-                  <input
-                    ref={inputRef}
-                    value={text}
-                    onChange={(e) => setText(e.target.value)}
-                    enterKeyHint="done"
-                    autoComplete="off"
-                    placeholder="이름 쓰고 Enter"
-                    aria-label="아이 이름"
-                    className={`${inputClass} h-12 w-full border-pri text-[16px]`}
-                  />
+                  <div
+                    className="flex min-h-12 flex-wrap items-center gap-1.5 rounded-ctl border-2 border-pri bg-surface p-1.5"
+                    onClick={() => inputRef.current?.focus()}
+                  >
+                    {visibleMembers(d, sel.id).map((m) => {
+                      const t = memberText(m, roster);
+                      return (
+                        <span key={m.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-pri-soft py-0.5 pr-0.5 pl-2.5 text-[14px] font-bold text-pri">
+                          <span className="min-w-0 break-words">{t}</span>
+                          <button type="button" aria-label={`${t} 빼기`} onClick={(e) => { e.stopPropagation(); removeMember(m.id, t); }} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[16px] hover:bg-white/60">
+                            ×
+                          </button>
+                        </span>
+                      );
+                    })}
+                    <input
+                      ref={inputRef}
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                      enterKeyHint="done"
+                      autoComplete="off"
+                      placeholder="이름 쓰고 Enter"
+                      aria-label="아이 이름"
+                      className="h-9 min-w-[7rem] flex-1 bg-transparent px-1 text-[16px] outline-none focus:outline-none focus-visible:outline-none"
+                      style={{ outline: "none", boxShadow: "none" }}
+                    />
+                  </div>
                 </form>
-                <p className="mt-1.5 text-[12px] leading-snug text-ink3">여러 명은 쉼표(,)로 · 띄어 쓴 뒤 글자는 작게(이도현 초3) · 반 안 이름을 누르면 빠져요</p>
+                <NameGuide open={guideOpen} onToggle={() => setGuideOpen((o) => !o)} />
               </div>
             )}
           </div>

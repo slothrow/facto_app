@@ -222,7 +222,7 @@ export const BLOCK_PAD_PX = 4;
 export const BLOCK_LONG_PX = 14;
 
 /** 이름 rows줄이 다 보이려면 필요한 블록 높이(px) */
-export const neededBlockHeight = (rows: number, hasLongLabel: boolean): number => BLOCK_HEADER_PX + BLOCK_PAD_PX + rows * NAME_LINE_PX + (hasLongLabel ? BLOCK_LONG_PX : 0);
+export const neededBlockHeight = (rows: number, hasLongLabel: boolean, extraPx = 0): number => BLOCK_HEADER_PX + BLOCK_PAD_PX + rows * NAME_LINE_PX + extraPx + (hasLongLabel ? BLOCK_LONG_PX : 0);
 
 export interface BlockInput {
   /** 시작 시각(분) */
@@ -233,6 +233,8 @@ export interface BlockInput {
   rows: number;
   /** "90분 수업" 표시가 있는가(50분이 아닐 때) */
   hasLongLabel: boolean;
+  /** 이름 아래 메모 줄 때문에 더 필요한 높이(px) */
+  extraPx?: number;
 }
 
 export interface BlockPlace {
@@ -249,7 +251,7 @@ export function layoutDayBlocks(blocks: BlockInput[], rangeStartMin: number, uni
   const places = blocks.map((b) => {
     const natural = (b.startMin - rangeStartMin) * unit;
     const top = Math.max(natural, prevBottom);
-    const height = Math.max(b.minutes * unit, neededBlockHeight(b.rows, b.hasLongLabel));
+    const height = Math.max(b.minutes * unit, neededBlockHeight(b.rows, b.hasLongLabel, b.extraPx));
     prevBottom = top + height;
     return { top, height };
   });

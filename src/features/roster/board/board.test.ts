@@ -7,9 +7,11 @@ import { blankStudent } from '../students/studentModel.ts';
 import { draftInsertChange, draftOf } from '../../simulator/simModel.ts';
 import { addBoardClass, addBoardNames, dropBoardClass, dropBoardMember, eraseBoardClass, memberText, visibleMembers } from '../../simulator/boardOps.ts';
 import { draftFromReal } from '../../../engine/simulator/index.ts';
-import { draftFromRealText, emptyDraft, eulReul, findSlot, latestDraftId, nextDraftName, splitNames, weekFromLabel } from './boardModel.ts';
+import { boardRange, touchStep, draftFromRealText, emptyDraft, eulReul, findSlot, latestDraftId, nextDraftName, splitNames, weekFromLabel } from './boardModel.ts';
 import { mondayOf, nextMonday } from './MoveConfirm.tsx';
 import { planClassMove } from './moveClass.ts';
+import { layoutDayBlocks, neededBlockHeight } from '../rosterModel.ts';
+import { notesExtraPx } from '../nameParts.ts';
 
 const m = (h: number, min = 0) => h * 60 + min;
 const NOW = '2026-12-09T10:00:00+09:00';
@@ -197,5 +199,32 @@ describe('실제 시간표 날짜부터 옮기기', () => {
     const clash = planClassMove({ roster: r, classId: 'c2', weekday: 3, startTime: '16:40', from: FROM, today: TODAY, minutes: len });
     expect(clash.ok).toBe(false);
     expect(clash.error).toBe('다른 반과 겹쳐요');
+  });
+});
+
+describe('B: 격자 범위·터치 끌기·메모 높이', () => {
+  it('범위: 가장 이른 반 30분 전 ~ 가장 늦은 반 끝 30분 뒤, 없으면 3:00~7:00, 더 이른 시각은 1시간씩', () => {
+    expect(boardRange([])).toEqual({ start: 900, end: 1140 });
+    const cs = [{ startTime: '15:30', minutes: 50 }, { startTime: '17:30', minutes: 50 }];
+    expect(boardRange(cs)).toEqual({ start: 900, end: 1140 });
+    expect(boardRange(cs, 1)).toEqual({ start: 840, end: 1140 });
+    expect(boardRange([{ startTime: '14:40', minutes: 50 }])).toEqual({ start: 840, end: 960 });
+    expect(boardRange(cs, 20).start).toBe(360);
+  });
+  it('터치 끌기: 기다리기 전에 움직이면 포기(스크롤), 가만히 있다가 움직이면 끌기', () => {
+    expect(touchStep({ active: false, immediate: false, moved: 20, waited: false })).toBe('abort');
+    expect(touchStep({ active: false, immediate: false, moved: 3, waited: false })).toBe('wait');
+    expect(touchStep({ active: true, immediate: false, moved: 80, waited: true })).toBe('drag');
+    expect(touchStep({ active: false, immediate: true, moved: 3, waited: false })).toBe('wait');
+    expect(touchStep({ active: false, immediate: true, moved: 12, waited: false })).toBe('start');
+  });
+  it('아래 줄 메모가 있으면 반 칸이 길어지고 아래 반이 밀린다', () => {
+    const extra = notesExtraPx(['안이서 금만 가능', '이지호 라퍼스트#다른학원']);
+    expect(extra).toBe(14 * 3);
+    const base = layoutDayBlocks([{ startMin: 930, minutes: 50, rows: 4, hasLongLabel: false }, { startMin: 990, minutes: 50, rows: 1, hasLongLabel: false }], 900, 1.8);
+    const withNote = layoutDayBlocks([{ startMin: 930, minutes: 50, rows: 4, hasLongLabel: false, extraPx: extra }, { startMin: 990, minutes: 50, rows: 1, hasLongLabel: false }], 900, 1.8);
+    expect(withNote.places[0].height).toBe(Math.max(90, neededBlockHeight(4, false, extra)));
+    expect(withNote.places[0].height).toBeGreaterThan(base.places[0].height);
+    expect(withNote.places[1].top).toBeGreaterThanOrEqual(withNote.places[0].top + withNote.places[0].height);
   });
 });
