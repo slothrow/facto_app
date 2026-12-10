@@ -23,6 +23,6 @@ describe('이름 뒤 글자 규칙(B3)', () => {
     expect(noteLines('')).toBe(0);
     expect(noteLines('금만 가능')).toBe(1);
     expect(noteLines('라퍼스트#다른학원')).toBe(2);
-    expect(notesExtraPx(['김도윤', '안이서 금만 가능'])).toBe(14);
+    expect(notesExtraPx(['김도윤', '안이서 금만 가능'])).toBe(15);
   });
 });

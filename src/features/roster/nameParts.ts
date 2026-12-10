@@ -21,7 +21,7 @@ export function splitName(full: string): NameBits {
   return { main, grade: '', note: rest };
 }
 
-/** 메모 글자가 칸 폭에서 몇 줄이 될지 어림(한글 12px ≈ 폭 5글자, 영문·숫자는 절반쯤) */
+/** 메모 글자가 칸 폭에서 몇 줄이 될지 어림(한글 11px, 들여쓰기 5px 뺀 폭 ≈ 5글자, 영문·숫자는 절반쯤) */
 export function noteLines(note: string, perLine = 5): number {
   if (!note) return 0;
   let w = 0;
@@ -30,7 +30,12 @@ export function noteLines(note: string, perLine = 5): number {
 }
 
 /** 메모 한 줄의 높이(px) */
-export const NOTE_LINE_PX = 14;
+export const NOTE_LINE_PX = 13;
 
 /** 이름 목록에서 메모 때문에 더 필요한 높이(px) */
-export const notesExtraPx = (names: string[]): number => names.reduce((s, n) => s + noteLines(splitName(n).note) * NOTE_LINE_PX, 0);
+/** 메모가 있는 이름마다 어림 오차 여유 2px */
+export const notesExtraPx = (names: string[]): number =>
+  names.reduce((s, n) => {
+    const lines = noteLines(splitName(n).note);
+    return s + (lines ? lines * NOTE_LINE_PX + 2 : 0);
+  }, 0);

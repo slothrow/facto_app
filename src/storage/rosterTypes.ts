@@ -282,6 +282,8 @@ export interface SimMemberRow {
   tempName: string | null;
   tag: SimTag;
   memo: string | null;
+  /** 반 안 이름 순서(PROMPTS_28). 없으면 만든 순 */
+  sortOrder?: number | null;
 }
 
 /** (날짜, 반) 출석 확인 완료 기록(SPEC_home 3.2). 결석을 표시하면 자동으로 남긴다 */

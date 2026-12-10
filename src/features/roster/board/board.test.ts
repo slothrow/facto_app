@@ -5,8 +5,8 @@ import { redirectFor } from '../../../app/router.ts';
 import { applyChange, emptyRoster, type ClassRow, type SimClassRow } from '../../../storage/rosterTypes.ts';
 import { blankStudent } from '../students/studentModel.ts';
 import { draftInsertChange, draftOf } from '../../simulator/simModel.ts';
-import { addBoardClass, addBoardNames, dropBoardClass, dropBoardMember, eraseBoardClass, memberText, visibleMembers } from '../../simulator/boardOps.ts';
-import { draftFromReal } from '../../../engine/simulator/index.ts';
+import { editBoardName, reorderBoardNames, orderedMembers, addBoardClass, addBoardNames, dropBoardClass, dropBoardMember, eraseBoardClass, memberText, visibleMembers } from '../../simulator/boardOps.ts';
+import { cloneDraft, draftFromReal } from '../../../engine/simulator/index.ts';
 import { boardRange, touchStep, draftFromRealText, emptyDraft, eulReul, findSlot, latestDraftId, nextDraftName, splitNames, weekFromLabel } from './boardModel.ts';
 import { mondayOf, nextMonday } from './MoveConfirm.tsx';
 import { planClassMove } from './moveClass.ts';
@@ -220,11 +220,66 @@ describe('B: 격자 범위·터치 끌기·메모 높이', () => {
   });
   it('아래 줄 메모가 있으면 반 칸이 길어지고 아래 반이 밀린다', () => {
     const extra = notesExtraPx(['안이서 금만 가능', '이지호 라퍼스트#다른학원']);
-    expect(extra).toBe(14 * 3);
+    expect(extra).toBe(13 * 3 + 4);
     const base = layoutDayBlocks([{ startMin: 930, minutes: 50, rows: 4, hasLongLabel: false }, { startMin: 990, minutes: 50, rows: 1, hasLongLabel: false }], 900, 1.8);
     const withNote = layoutDayBlocks([{ startMin: 930, minutes: 50, rows: 4, hasLongLabel: false, extraPx: extra }, { startMin: 990, minutes: 50, rows: 1, hasLongLabel: false }], 900, 1.8);
     expect(withNote.places[0].height).toBe(Math.max(90, neededBlockHeight(4, false, extra)));
     expect(withNote.places[0].height).toBeGreaterThan(base.places[0].height);
     expect(withNote.places[1].top).toBeGreaterThanOrEqual(withNote.places[0].top + withNote.places[0].height);
+  });
+});
+
+describe('M: 이름표 고치기·순서', () => {
+  const base = () => {
+    const d = emptyDraft('가짜안', TODAY, NOW);
+    const id = d.classes[0].id;
+    return { d: addBoardNames(d, id, ['김팩토', '이팩토 초2', '박팩토']), id };
+  };
+  const names = (d: ReturnType<typeof emptyDraft>, id: string) => orderedMembers(d, id).map((m) => m.tempName);
+  it('새 아이는 맨 뒤 번호', () => {
+    const { d, id } = base();
+    expect(names(d, id)).toEqual(['김팩토', '이팩토 초2', '박팩토']);
+    expect(orderedMembers(d, id).map((m) => m.sortOrder)).toEqual([0, 1, 2]);
+    expect(names(addBoardNames(d, id, ['최팩토']), id)).toEqual(['김팩토', '이팩토 초2', '박팩토', '최팩토']);
+  });
+  it('고치기: 그 아이 글자만, 순서 그대로', () => {
+    const { d, id } = base();
+    const mid = orderedMembers(d, id)[1].id;
+    expect(names(editBoardName(d, mid, '이팩토 초2 금만 가능'), id)).toEqual(['김팩토', '이팩토 초2 금만 가능', '박팩토']);
+  });
+  it('빈 글자 = 빼기, 쉼표 = 앞은 이 아이·뒤는 그 다음 자리에 새 아이', () => {
+    const { d, id } = base();
+    const mid = orderedMembers(d, id)[1].id;
+    expect(names(editBoardName(d, mid, '  '), id)).toEqual(['김팩토', '박팩토']);
+    expect(names(editBoardName(d, mid, '이팩토, 최팩토 초3'), id)).toEqual(['김팩토', '이팩토', '최팩토 초3', '박팩토']);
+  });
+  it('재원생 연결 아이도 고치면 글자로 바뀐다(연결 칸은 하나만)', () => {
+    const { d, id } = base();
+    const m0 = orderedMembers(d, id)[0];
+    const linked = { ...d, members: d.members.map((m) => (m.id === m0.id ? { ...m, studentId: 's1', tempName: null } : m)) };
+    const out = orderedMembers(editBoardName(linked, m0.id, '정팩토'), id)[0];
+    expect([out.studentId, out.waitlistId, out.tempName]).toEqual([null, null, '정팩토']);
+  });
+  it('순서 바꾸기 저장·읽기, sort_order 있는 아이와 없는 아이가 섞여도 된다', () => {
+    const { d, id } = base();
+    const [a, b, c] = orderedMembers(d, id).map((m) => m.id);
+    expect(names(reorderBoardNames(d, id, [c, a, b]), id)).toEqual(['박팩토', '김팩토', '이팩토 초2']);
+    // 예전 데이터(sortOrder 없음)는 만든 순
+    const legacy = { ...d, members: d.members.map((m) => ({ ...m, sortOrder: undefined })) };
+    expect(names(legacy, id)).toEqual(['김팩토', '이팩토 초2', '박팩토']);
+    // 섞임: 하나만 번호가 있어도 에러 없이 정렬
+    const mixed = { ...legacy, members: legacy.members.map((m, i) => (i === 2 ? { ...m, sortOrder: -1 } : m)) };
+    expect(names(mixed, id)[0]).toBe('박팩토');
+  });
+  it('시안 복사·지금 시간표 복사에서 순서가 따라간다', () => {
+    const { d, id } = base();
+    const [a, b, c] = orderedMembers(d, id).map((m) => m.id);
+    const re = reorderBoardNames(d, id, [c, b, a]);
+    const copy = cloneDraft(re, '복사', NOW);
+    const cid = copy.classes[0].id;
+    expect(names(copy, cid)).toEqual(['박팩토', '이팩토 초2', '김팩토']);
+    const real = draftFromRealText(realRoster(), TODAY, 'B', NOW);
+    const cl = real.classes.find((x) => x.sourceClassId === 'c2')!;
+    expect(orderedMembers(real, cl.id).map((m) => m.sortOrder)).toEqual([0, 1, 2]);
   });
 });

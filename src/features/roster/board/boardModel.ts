@@ -134,6 +134,7 @@ export function draftFromRealText(
       minutesFrom: c.minutesFrom ?? null,
       minutesTo: c.minutesTo ?? null,
     });
+    let order = 0;
     for (const s of classMembersOn(roster, c.id, baseDate)) {
       const dup = (nameCount.get(s.name) ?? 0) > 1;
       members.push({
@@ -145,6 +146,7 @@ export function draftFromRealText(
         tempName: dup ? `${s.name} ${studentGradeLabel(s, baseDate)}` : s.name,
         tag: 'keep',
         memo: null,
+        sortOrder: order++,
       });
     }
   }

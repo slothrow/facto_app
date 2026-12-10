@@ -1,4 +1,4 @@
-// 이름 표시(PROMPTS_27 B3): 이름은 크게, 학년 표시(5세·초3 …)는 옆에 작고 흐리게, 그 밖의 메모는 아래 줄에 작게.
+// 이름 표시(PROMPTS_27 B3): 이름은 크게, 학년 표시(5세·초3 …)는 옆에 작고 흐리게, 그 밖의 메모는 아래 줄에 갈색(#9A5B13) 11px·왼쪽 5px 들여쓰기(M1, 흰 바탕 대비 5.4:1).
 import { splitName } from '../features/roster/nameParts.ts';
 
 export function NameParts({ name, size = 16, subSize = 12, className = '' }: { name: string; size?: number; subSize?: number; className?: string }) {
@@ -14,7 +14,7 @@ export function NameParts({ name, size = 16, subSize = 12, className = '' }: { n
         </small>
       )}
       {note && (
-        <span className="block font-semibold whitespace-normal break-words text-[#4A505C]" style={{ fontSize: Math.max(subSize + 2, 12), lineHeight: '14px' }}>
+        <span className="block font-semibold whitespace-normal break-words text-[#9A5B13]" style={{ fontSize: 11, lineHeight: '13px', paddingLeft: 5 }}>
           {note}
         </span>
       )}

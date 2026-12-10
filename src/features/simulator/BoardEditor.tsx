@@ -15,9 +15,10 @@ import { BOARD_GRADES, boardGradeLabel, boardRange, draftFromRealText, eulReul, 
 import { WEEKDAY_NAMES } from '../roster/rosterModel.ts';
 import { draftInsertChange, draftOf, draftRemoveChange } from './simModel.ts';
 import { cloneDraft } from '../../engine/simulator/index.ts';
-import { addBoardClass, addBoardNames, dropBoardClass, dropBoardMember, eraseBoardClass, memberText, setBoardGrade, setBoardLength, visibleMembers } from './boardOps.ts';
+import { addBoardClass, addBoardNames, editBoardName, reorderBoardNames, dropBoardClass, dropBoardMember, eraseBoardClass, memberText, setBoardGrade, setBoardLength, visibleMembers } from './boardOps.ts';
 import { useSimEditor } from './useSimEditor.ts';
-import { NameGuide, GUIDE_FIRST_OPENS, bumpGuideOpens } from './NameGuide.tsx';
+import { NameGuide } from './NameGuide.tsx';
+import { NameChips } from './NameChips.tsx';
 
 const editedText = (iso: string) => {
   const d = new Date(iso);
@@ -62,7 +63,6 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
   const inputRef = useRef<HTMLInputElement>(null);
   const [text, setText] = useState('');
   const [extraTop, setExtraTop] = useState(0);
-  const [guideOpen, setGuideOpen] = useState(() => bumpGuideOpens() <= GUIDE_FIRST_OPENS);
   // 아래 줄 높이(이름표가 늘면 같이 늘어난다): 화면 아래 여백 + 선택한 반이 가려지지 않게(B4)
   const barRef = useRef<HTMLDivElement>(null);
   const [barH, setBarH] = useState(0);
@@ -170,6 +170,10 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
     void n;
   };
 
+  const removedName = (dd: SimDraft, id: string) => {
+    const m = dd.members.find((x) => x.id === id);
+    return (m ? memberText(m, roster) : '').split(' ')[0];
+  };
   const removeMember = (id: string, text: string) => {
     const nm = text.split(' ')[0];
     run(dropBoardMember(d, id), `${nm}${eulReul(nm)} 뺐어요`);
@@ -280,21 +284,16 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
                     submit();
                   }}
                 >
-                  <div
-                    className="flex min-h-12 flex-wrap items-center gap-1.5 rounded-ctl border-2 border-pri bg-surface p-1.5"
-                    onClick={() => inputRef.current?.focus()}
+                  <NameChips
+                    chips={visibleMembers(d, sel.id).map((m) => ({ id: m.id, text: memberText(m, roster) }))}
+                    onEdit={(id, t) => {
+                      const next = editBoardName(d, id, t);
+                      run(next, splitNames(t).length === 0 ? `${removedName(d, id)}${eulReul(removedName(d, id))} 뺐어요` : undefined);
+                    }}
+                    onRemove={removeMember}
+                    onReorder={(ids) => run(reorderBoardNames(d, sel.id, ids))}
+                    onFocusInput={() => inputRef.current?.focus()}
                   >
-                    {visibleMembers(d, sel.id).map((m) => {
-                      const t = memberText(m, roster);
-                      return (
-                        <span key={m.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-pri-soft py-0.5 pr-0.5 pl-2.5 text-[14px] font-bold text-pri">
-                          <span className="min-w-0 break-words">{t}</span>
-                          <button type="button" aria-label={`${t} 빼기`} onClick={(e) => { e.stopPropagation(); removeMember(m.id, t); }} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[16px] hover:bg-white/60">
-                            ×
-                          </button>
-                        </span>
-                      );
-                    })}
                     <input
                       ref={inputRef}
                       value={text}
@@ -304,11 +303,11 @@ function Board({ draftId, onPick, sheet, setSheet }: { draftId: string; onPick: 
                       placeholder="이름 쓰고 Enter"
                       aria-label="아이 이름"
                       className="h-9 min-w-[7rem] flex-1 bg-transparent px-1 text-[16px] outline-none focus:outline-none focus-visible:outline-none"
-                      style={{ outline: "none", boxShadow: "none" }}
+                      style={{ outline: 'none', boxShadow: 'none' }}
                     />
-                  </div>
+                  </NameChips>
                 </form>
-                <NameGuide open={guideOpen} onToggle={() => setGuideOpen((o) => !o)} />
+                <NameGuide />
               </div>
             )}
           </div>
