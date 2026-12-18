@@ -131,7 +131,7 @@ export function DevPage() {
               onLong={() => setEditing({ kind: 'request', row: r })}
               actions={
                 <>
-                  {isDev && kindOf(r) === 'request' && (isDone(r) ? <Button onClick={() => (void mutate({ upsert: { devRequests: [undoDone(r)] } }, ''), setMenuId(null))}>완료 취소</Button> : <Button variant="primary" onClick={() => (void mutate({ upsert: { devRequests: [markDone(r, new Date())] } }, ''), setMenuId(null))}>완료</Button>)}
+                  {isDev && (isDone(r) ? <Button onClick={() => (void mutate({ upsert: { devRequests: [undoDone(r)] } }, ''), setMenuId(null))}>완료 취소</Button> : <Button variant="primary" onClick={() => (void mutate({ upsert: { devRequests: [markDone(r, new Date())] } }, ''), setMenuId(null))}>완료</Button>)}
                   <Button onClick={() => startReply(r)}>답글</Button>
                   <Button onClick={() => setMenuId(null)}>취소</Button>
                 </>

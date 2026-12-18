@@ -83,6 +83,11 @@ describe('탭 숫자(K5)', () => {
     expect(devBadgeCount(r, 'teacher', seen)).toBe(2);
   });
 
+  it('개발자 제안을 [완료]해도 원장님 초록 숫자에는 안 센다', () => {
+    const r = roster([req({ id: 'p', kind: 'proposal', status: 'done', done: true, doneAt: '2026-12-11T00:00:00Z' }), req({ id: 'a', status: 'done', done: true, doneAt: '2026-12-11T00:00:00Z' })]);
+    expect(teacherBadge(r, seen)).toBe(1);
+  });
+
   it('완료를 취소하면 초록 숫자에서 빠진다. 처음 보는 기기: 원장님 0, 개발자는 안 고친 글만', () => {
     const undone = roster([req({ id: 'a', status: 'done', done: true, doneAt: '2026-12-11T00:00:00Z' })]);
     expect(teacherBadge(roster([undoDone(undone.devRequests[0])]), seen)).toBe(0);
@@ -102,14 +107,14 @@ describe('시각 비교', () => {
 });
 
 describe('안 고친 것 복사', () => {
-  it('완료 안 된 원장님 글 + 그 답글만(개발자 제안·완료 글은 뺀다)', () => {
+  it('완료 안 된 위쪽 글(원장님 요청 + 개발자 제안) + 그 답글만, 완료 글은 뺀다', () => {
     const text = copyText(
       [req({ id: 'a', text: '첫 줄\n둘째 줄' }), req({ id: 'p', kind: 'proposal', text: '제안', sort: 2 }), req({ id: 'z', status: 'done', done: true, text: '끝' })],
       [cm({ requestId: 'a', body: '답글' })],
     );
     expect(text).toContain('- 첫 줄\n  둘째 줄');
     expect(text).toContain('개발자: 답글');
-    expect(text).not.toContain('제안');
+    expect(text).toContain('- [제안] 제안');
     expect(text).not.toContain('끝');
   });
 });

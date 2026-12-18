@@ -180,14 +180,14 @@ export function rosterSummary(
   };
 }
 
-/** 반 머리줄: 시작 시간("5:40")과 학년("초1", 없으면 ''), 인원("4/4")은 칸 아래 오른쪽. 50분이 아니면 아래 작은 "90분 수업" */
+/** 반 머리줄: 시작 시간("5:40")과 학년("초1", 없으면 ''), 인원("4/4")은 칸 아래 오른쪽. 50분이 아니면 아래 줄 왼쪽에 작은 "90분" */
 export function classHeaderParts(
   cls: Pick<ClassRow, 'startTime'>,
   count: number,
   minutes: number,
   gradeCode: number | null = null,
 ): { time: string; grade: string; count: string; long: string | null } {
-  return { time: shortTime(cls.startTime), grade: gradeCode === null ? '' : gradeLabel(gradeCode), count: `${count}/${CAPACITY}`, long: minutes !== CLASS_MINUTES ? `${minutes}분 수업` : null };
+  return { time: shortTime(cls.startTime), grade: gradeCode === null ? '' : gradeLabel(gradeCode), count: `${count}/${CAPACITY}`, long: minutes !== CLASS_MINUTES ? `${minutes}분` : null };
 }
 
 /** 학생 목록 나누기: 재원 / 휴원 / 퇴원(맨 아래 접힘) */
@@ -223,8 +223,8 @@ export function classSummaryOf(roster: Pick<RosterData, 'enrollments' | 'classes
 export const NAME_LINE_PX = 16;
 export const BLOCK_HEADER_PX = 18;
 export const BLOCK_PAD_PX = 4;
-/** "90분 수업" 줄 */
-export const BLOCK_LONG_PX = 14;
+/** "90분"+인원 아래 줄 */
+export const BLOCK_LONG_PX = 13;
 
 /** 이름 rows줄이 다 보이려면 필요한 블록 높이(px) */
 export const neededBlockHeight = (rows: number, hasLongLabel: boolean, extraPx = 0): number => BLOCK_HEADER_PX + BLOCK_PAD_PX + rows * NAME_LINE_PX + extraPx + (hasLongLabel ? BLOCK_LONG_PX : 0);

@@ -29,6 +29,8 @@ export function useDevBadge(roster: RosterData, role: DevRole): number {
   useEffect(() => {
     const on = () => setSeen(readSeen());
     window.addEventListener(EVENT, on);
+    // 앱개선 화면이 먼저 열려 알림이 이미 지나갔을 수 있으니(주소로 바로 열 때) 한 번 다시 읽는다
+    on();
     return () => window.removeEventListener(EVENT, on);
   }, []);
   return devBadgeCount(roster, role, seen);

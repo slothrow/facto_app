@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { emptyRoster, type ClassRow, type RosterData } from '../../storage/rosterTypes.ts';
-import { classHeaderParts, classSummaryOf, rosterSummary, splitStudentsByStatus } from './rosterModel.ts';
+import { BLOCK_LONG_PX, classHeaderParts, classSummaryOf, rosterSummary, splitStudentsByStatus } from './rosterModel.ts';
 import { blankStudent } from './students/studentModel.ts';
 
 const TODAY = '2026-12-04';
@@ -13,7 +13,7 @@ describe('시간표 머리줄', () => {
     expect(classHeaderParts(cls('a', 1, '14:30'), 4, 50)).toEqual({ time: '2:30', grade: '', count: '4/4', long: null });
     expect(classHeaderParts(cls('a', 1, '15:30'), 3, 50, 7)).toMatchObject({ time: '3:30', grade: '초1', count: '3/4' });
     expect(classHeaderParts(cls('b', 2, '16:40'), 3, 50)).toEqual({ time: '4:40', grade: '', count: '3/4', long: null });
-    expect(classHeaderParts(cls('c', 3, '15:30'), 2, 90)).toEqual({ time: '3:30', grade: '', count: '2/4', long: '90분 수업' });
+    expect(classHeaderParts(cls('c', 3, '15:30'), 2, 90)).toEqual({ time: '3:30', grade: '', count: '2/4', long: '90분' });
   });
 });
 
@@ -193,3 +193,15 @@ describe('새 반 기본 시작 시각', () => {
   });
 });
 
+describe('90분 반 아래 줄(L3)', () => {
+  it('길이가 다른 반은 아래 줄(13px)을 이름 아래에 따로 잡는다', () => {
+    expect(BLOCK_LONG_PX).toBe(13);
+    expect(neededBlockHeight(4, true)).toBe(neededBlockHeight(4, false) + 13);
+    // 4명 90분 반: 이름 줄 + 아래 줄이 칸(162px) 안에 들어가 늘어나지 않는다
+    const { places } = layoutDayBlocks([{ startMin: 930, minutes: 90, rows: 4, hasLongLabel: true }], 900, 1.8);
+    expect(places[0].height).toBe(162);
+    // 7명이면 아래 줄까지 포함해 늘어난다
+    const big = layoutDayBlocks([{ startMin: 930, minutes: 90, rows: 8, hasLongLabel: true }], 900, 1.8);
+    expect(big.places[0].height).toBe(neededBlockHeight(8, true));
+  });
+});

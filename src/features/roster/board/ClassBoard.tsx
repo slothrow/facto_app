@@ -88,13 +88,13 @@ export function ClassBlock({
           );
         })}
       </ul>
-      <span
-        data-count
-        className={`absolute bottom-0.5 right-1 text-[11px] leading-[13px] ${cls.count > CAPACITY ? 'font-extrabold text-danger' : 'text-[#6B7280]'}`}
-      >
-        {head.count}
-      </span>
-      {head.long && <span className="absolute bottom-0.5 left-1 text-[10px] font-extrabold text-dev-ink">{head.long}</span>}
+      {/* 맨 아래 한 줄: 왼쪽 "90분"(50분이 아닐 때), 오른쪽 인원. 둘이 한 줄이라 겹치지 않는다 */}
+      <div className="pointer-events-none absolute right-1 bottom-0.5 left-1 flex items-center justify-between gap-1 leading-[13px]">
+        {head.long ? <span className="min-w-0 truncate text-[10px] font-extrabold text-dev-ink">{head.long}</span> : <span />}
+        <span data-count className={`shrink-0 text-[11px] ${cls.count > CAPACITY ? 'font-extrabold text-danger' : 'text-[#6B7280]'}`}>
+          {head.count}
+        </span>
+      </div>
     </div>
   );
 }
@@ -430,7 +430,7 @@ function DayColumn({
 }) {
   const sorted = [...classes].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
   const lay = layoutDayBlocks(
-    sorted.map((c) => ({ startMin: toMinutes(c.startTime), minutes: c.minutes, rows: c.names.length, hasLongLabel: c.minutes !== CLASS_MINUTES, extraPx: notesExtraPx(c.names.filter((n) => !n.upcoming).map((n) => n.text)) + (countClashes(c.names) ? COUNT_LINE_PX : 0) })),
+    sorted.map((c) => ({ startMin: toMinutes(c.startTime), minutes: c.minutes, rows: c.names.length, hasLongLabel: c.minutes !== CLASS_MINUTES, extraPx: notesExtraPx(c.names.filter((n) => !n.upcoming).map((n) => n.text)) + (c.minutes === CLASS_MINUTES && countClashes(c.names) ? COUNT_LINE_PX : 0) })),
     range.start,
     UNIT_PX,
   );

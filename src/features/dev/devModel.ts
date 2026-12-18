@@ -98,21 +98,22 @@ export function developerBadge(roster: DevData, seen: Seen): number {
  */
 export function teacherBadge(roster: DevData, seen: Seen): number {
   if (!seen) return 0;
-  const done = roster.devRequests.filter((r) => isDone(r) && r.doneAt && isAfter(r.doneAt, seen)).length;
+  // 개발자 자신의 제안을 완료한 것은 원장님이 기다린 일이 아니라서 안 센다
+  const done = roster.devRequests.filter((r) => kindOf(r) === 'request' && isDone(r) && r.doneAt && isAfter(r.doneAt, seen)).length;
   const replies = roster.devRequestComments.filter((c) => c.authorRole === 'developer' && isAfter(c.createdAt, seen)).length;
   return done + replies;
 }
 
 export const devBadgeCount = (roster: DevData, role: DevRole, seen: Seen): number => (role === 'developer' ? developerBadge(roster, seen) : teacherBadge(roster, seen));
 
-/** [안 고친 것 복사](개발자): 완료 안 된 원장님 글 + 그 답글을 목록 글로 */
+/** [안 고친 것 복사](개발자): 완료 안 된 위쪽 글(원장님 요청 + 개발자 제안) + 그 답글을 목록 글로 */
 export function copyText(list: DevRequestRow[], comments: DevRequestCommentRow[] = []): string {
   return list
-    .filter((r) => kindOf(r) === 'request' && !isDone(r))
+    .filter((r) => !isDone(r))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.sort - b.sort)
     .map((r) => {
       const [first, ...rest] = r.text.split('\n').map((l) => l.trimEnd());
-      const head = [`- ${first}`, ...rest.map((l) => `  ${l}`)].join('\n');
+      const head = [`- ${kindOf(r) === 'proposal' ? '[제안] ' : ''}${first}`, ...rest.map((l) => `  ${l}`)].join('\n');
       const talk = commentsOf(comments, r.id).map((c) => `  · ${c.authorRole === 'developer' ? '개발자' : '선생님'}: ${c.body.replace(/\n/g, ' ')}`);
       return [`${head}(${shortDate(localDate(r.createdAt))})`, ...talk].join('\n');
     })

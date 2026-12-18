@@ -1,6 +1,6 @@
 // 공통 UI: 버튼, 바텀시트, 확인 대화상자, 카드, 입력칸. 색·글자·둥글기는 docs/academy/DESIGN.md 토큰.
 // 모바일 기준: 누르는 영역 44px 이상(min-h-11), 본문 15px.
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react';
+import { useEffect, useRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { CloseIcon } from './icons.tsx';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
@@ -25,6 +25,20 @@ export function Button({
   );
 }
 
+/**
+ * 창이 막 열린 0.5초 동안의 click은 삼킨다. 길게 눌러서 창을 열면, 손을 뗄 때 생기는 click이 새로 뜬 창 위(바깥·버튼)에 떨어져
+ * 창이 바로 닫히거나 버튼이 눌리기 때문이다(30단계 L1).
+ */
+function useSwallowFirstClicks() {
+  const openedAt = useRef(Date.now());
+  return (e: MouseEvent) => {
+    if (Date.now() - openedAt.current < 500) {
+      e.stopPropagation();
+      e.preventDefault();
+    }
+  };
+}
+
 export function BottomSheet({
   title,
   onClose,
@@ -37,6 +51,7 @@ export function BottomSheet({
   /** 제목 옆(닫기 버튼 앞)에 둘 것 */
   right?: ReactNode;
 }) {
+  const swallow = useSwallowFirstClicks();
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -44,7 +59,7 @@ export function BottomSheet({
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(17,20,28,.38)]" onClick={onClose}>
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-[rgba(17,20,28,.38)]" onClickCapture={swallow} onClick={onClose}>
       <div
         role="dialog"
         aria-modal="true"
@@ -80,8 +95,9 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const swallow = useSwallowFirstClicks();
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(17,20,28,.38)] px-4" onClick={onCancel}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(17,20,28,.38)] px-4" onClickCapture={swallow} onClick={onCancel}>
       <div
         role="alertdialog"
         aria-modal="true"
