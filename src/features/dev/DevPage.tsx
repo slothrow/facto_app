@@ -1,6 +1,6 @@
 // 앱개선 = 카톡 대화방(PROMPTS_29 K4). 위에서 아래로 오래된 글부터, 맨 아래가 최신.
 // 원장님 글은 왼쪽 흰 말풍선, 개발자 글·답글은 오른쪽 연한 남색. 맨 아래 입력칸 + [보내기].
-// 개발자는 원장님 글을 눌러 [완료][답글][취소], 원장님·개발자는 자기 글을 길게 눌러 고치기·지우기.
+// 글을 한 번 누르면 아래 메뉴 시트(완료·답글·고치기·지우기). 내 글을 길게 누르면 바로 고치기.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import { useRoster } from '../../app/RosterContext.tsx';
@@ -8,7 +8,26 @@ import { BottomSheet, Button, ConfirmDialog } from '../../components/ui.tsx';
 import { useLongPress } from '../../components/useLongPress.ts';
 import type { DevRequestCommentRow, DevRequestRow } from '../../storage/rosterTypes.ts';
 import { useAuth } from '../auth/AuthGate.tsx';
-import { MAX_REQUEST_LENGTH, chatItems, copyText, editText, isDone, kindOf, makeComment, makeRequest, markDone, shortDate, localDate, stamp, undoDone } from './devModel.ts';
+import {
+  MAX_REQUEST_LENGTH,
+  chatItems,
+  copyText,
+  editText,
+  isCommentDone,
+  isDone,
+  kindOf,
+  localDate,
+  makeComment,
+  makeRequest,
+  markCommentDone,
+  markDone,
+  menuActions,
+  shortDate,
+  stamp,
+  undoCommentDone,
+  undoDone,
+  type MenuAction,
+} from './devModel.ts';
 import { markSeen, readOpenOnly, writeOpenOnly } from './devSeen.ts';
 import { useMe } from './useMe.ts';
 
@@ -25,7 +44,8 @@ export function DevPage() {
   const [draft, setDraft] = useState('');
   const [openOnly, setOpenOnly] = useState(readOpenOnly);
   const [editing, setEditing] = useState<Target | null>(null);
-  const [menuId, setMenuId] = useState<string | null>(null);
+  const [menu, setMenu] = useState<Target | null>(null);
+  const [confirmDel, setConfirmDel] = useState<Target | null>(null);
   const [replyTo, setReplyTo] = useState<DevRequestRow | null>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -102,8 +122,25 @@ export function DevPage() {
 
   const startReply = (r: DevRequestRow) => {
     setReplyTo(r);
-    setMenuId(null);
     window.setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
+  /** 메뉴 시트에서 고른 동작 */
+  const runAction = (a: MenuAction, t: Target) => {
+    setMenu(null);
+    const now = new Date();
+    const parent = t.kind === 'request' ? t.row : roster.devRequests.find((r) => r.id === t.row.requestId);
+    if (a === 'done' || a === 'undone') {
+      if (t.kind === 'request') void mutate({ upsert: { devRequests: [a === 'done' ? markDone(t.row, now) : undoDone(t.row)] } }, '');
+      else void mutate({ upsert: { devRequestComments: [a === 'done' ? markCommentDone(t.row, now) : undoCommentDone(t.row)] } }, '');
+    } else if (a === 'reply') {
+      if (parent) startReply(parent);
+    } else if (a === 'edit') setEditing(t);
+    else if (a === 'delete') setConfirmDel(t);
+  };
+  const removeTarget = (t: Target) => {
+    void mutate(t.kind === 'request' ? { remove: { devRequests: [t.row] } } : { remove: { devRequestComments: [t.row] } }, '');
+    setConfirmDel(null);
   };
 
   return (
@@ -132,7 +169,7 @@ export function DevPage() {
 
       {items.length === 0 && <p className="py-10 text-center text-[15px] text-ink2">{openOnly ? '안 고친 글이 없어요.' : '아직 글이 없어요. 아래에 적어 보내 주세요.'}</p>}
       <ul className="space-y-3">
-        {items.map(({ request: r, replies }) => (
+        {items.map(({ request: r, replies, dim }) => (
           <li key={r.id}>
             <Message
               side={kindOf(r) === 'proposal' ? 'right' : 'left'}
@@ -140,17 +177,10 @@ export function DevPage() {
               iso={r.createdAt}
               done={isDone(r)}
               doneAt={r.doneAt}
+              dim={dim}
               mine={isMine(r.createdBy, userId)}
-              menu={menuId === r.id}
-              onTap={() => setMenuId(menuId === r.id ? null : r.id)}
+              onTap={() => setMenu({ kind: 'request', row: r })}
               onLong={() => setEditing({ kind: 'request', row: r })}
-              actions={
-                <>
-                  {isDev && (isDone(r) ? <Button onClick={() => (void mutate({ upsert: { devRequests: [undoDone(r)] } }, ''), setMenuId(null))}>완료 취소</Button> : <Button variant="primary" onClick={() => (void mutate({ upsert: { devRequests: [markDone(r, new Date())] } }, ''), setMenuId(null))}>완료</Button>)}
-                  <Button onClick={() => startReply(r)}>답글</Button>
-                  <Button onClick={() => setMenuId(null)}>취소</Button>
-                </>
-              }
             />
             {replies.map((c) => (
               <div key={c.id} className="mt-1.5">
@@ -159,16 +189,11 @@ export function DevPage() {
                   side={c.authorRole === 'developer' ? 'right' : 'left'}
                   text={c.body}
                   iso={c.createdAt}
+                  done={isCommentDone(c)}
+                  doneAt={c.doneAt}
                   mine={isMine(c.createdBy, userId)}
-                  menu={menuId === c.id}
-                  onTap={() => setMenuId(menuId === c.id ? null : c.id)}
+                  onTap={() => setMenu({ kind: 'comment', row: c })}
                   onLong={() => setEditing({ kind: 'comment', row: c })}
-                  actions={
-                    <>
-                      <Button onClick={() => startReply(r)}>답글</Button>
-                      <Button onClick={() => setMenuId(null)}>취소</Button>
-                    </>
-                  }
                 />
               </div>
             ))}
@@ -216,45 +241,53 @@ export function DevPage() {
         </div>
       </div>
 
+      {menu && <ActionSheet target={menu} role={me.role} mine={isMine(menu.row.createdBy, userId)} onPick={(a) => runAction(a, menu)} onClose={() => setMenu(null)} />}
       {editing && <EditSheet target={editing} onClose={() => setEditing(null)} />}
+      {confirmDel && (
+        <ConfirmDialog
+          title="지울까요?"
+          body={confirmDel.kind === 'request' && roster.devRequestComments.some((c) => c.requestId === confirmDel.row.id) ? '이 글에 달린 답글도 같이 지워져요.' : undefined}
+          confirmLabel="지우기"
+          danger
+          onCancel={() => setConfirmDel(null)}
+          onConfirm={() => removeTarget(confirmDel)}
+        />
+      )}
     </div>
   );
 }
 
-/** 말풍선 하나. 눌러 메뉴, 길게 눌러 고치기(자기 글만) */
+/** 말풍선 하나. 누르면 메뉴 시트(onTap), 길게 누르면 내 글은 고치기(onLong), 남의 글은 누른 것과 같다 */
 function Message({
   side,
   text,
   iso,
   done,
   doneAt,
+  dim,
   mine,
   small,
-  menu,
   onTap,
   onLong,
-  actions,
 }: {
   side: 'left' | 'right';
   text: string;
   iso: string;
   done?: boolean;
   doneAt?: string | null;
+  dim?: boolean;
   mine: boolean;
   small?: boolean;
-  menu: boolean;
   onTap: () => void;
   onLong: () => void;
-  actions: React.ReactNode;
 }) {
-  const press = useLongPress(() => mine && onLong());
+  const press = useLongPress(() => (mine ? onLong() : onTap()));
   const right = side === 'right';
   return (
-    <div className={`flex flex-col ${right ? 'items-end' : 'items-start'} ${small ? (right ? 'pr-0 pl-8' : 'pl-5') : ''}`}>
+    <div className={`flex flex-col ${right ? 'items-end' : 'items-start'} ${small ? (right ? 'pr-0 pl-8' : 'pl-5') : ''} ${dim ? 'opacity-60' : ''}`}>
       <button
         type="button"
         onClick={onTap}
-        aria-expanded={menu}
         className={`max-w-[85%] select-none rounded-[16px] px-3.5 py-2.5 text-left leading-snug [-webkit-touch-callout:none] ${small ? 'text-[14px]' : 'text-[15px]'} ${
           right ? 'rounded-br-[4px] bg-[#E8EDFA]' : 'rounded-bl-[4px] border border-line bg-surface'
         } ${done ? 'text-[#6B7280] line-through' : 'text-ink'}`}
@@ -266,8 +299,62 @@ function Message({
         <span>{stamp(iso)}</span>
         {done && <span className="font-bold text-[#15803D]">✓ {shortDate(localDate(doneAt ?? iso))} 고침</span>}
       </div>
-      {menu && <div className="mt-1 flex flex-wrap gap-1.5">{actions}</div>}
     </div>
+  );
+}
+
+// 메뉴 시트 아이콘(선 아이콘 20px)
+const Ico = ({ d }: { d: string }) => (
+  <svg viewBox="0 0 24 24" className="h-5 w-5 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <path d={d} />
+  </svg>
+);
+const ICON: Record<MenuAction, string> = {
+  done: 'M5 12.5l4.5 4.5L19 7.5',
+  undone: 'M9 14l-4-4 4-4M5 10h9a5 5 0 010 10h-3',
+  reply: 'M9 8L4 13l5 5M4 13h9a7 7 0 017 7',
+  edit: 'M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4',
+  delete: 'M5 7h14M10 7V5h4v2M7 7l1 12h8l1-12M10 11v5M14 11v5',
+  close: 'M6 6l12 12M18 6L6 18',
+};
+const LABEL: Record<MenuAction, string> = { done: '완료', undone: '완료 취소', reply: '답글', edit: '고치기', delete: '지우기', close: '닫기' };
+
+/** 한 번 누르면 아래에서 올라오는 메뉴(31단계). 맨 위에 누른 글 미리보기 */
+function ActionSheet({ target, role, mine, onPick, onClose }: { target: Target; role: 'teacher' | 'developer'; mine: boolean; onPick: (a: MenuAction) => void; onClose: () => void }) {
+  const row = target.row;
+  const text = target.kind === 'request' ? target.row.text : target.row.body;
+  const done = target.kind === 'request' ? isDone(target.row) : isCommentDone(target.row);
+  const who = target.kind === 'request' ? (kindOf(target.row) === 'proposal' ? '개발자' : '원장님') : target.row.authorRole === 'developer' ? '개발자' : '원장님';
+  const actions = menuActions({ role, mine, done });
+  return (
+    <BottomSheet
+      onClose={onClose}
+      title={
+        <div className="min-w-0 basis-full">
+          <p className="truncate text-[12.5px] font-bold text-ink2">
+            {who} · {stamp(row.createdAt)}
+            {target.kind === 'comment' ? ' · 답글' : ''}
+          </p>
+          <p className="mt-0.5 line-clamp-2 text-[14px] leading-snug font-normal break-words text-ink2">{text}</p>
+        </div>
+      }
+    >
+      <ul className="-mx-1 divide-y divide-line2" role="menu">
+        {actions.map((a) => (
+          <li key={a}>
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => (a === 'close' ? onClose() : onPick(a))}
+              className={`flex h-[52px] w-full items-center gap-3 px-2 text-left text-[16px] font-bold hover:bg-hover ${a === 'delete' ? 'text-danger' : a === 'done' ? 'text-[#15803D]' : 'text-ink'}`}
+            >
+              <Ico d={ICON[a]} />
+              {LABEL[a]}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </BottomSheet>
   );
 }
 

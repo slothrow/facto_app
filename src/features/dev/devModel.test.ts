@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DevRequestCommentRow, DevRequestRow } from '../../storage/rosterTypes.ts';
-import { chatItems, copyText, developerBadge, devBadgeCount, makeComment, makeRequest, markDone, stamp, statusOf, teacherBadge, undoDone } from './devModel.ts';
+import { isCommentDone, markCommentDone, menuActions, undoCommentDone, chatItems, copyText, developerBadge, devBadgeCount, makeComment, makeRequest, markDone, stamp, statusOf, teacherBadge, undoDone } from './devModel.ts';
 
 const NOW = new Date('2026-12-18T03:00:00Z');
 const req = (p: Partial<DevRequestRow> = {}): DevRequestRow => ({ id: 'r1', text: '글', done: false, doneAt: null, sort: 1, createdBy: 'u1', createdAt: '2026-12-01T00:00:00Z', kind: 'request', status: 'open', ...p });
@@ -129,5 +129,53 @@ describe('안 고친 것 복사', () => {
     expect(text).toContain('개발자: 답글');
     expect(text).toContain('- [제안] 제안');
     expect(text).not.toContain('끝');
+  });
+});
+
+describe('메뉴 시트 항목(31단계)', () => {
+  it('개발자: 남의 글 = 완료·답글·닫기, 내 글 = 완료·답글·고치기·지우기·닫기, 완료된 글은 "완료 취소"', () => {
+    expect(menuActions({ role: 'developer', mine: false, done: false })).toEqual(['done', 'reply', 'close']);
+    expect(menuActions({ role: 'developer', mine: true, done: false })).toEqual(['done', 'reply', 'edit', 'delete', 'close']);
+    expect(menuActions({ role: 'developer', mine: false, done: true })).toEqual(['undone', 'reply', 'close']);
+  });
+  it('원장님: 완료 항목 없음. 남의 글 = 답글·닫기, 내 글 = 답글·고치기·지우기·닫기', () => {
+    expect(menuActions({ role: 'teacher', mine: false, done: false })).toEqual(['reply', 'close']);
+    expect(menuActions({ role: 'teacher', mine: true, done: true })).toEqual(['reply', 'edit', 'delete', 'close']);
+  });
+});
+
+describe('답글 완료(31단계)', () => {
+  it('완료 → doneAt, 완료 취소 → 비움', () => {
+    const c = markCommentDone(cm(), NOW);
+    expect(isCommentDone(c)).toBe(true);
+    expect(isCommentDone(undoCommentDone(c))).toBe(false);
+  });
+  it('[안 고친 것만]: 완료 글은 숨기되, 안 고친 원장님 답글이 있으면 흐리게 남기고 그 답글만 보인다', () => {
+    const done = req({ id: 'd', status: 'done', done: true });
+    const items = chatItems(
+      roster([done], [cm({ id: 'x', requestId: 'd', authorRole: 'teacher', body: '또 안돼요' }), cm({ id: 'y', requestId: 'd', authorRole: 'developer', body: '네' })]),
+      true,
+    );
+    expect(items).toHaveLength(1);
+    expect(items[0].dim).toBe(true);
+    expect(items[0].replies.map((c) => c.id)).toEqual(['x']);
+    expect(chatItems(roster([done], [cm({ id: 'x', requestId: 'd', authorRole: 'teacher', doneAt: '2026-12-03T00:00:00Z' })]), true)).toHaveLength(0);
+  });
+  it('복사: 같은 기준. 흐린 글은 [이미 고침] 표시', () => {
+    const text = copyText(
+      [req({ id: 'd', status: 'done', done: true, text: '끝난 글' })],
+      [cm({ id: 'x', requestId: 'd', authorRole: 'teacher', body: '또 안돼요' })],
+    );
+    expect(text).toContain('[이미 고침] 끝난 글');
+    expect(text).toContain('선생님: 또 안돼요');
+  });
+  it('원장님 초록 숫자: 개발자가 완료한 원장님 답글도 세고, 개발자 자기 글 완료는 안 센다', () => {
+    const seen = '2026-12-10T00:00:00Z';
+    const late = '2026-12-12T00:00:00Z';
+    const r = roster(
+      [req({ id: 'a', createdBy: 't', createdAt: '2026-12-01T00:00:00Z' }), req({ id: 'p', kind: 'proposal', status: 'done', done: true, doneAt: late })],
+      [cm({ id: 'x', requestId: 'a', authorRole: 'teacher', doneAt: late, createdAt: '2026-12-02T00:00:00Z' })],
+    );
+    expect(teacherBadge(r, seen)).toBe(1);
   });
 });

@@ -490,6 +490,8 @@ export interface DevRequestCommentRow {
   authorRole: 'teacher' | 'developer';
   authorName?: string | null;
   createdAt: string;
+  /** 개발자가 이 답글을 [완료]한 시각. 없으면 안 고친 것(31단계) */
+  doneAt?: string | null;
 }
 
 /** 결석 보강: 이 날짜에 이 반으로 보강 오는 아이(그 반 명단·브리핑 목록에 보강 학생으로 들어간다) */

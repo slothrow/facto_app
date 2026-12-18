@@ -1,6 +1,6 @@
 // 공통 UI: 버튼, 바텀시트, 확인 대화상자, 카드, 입력칸. 색·글자·둥글기는 docs/academy/DESIGN.md 토큰.
 // 모바일 기준: 누르는 영역 44px 이상(min-h-11), 본문 15px.
-import { useEffect, useRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { CloseIcon } from './icons.tsx';
 import { pressGuard } from './pressGuard.ts';
 
@@ -53,6 +53,9 @@ export function BottomSheet({
   right?: ReactNode;
 }) {
   const swallow = useSwallowFirstClicks();
+  // 손잡이를 아래로 끌면 닫힌다(31단계)
+  const [dragY, setDragY] = useState(0);
+  const startY = useRef<number | null>(null);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
@@ -64,10 +67,28 @@ export function BottomSheet({
       <div
         role="dialog"
         aria-modal="true"
+        style={dragY ? { transform: `translateY(${dragY}px)`, transition: 'none' } : undefined}
         className="max-h-[90vh] w-full max-w-[640px] overflow-y-auto rounded-t-sheet bg-surface px-4 pt-2.5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-6px_24px_rgba(16,24,40,.14)]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-2.5 h-1 w-10 rounded bg-[#D6D9DE]" />
+        <div
+          data-testid="sheet-handle"
+          className="-mx-4 -mt-2.5 mb-0 flex h-8 touch-none items-center justify-center"
+          onTouchStart={(e) => {
+            startY.current = e.touches[0].clientY;
+          }}
+          onTouchMove={(e) => {
+            if (startY.current !== null) setDragY(Math.max(0, e.touches[0].clientY - startY.current));
+          }}
+          onTouchEnd={() => {
+            const far = dragY > 70;
+            startY.current = null;
+            setDragY(0);
+            if (far) onClose();
+          }}
+        >
+          <div className="h-1 w-10 rounded bg-[#D6D9DE]" />
+        </div>
         <div className="mb-3 flex items-center gap-2">
           <h2 className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-[20px] font-extrabold">{title}</h2>
           {right}
