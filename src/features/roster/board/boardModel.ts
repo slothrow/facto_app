@@ -190,7 +190,7 @@ export function eulReul(name: string): string {
 /** 폰 끌기: 누른 채 이만큼(ms) 가만히 있으면 끌기 시작 */
 export const TOUCH_HOLD_MS = 250;
 /** 이 거리(px) 안의 흔들림은 가만히 있는 것으로 본다 */
-export const TOUCH_SLOP = 6;
+export const TOUCH_SLOP = 10;
 
 /**
  * 폰 끌기 흐름(B1). touchmove가 올 때마다 다음에 할 일을 정한다.

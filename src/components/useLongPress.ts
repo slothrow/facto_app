@@ -3,6 +3,7 @@
 // 폰은 pointer가 아니라 touch 이벤트로 센다(30단계 L1, 27단계 반 끌기와 같은 이유).
 // 길게 누름이 실행되면 뒤따르는 click은 막는다(짧게 누름 메뉴가 같이 열리지 않게).
 import { useRef, type MouseEvent, type PointerEvent, type TouchEvent } from 'react';
+import { pressGuard } from './pressGuard.ts';
 
 export const LONG_PRESS_MS = 500;
 export const LONG_PRESS_SLOP = 10;
@@ -27,6 +28,7 @@ export function createLongPress(getOnLong: () => void, ms = LONG_PRESS_MS, vibra
     if (fired) return;
     fired = true;
     cancel();
+    pressGuard.hold();
     vibrate();
     getOnLong();
   };
@@ -48,8 +50,14 @@ export function createLongPress(getOnLong: () => void, ms = LONG_PRESS_MS, vibra
     onTouchMove: (e: Pick<TouchEvent, 'touches'>) => {
       if (e.touches[0]) move(e.touches[0]);
     },
-    onTouchEnd: cancel,
-    onTouchCancel: cancel,
+    onTouchEnd: () => {
+      cancel();
+      pressGuard.release();
+    },
+    onTouchCancel: () => {
+      cancel();
+      pressGuard.release();
+    },
     // 마우스만(터치는 위 touch 이벤트가 센다)
     onPointerDown: (e: Pick<PointerEvent, 'pointerType' | 'button' | 'clientX' | 'clientY'>) => {
       if (e.pointerType === 'mouse' && e.button === 0) begin(e);
@@ -59,7 +67,10 @@ export function createLongPress(getOnLong: () => void, ms = LONG_PRESS_MS, vibra
     },
     // 터치의 pointerup·pointerleave·pointercancel은 무시한다: 안드로이드는 누르는 중에 pointercancel → pointerleave가 와서 타이머를 지워 버린다
     onPointerUp: (e: Pick<PointerEvent, 'pointerType'>) => {
-      if (e.pointerType === 'mouse') cancel();
+      if (e.pointerType === 'mouse') {
+        cancel();
+        pressGuard.release();
+      }
     },
     onPointerLeave: (e: Pick<PointerEvent, 'pointerType'>) => {
       if (e.pointerType === 'mouse') cancel();

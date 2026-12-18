@@ -241,9 +241,7 @@ export function ClassBoard({
     const detach = () => {
       window.removeEventListener('pointermove', onMouseMove);
       window.removeEventListener('pointerup', onMouseUp);
-      document.removeEventListener('touchmove', onTouchMove);
-      document.removeEventListener('touchend', onTouchEnd);
-      document.removeEventListener('touchcancel', onTouchCancel);
+      touchCtl.current = null;
     };
     const finish = (px: number, py: number) => {
       const was = d.active;
@@ -302,11 +300,14 @@ export function ClassBoard({
           else if (drag.current === d && !d.active) abort();
         }, TOUCH_HOLD_MS);
       }
-      document.addEventListener('touchmove', onTouchMove, { passive: false });
-      document.addEventListener('touchend', onTouchEnd);
-      document.addEventListener('touchcancel', onTouchCancel);
+      // touchmove 처리기는 마운트 때 미리 걸어 둔 것(아래 useEffect)을 쓴다. 터치 도중에 새로 단 처리기는
+      // 크롬이 스크롤 여부를 정할 때 반영되지 않을 수 있어, 스크롤이 끌기를 가로채(touchcancel) 끌기가 풀렸다.
+      touchCtl.current = { move: onTouchMove, end: onTouchEnd, cancel: onTouchCancel };
     }
   };
+
+  // 폰 끌기용 touchmove/touchend/touchcancel: 보드에 항상 걸어 두고(passive:false), 지금 끌기 중인 것에게 넘긴다
+  const touchCtl = useRef<{ move: (ev: TouchEvent) => void; end: (ev: TouchEvent) => void; cancel: () => void } | null>(null);
 
   const startMouse = (e: React.PointerEvent<HTMLDivElement>, id: string) => {
     if (!onDrop || e.pointerType !== 'mouse' || e.button > 0) return;
@@ -325,8 +326,19 @@ export function ClassBoard({
       const t = ev.touches[0];
       beginDrag(el.dataset.class!, t.clientX, t.clientY, el, 'touch', -1, el.dataset.class === live.current.selectedId);
     };
+    const onMove = (ev: TouchEvent) => touchCtl.current?.move(ev);
+    const onEnd = (ev: TouchEvent) => touchCtl.current?.end(ev);
+    const onCancel = () => touchCtl.current?.cancel();
     root.addEventListener('touchstart', onStart, { passive: false });
-    return () => root.removeEventListener('touchstart', onStart);
+    root.addEventListener('touchmove', onMove, { passive: false });
+    root.addEventListener('touchend', onEnd);
+    root.addEventListener('touchcancel', onCancel);
+    return () => {
+      root.removeEventListener('touchstart', onStart);
+      root.removeEventListener('touchmove', onMove);
+      root.removeEventListener('touchend', onEnd);
+      root.removeEventListener('touchcancel', onCancel);
+    };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [!!onDrop]);
 

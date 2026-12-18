@@ -45,6 +45,19 @@ describe('대화방 순서', () => {
     expect(items[0].replies.map((c) => c.id)).toEqual(['x1', 'x2']);
   });
 
+  it('시각 표기(Z·+00:00·+09:00, 소수초 유무)가 섞여도 시간 순서가 맞고, 완료·완료 취소로 자리가 안 바뀐다', () => {
+    const rows = [
+      req({ id: 'a', createdAt: '2026-12-04T08:31:18+00:00' }),
+      req({ id: 'b', createdAt: '2026-12-04T08:31:18.845+00:00' }),
+      req({ id: 'c', createdAt: '2026-12-04T17:40:00+09:00' }),
+      req({ id: 'd', createdAt: '2026-12-09T15:21:50.227Z', kind: 'proposal' }),
+    ];
+    const ids = (rs: DevRequestRow[]) => chatItems(roster(rs), false).map((i) => i.request.id);
+    expect(ids(rows)).toEqual(['a', 'b', 'c', 'd']);
+    const toggled = rows.map((r) => (r.id === 'b' ? undoDone(markDone(r, NOW)) : r));
+    expect(ids(toggled)).toEqual(['a', 'b', 'c', 'd']);
+  });
+
   it('[안 고친 것만]이면 완료 글을 숨긴다', () => {
     const rows = [req({ id: 'a' }), req({ id: 'b', status: 'done', done: true, doneAt: '2026-12-12T00:00:00Z' }), req({ id: 'c', status: 'check' })];
     expect(chatItems(roster(rows), true).map((i) => i.request.id)).toEqual(['a', 'c']);

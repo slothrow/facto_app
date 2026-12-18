@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { pressGuard } from './pressGuard.ts';
 import { createLongPress } from './useLongPress.ts';
 
 const touch = (x: number, y: number) => ({ touches: [{ clientX: x, clientY: y }] }) as never;
@@ -6,6 +7,34 @@ const click = () => {
   const e = { preventDefault: vi.fn(), stopPropagation: vi.fn() };
   return e;
 };
+
+describe('길게 누른 뒤 창 보호', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    pressGuard.reset();
+  });
+  afterEach(() => vi.useRealTimers());
+
+  it('오래(2초) 눌러도 손을 떼기 전까지, 뗀 뒤 0.6초까지 보호하고 그 뒤엔 푼다', () => {
+    const p = createLongPress(() => undefined, 500, () => undefined);
+    p.onTouchStart(touch(1, 1));
+    vi.advanceTimersByTime(2000);
+    expect(pressGuard.active()).toBe(true);
+    p.onTouchEnd();
+    vi.advanceTimersByTime(500);
+    expect(pressGuard.active()).toBe(true);
+    vi.advanceTimersByTime(200);
+    expect(pressGuard.active()).toBe(false);
+  });
+
+  it('짧게 누르면 보호하지 않는다', () => {
+    const p = createLongPress(() => undefined, 500, () => undefined);
+    p.onTouchStart(touch(1, 1));
+    vi.advanceTimersByTime(100);
+    p.onTouchEnd();
+    expect(pressGuard.active()).toBe(false);
+  });
+});
 
 describe('길게 누르기(L1)', () => {
   beforeEach(() => vi.useFakeTimers());

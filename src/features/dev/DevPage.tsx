@@ -4,7 +4,6 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import { useRoster } from '../../app/RosterContext.tsx';
-import { PageHeader } from '../../components/PageHeader.tsx';
 import { BottomSheet, Button, ConfirmDialog } from '../../components/ui.tsx';
 import { useLongPress } from '../../components/useLongPress.ts';
 import type { DevRequestCommentRow, DevRequestRow } from '../../storage/rosterTypes.ts';
@@ -40,11 +39,26 @@ export function DevPage() {
   const items = useMemo(() => chatItems(roster, openOnly), [roster, openOnly]);
   const total = items.reduce((n, it) => n + 1 + it.replies.length, 0);
 
-  // 열면 맨 아래로, 새 글이 생기면 다시 맨 아래로
+  // 열면 맨 아래로, 새 글이 생기거나 [안 고친 것만]을 바꾸면 다시 맨 아래로(글이 줄거나 늘어 어중간한 곳에 남지 않게)
   const first = useRef(true);
+  const lastOpenOnly = useRef(openOnly);
   useLayoutEffect(() => {
-    bottomRef.current?.scrollIntoView({ block: 'end', behavior: first.current ? 'auto' : 'smooth' });
+    const filterChanged = lastOpenOnly.current !== openOnly;
+    lastOpenOnly.current = openOnly;
+    bottomRef.current?.scrollIntoView({ block: 'end', behavior: first.current || filterChanged ? 'auto' : 'smooth' });
     first.current = false;
+  }, [total, openOnly]);
+  // 위로 올라가 있으면 [↓ 맨 아래로]
+  const [away, setAway] = useState(false);
+  useEffect(() => {
+    const on = () => setAway(document.documentElement.scrollHeight - (window.scrollY + window.innerHeight) > 240);
+    on();
+    window.addEventListener('scroll', on, { passive: true });
+    window.addEventListener('resize', on);
+    return () => {
+      window.removeEventListener('scroll', on);
+      window.removeEventListener('resize', on);
+    };
   }, [total]);
   // 입력칸 높이: 글에 맞춰 자란다(최대 6줄쯤)
   useLayoutEffect(() => {
@@ -94,14 +108,15 @@ export function DevPage() {
 
   return (
     <div>
-      <PageHeader title="앱개선" />
-      <div className="mb-3 flex items-center gap-2">
+      {/* 맨 위 고정 바: 글이 길어져도 항상 보인다 */}
+      <div className="sticky top-0 z-20 -mx-3.5 mb-3 flex items-center gap-2 border-b border-line2 bg-bg/95 px-3.5 py-2 backdrop-blur">
+        <h1 className="min-w-0 flex-1 truncate text-[22px] font-extrabold tracking-[-0.4px]">앱개선</h1>
         <button
           type="button"
           role="switch"
           aria-checked={openOnly}
           onClick={toggleOpenOnly}
-          className={`flex h-11 items-center gap-2 rounded-full border px-3.5 text-[14px] font-bold ${openOnly ? 'border-pri bg-pri-soft text-pri' : 'border-line bg-surface text-ink2'}`}
+          className={`flex h-11 shrink-0 items-center gap-2 rounded-full border px-3.5 text-[14px] font-bold ${openOnly ? 'border-pri bg-pri-soft text-pri' : 'border-line bg-surface text-ink2'}`}
         >
           <span aria-hidden className={`flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${openOnly ? 'border-pri bg-pri text-white' : 'border-[#B6BCC6]'}`}>
             {openOnly ? '✓' : ''}
@@ -109,8 +124,8 @@ export function DevPage() {
           안 고친 것만
         </button>
         {isDev && (
-          <Button className="ml-auto" onClick={() => void copy()}>
-            안 고친 것 복사
+          <Button className="shrink-0 !px-3" aria-label="안 고친 것 복사" onClick={() => void copy()}>
+            복사
           </Button>
         )}
       </div>
@@ -161,6 +176,16 @@ export function DevPage() {
         ))}
       </ul>
       <div ref={bottomRef} className="h-24" aria-hidden />
+
+      {away && (
+        <button
+          type="button"
+          onClick={() => bottomRef.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })}
+          className="fixed right-3.5 bottom-[calc(8.5rem+env(safe-area-inset-bottom))] z-20 flex h-11 items-center gap-1 rounded-full bg-pri px-4 text-[14px] font-bold text-white shadow-[0_4px_14px_rgba(31,58,138,.3)]"
+        >
+          ↓ 맨 아래로
+        </button>
+      )}
 
       {/* 맨 아래 입력칸(하단 탭 바로 위) */}
       <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-bg/95 backdrop-blur">

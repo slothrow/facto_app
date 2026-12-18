@@ -60,7 +60,7 @@ export const undoDone = (r: DevRequestRow): DevRequestRow => ({ ...r, status: 'o
 
 /** 대화(오래된 순) */
 export const commentsOf = (comments: DevRequestCommentRow[], requestId: string) =>
-  comments.filter((c) => c.requestId === requestId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  comments.filter((c) => c.requestId === requestId).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt));
 
 export interface ChatItem {
   request: DevRequestRow;
@@ -71,7 +71,7 @@ export interface ChatItem {
 export function chatItems(roster: Pick<RosterData, 'devRequests' | 'devRequestComments'>, onlyOpen: boolean): ChatItem[] {
   return roster.devRequests
     .filter((r) => !onlyOpen || !isDone(r))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.sort - b.sort)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.sort - b.sort)
     .map((request) => ({ request, replies: commentsOf(roster.devRequestComments, request.id) }));
 }
 
@@ -110,7 +110,7 @@ export const devBadgeCount = (roster: DevData, role: DevRole, seen: Seen): numbe
 export function copyText(list: DevRequestRow[], comments: DevRequestCommentRow[] = []): string {
   return list
     .filter((r) => !isDone(r))
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt) || a.sort - b.sort)
+    .sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt) || a.sort - b.sort)
     .map((r) => {
       const [first, ...rest] = r.text.split('\n').map((l) => l.trimEnd());
       const head = [`- ${kindOf(r) === 'proposal' ? '[제안] ' : ''}${first}`, ...rest.map((l) => `  ${l}`)].join('\n');

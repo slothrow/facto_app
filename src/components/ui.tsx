@@ -2,6 +2,7 @@
 // 모바일 기준: 누르는 영역 44px 이상(min-h-11), 본문 15px.
 import { useEffect, useRef, type ButtonHTMLAttributes, type MouseEvent, type ReactNode } from 'react';
 import { CloseIcon } from './icons.tsx';
+import { pressGuard } from './pressGuard.ts';
 
 type Variant = 'primary' | 'secondary' | 'danger' | 'ghost';
 const VARIANTS: Record<Variant, string> = {
@@ -26,13 +27,13 @@ export function Button({
 }
 
 /**
- * 창이 막 열린 0.5초 동안의 click은 삼킨다. 길게 눌러서 창을 열면, 손을 뗄 때 생기는 click이 새로 뜬 창 위(바깥·버튼)에 떨어져
+ * 창이 막 열린 0.5초 동안, 그리고 길게 누르는 손을 떼기 전·뗀 뒤 0.6초 동안의 click은 삼킨다. 길게 눌러서 창을 열면, 손을 뗄 때 생기는 click이 새로 뜬 창 위(바깥·버튼)에 떨어져
  * 창이 바로 닫히거나 버튼이 눌리기 때문이다(30단계 L1).
  */
 function useSwallowFirstClicks() {
   const openedAt = useRef(Date.now());
   return (e: MouseEvent) => {
-    if (Date.now() - openedAt.current < 500) {
+    if (Date.now() - openedAt.current < 500 || pressGuard.active()) {
       e.stopPropagation();
       e.preventDefault();
     }
