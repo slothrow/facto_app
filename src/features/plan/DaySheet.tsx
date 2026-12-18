@@ -190,7 +190,7 @@ export function DaySheet({ date, onClose }: { date: string; onClose: () => void 
 
       {/* 체험수업 */}
       <SectionLabel>체험수업</SectionLabel>
-      <TrialCards date={date} classId={null} />
+      <TrialCards date={date} classId="all" />
 
       {/* 토요 보강 */}
       {makeupDay && (

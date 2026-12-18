@@ -1,7 +1,7 @@
 // 토요보강 예약 계산(순수 함수).
 // - 보강 날짜: 그 달의 보강데이(달력에서 지정한 토요일)만
 // - 타임: 기본 10:00~14:00(설정·그날만 바꿀 수 있음), 30분(정한 시간 밖에 이미 들어 있는 예약이 있으면 그 타임까지 늘려 보여 준다). 한 타임에 여러 명
-// - 한 아이는 같은 날 두 타임까지(같은 타임 두 번은 안 됨). 세 번째는 막는다
+// - 한 아이가 같은 날 몇 타임이든 들어갈 수 있다(같은 타임 두 번만 막는다. PROMPTS_29 K3)
 // - 결석에서 이어지는 "미정 학생" 목록은 없앴다(출석·결석 기능 제거, PROMPTS_18)
 import { scheduleFor } from '../../app/scheduleInput.ts';
 import { fromMinutes, toMinutes } from '../../engine/classTime.ts';
@@ -12,9 +12,6 @@ import type { AppData, AppSettings } from '../../storage/types.ts';
 export const MAKEUP_START = '10:00';
 export const MAKEUP_END = '14:00';
 export const MAKEUP_MINUTES = 30;
-/** 한 아이가 같은 날 들어갈 수 있는 타임 수 */
-export const MAX_SLOTS_PER_STUDENT = 2;
-
 export interface MakeupHours {
   start: string;
   end: string;
@@ -76,7 +73,7 @@ export function makeupDaysIn(data: AppData, ym: string): string[] {
 export interface SlotEntry {
   booking: MakeupBookingRow;
   student: StudentRow | null;
-  /** 같은 아이가 이 날 두 타임이면 1/2, 2/2. 한 타임이면 null */
+  /** 같은 아이가 이 날 N타임이면 시간순 1/N … N/N. 한 타임이면 null */
   ordinal: { n: number; of: number } | null;
 }
 
@@ -107,7 +104,7 @@ export function daySlots(roster: Pick<RosterData, 'students' | 'makeupBookings'>
 export interface MakeupSummary {
   /** 첫 예약 타임 시작 ~ 마지막 예약 타임 끝(+30분). 예약이 없으면 null */
   range: [string, string] | null;
-  /** 보강 오는 아이 수(한 아이가 두 타임이어도 1명) */
+  /** 보강 오는 아이 수(한 아이가 여러 타임이어도 1명) */
   people: number;
 }
 
@@ -148,18 +145,17 @@ export const slotCount = (roster: Pick<RosterData, 'makeupBookings'>, date: stri
 /** 같은 아이의 그날 다른 예약을 보고 넣을 수 있는지 판단 */
 function conflictFor(others: MakeupBookingRow[], startTime: string): string | null {
   if (others.some((b) => b.startTime === startTime)) return '이미 이 타임에 들어 있어요';
-  if (others.length >= MAX_SLOTS_PER_STUDENT) return '한 아이는 하루 두 타임까지예요';
   return null;
 }
 
-/** 토요 보강 타임에 학생 한 명 추가. 한 타임 인원 제한은 없고, 한 아이는 같은 날 두 타임까지 */
+/** 토요 보강 타임에 학생 한 명 추가. 한 타임 인원·한 아이 타임 수 제한은 없다(같은 타임 두 번만 막음) */
 export function planAddBooking(roster: Pick<RosterData, 'makeupBookings'>, studentId: string, date: string, startTime: string): AddBookingPlan {
   const reason = conflictFor(roster.makeupBookings.filter((b) => b.studentId === studentId && b.date === date), startTime);
   if (reason) return { ok: false, reason };
   return { ok: true, change: { upsert: { makeupBookings: [{ id: newId(), studentId, date, startTime, memo: null }] } } };
 }
 
-/** 예약 옮기기: 옮길 날에 같은 아이의 다른 예약이 이미 두 개거나 같은 타임이면 막는다 */
+/** 예약 옮기기: 옮길 날 같은 아이의 다른 예약이 같은 타임이면 막는다 */
 export function planMoveBooking(roster: Pick<RosterData, 'makeupBookings'>, booking: MakeupBookingRow, date: string, startTime: string): AddBookingPlan {
   if (booking.date === date && booking.startTime === startTime) return { ok: false, reason: '지금 있는 타임이에요' };
   const reason = conflictFor(roster.makeupBookings.filter((b) => b.id !== booking.id && b.studentId === booking.studentId && b.date === date), startTime);

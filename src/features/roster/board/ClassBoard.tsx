@@ -8,7 +8,7 @@ import { NameParts } from '../../../components/NameParts.tsx';
 import { CLASS_MINUTES, fromMinutes, shortTime, toMinutes } from '../../../engine/classTime.ts';
 import type { Weekday } from '../../../engine/types.ts';
 import { CAPACITY, CLASS_WEEKDAYS, WEEKDAY_NAMES, classHeaderParts, layoutDayBlocks } from '../rosterModel.ts';
-import { notesExtraPx, splitName } from '../nameParts.ts';
+import { COUNT_LINE_PX, countClashes, notesExtraPx, splitName } from '../nameParts.ts';
 import { TOUCH_HOLD_MS, TOUCH_SLOP, touchStep } from './boardModel.ts';
 
 /** 1분의 높이(px). CSS 변수 --u와 같은 값 */
@@ -51,7 +51,7 @@ export function ClassBlock({
   label?: string;
 }) {
   const tone = gradeTone(cls.gradeCode);
-  const head = classHeaderParts(cls, cls.count, cls.minutes);
+  const head = classHeaderParts(cls, cls.count, cls.minutes, cls.gradeCode);
   return (
     <div
       role="button"
@@ -65,9 +65,9 @@ export function ClassBlock({
       className={`relative h-full min-w-0 cursor-pointer overflow-hidden rounded-[7px] border bg-surface ${TONE_EDGE[tone]}`}
       style={selected ? { boxShadow: '0 0 0 2px rgba(31,58,138,.55), 0 4px 14px rgba(31,58,138,.18)' } : undefined}
     >
-      <div className={`flex min-h-[18px] w-full items-center justify-between gap-0.5 px-1 py-px ${TONE_HEAD[tone]}`}>
-        <span className="text-[11px] font-extrabold">{head.time}</span>
-        <span className={`text-[11px] font-extrabold ${cls.count > CAPACITY ? 'text-danger' : 'text-ink2'}`}>{head.count}</span>
+      <div className={`flex min-h-[18px] w-full items-center gap-[3px] whitespace-nowrap px-1 py-px text-[11px] ${TONE_HEAD[tone]}`}>
+        <span className="font-extrabold">{head.time}</span>
+        {head.grade && <span className="font-bold text-[#4A505C]">{head.grade}</span>}
       </div>
       <ul className="px-1 py-px">
         {cls.names.map((n) => {
@@ -88,6 +88,12 @@ export function ClassBlock({
           );
         })}
       </ul>
+      <span
+        data-count
+        className={`absolute bottom-0.5 right-1 text-[11px] leading-[13px] ${cls.count > CAPACITY ? 'font-extrabold text-danger' : 'text-[#6B7280]'}`}
+      >
+        {head.count}
+      </span>
       {head.long && <span className="absolute bottom-0.5 left-1 text-[10px] font-extrabold text-dev-ink">{head.long}</span>}
     </div>
   );
@@ -424,7 +430,7 @@ function DayColumn({
 }) {
   const sorted = [...classes].sort((a, b) => toMinutes(a.startTime) - toMinutes(b.startTime));
   const lay = layoutDayBlocks(
-    sorted.map((c) => ({ startMin: toMinutes(c.startTime), minutes: c.minutes, rows: c.names.length, hasLongLabel: c.minutes !== CLASS_MINUTES, extraPx: notesExtraPx(c.names.filter((n) => !n.upcoming).map((n) => n.text)) })),
+    sorted.map((c) => ({ startMin: toMinutes(c.startTime), minutes: c.minutes, rows: c.names.length, hasLongLabel: c.minutes !== CLASS_MINUTES, extraPx: notesExtraPx(c.names.filter((n) => !n.upcoming).map((n) => n.text)) + (countClashes(c.names) ? COUNT_LINE_PX : 0) })),
     range.start,
     UNIT_PX,
   );

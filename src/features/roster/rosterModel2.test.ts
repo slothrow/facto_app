@@ -10,9 +10,10 @@ const enr = (id: string, studentId: string, classId: string) => ({ id, studentId
 
 describe('시간표 머리줄', () => {
   it(':30·:40 시작과 인원, 90분 수업 표시', () => {
-    expect(classHeaderParts(cls('a', 1, '14:30'), 4, 50)).toEqual({ time: '2:30', count: '4/4', long: null });
-    expect(classHeaderParts(cls('b', 2, '16:40'), 3, 50)).toEqual({ time: '4:40', count: '3/4', long: null });
-    expect(classHeaderParts(cls('c', 3, '15:30'), 2, 90)).toEqual({ time: '3:30', count: '2/4', long: '90분 수업' });
+    expect(classHeaderParts(cls('a', 1, '14:30'), 4, 50)).toEqual({ time: '2:30', grade: '', count: '4/4', long: null });
+    expect(classHeaderParts(cls('a', 1, '15:30'), 3, 50, 7)).toMatchObject({ time: '3:30', grade: '초1', count: '3/4' });
+    expect(classHeaderParts(cls('b', 2, '16:40'), 3, 50)).toEqual({ time: '4:40', grade: '', count: '3/4', long: null });
+    expect(classHeaderParts(cls('c', 3, '15:30'), 2, 90)).toEqual({ time: '3:30', grade: '', count: '2/4', long: '90분 수업' });
   });
 });
 

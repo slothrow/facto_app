@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createSeedAppData } from '../../data/seedAppData.ts';
 import { setHolidayIgnored, setSkip } from '../../app/mutations.ts';
 import { emptyRoster, type RosterData, type TrialLessonRow } from '../../storage/rosterTypes.ts';
-import { buildPlanGrid, gridDates, impactDiagram, isFreeTrial, newTrial, trialText, withTrialText } from './planModel.ts';
+import { buildPlanGrid, gridDates, impactDiagram, isFreeTrial, newTrial, similarTrial, trialRest, trialsOfDay, trialText, withTrialText } from './planModel.ts';
 
 const data = createSeedAppData();
 const roster = (p: Partial<RosterData> = {}): RosterData => ({ ...emptyRoster(), ...p });
@@ -84,6 +84,28 @@ describe('체험 글', () => {
 
   it('반에 붙인 체험은 classId를 가진다', () => {
     expect(newTrial('2026-12-09', 'cls').classId).toBe('cls');
+  });
+});
+
+describe('체험 한 곳에서 보기(K1)', () => {
+  const mk = (id: string, memo: string, classId: string | null = null, date = '2026-12-18'): TrialLessonRow => ({ ...newTrial(date, classId), id, memo });
+  const r = (rows: TrialLessonRow[]) => ({ ...roster(), trialLessons: rows });
+
+  it('그날 체험을 반에 붙은 것·안 붙은 것 모두, 시간 글자 순 → 만든 순으로 합친다', () => {
+    const rows = [mk('a', '7시 김팩토'), mk('b', '6시반 이팩토', 'cls'), mk('c', '메모만'), mk('d', '6:30 박팩토'), mk('e', '다른 날', null, '2026-12-19')];
+    expect(trialsOfDay(r(rows), '2026-12-18').map((t) => t.id)).toEqual(['b', 'd', 'a', 'c']);
+  });
+
+  it('시간 글자를 뺀 나머지가 같으면 비슷한 체험으로 본다', () => {
+    expect(trialRest('6시 40분 김팩토 7세')).toBe('김팩토 7세');
+    expect(trialRest('7시 김팩토')).toBe('김팩토');
+    expect(trialRest('6:40 김팩토')).toBe('김팩토');
+    const rows = [mk('a', '6시반 김팩토 7세', 'cls')];
+    expect(similarTrial(r(rows), '2026-12-18', '7시 김팩토 7세')?.id).toBe('a');
+    expect(similarTrial(r(rows), '2026-12-18', '7시 이팩토 7세')).toBeNull();
+    expect(similarTrial(r(rows), '2026-12-19', '7시 김팩토 7세')).toBeNull();
+    expect(similarTrial(r(rows), '2026-12-18', '7시 김팩토 7세', 'a')).toBeNull();
+    expect(similarTrial(r(rows), '2026-12-18', '7시')).toBeNull();
   });
 });
 

@@ -1,44 +1,77 @@
-// 앱개선 탭(시안 academy_redesign_v2 4장): 위 한 줄 입력 + [올리기], 카드 = 글 + 대화(말풍선) + 답글 칸.
-// 개발자가 [반영했어요]를 켜고 답글 → "확인해 주세요" → 선생님이 [잘 돼요] → 끝. 쓴 사람은 길게 눌러 고치기·지우기.
-import { useEffect, useMemo, useRef, useState } from 'react';
+// 앱개선 = 카톡 대화방(PROMPTS_29 K4). 위에서 아래로 오래된 글부터, 맨 아래가 최신.
+// 원장님 글은 왼쪽 흰 말풍선, 개발자 글·답글은 오른쪽 연한 남색. 맨 아래 입력칸 + [보내기].
+// 개발자는 원장님 글을 눌러 [완료][답글][취소], 원장님·개발자는 자기 글을 길게 눌러 고치기·지우기.
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import { useRoster } from '../../app/RosterContext.tsx';
-import { ChevronRight, ThumbIcon } from '../../components/icons.tsx';
 import { PageHeader } from '../../components/PageHeader.tsx';
 import { BottomSheet, Button, ConfirmDialog } from '../../components/ui.tsx';
 import { useLongPress } from '../../components/useLongPress.ts';
 import type { DevRequestCommentRow, DevRequestRow } from '../../storage/rosterTypes.ts';
 import { useAuth } from '../auth/AuthGate.tsx';
-import { MAX_REQUEST_LENGTH, STATUS_TEXT, addComment, commentsOf, confirmDone, copyText, editText, kindOf, localDate, makeRequest, shortDate, splitRequests, statusOf } from './devModel.ts';
-import { markSeen, readSeen } from './devSeen.ts';
+import { MAX_REQUEST_LENGTH, chatItems, copyText, editText, isDone, kindOf, makeComment, makeRequest, markDone, shortDate, localDate, stamp, undoDone } from './devModel.ts';
+import { markSeen, readOpenOnly, writeOpenOnly } from './devSeen.ts';
 import { useMe } from './useMe.ts';
 
-const DOT: Record<string, string> = { open: 'bg-[#F59E0B]', check: 'bg-ok', done: 'bg-ink3' };
-const STATUS_INK: Record<string, string> = { open: 'text-[#92400E]', check: 'text-ok', done: 'text-ink2' };
+type Target = { kind: 'request'; row: DevRequestRow } | { kind: 'comment'; row: DevRequestCommentRow };
+
+const isMine = (createdBy: string | null | undefined, userId: string | null) => !userId || !createdBy || createdBy === userId;
 
 export function DevPage() {
   const { roster, mutate } = useRoster();
   const { showToast } = useAppData();
   const me = useMe();
   const userId = useAuth()?.userId ?? null;
+  const isDev = me.role === 'developer';
   const [draft, setDraft] = useState('');
-  const [showDone, setShowDone] = useState(false);
-  const [editing, setEditing] = useState<{ kind: 'request'; row: DevRequestRow } | { kind: 'comment'; row: DevRequestCommentRow } | null>(null);
-  // 화면을 연 시각 이전에 본 시각(새 글 표시용). 열면 읽음으로 바꾼다
-  const [seenBefore] = useState(readSeen);
+  const [openOnly, setOpenOnly] = useState(readOpenOnly);
+  const [editing, setEditing] = useState<Target | null>(null);
+  const [menuId, setMenuId] = useState<string | null>(null);
+  const [replyTo, setReplyTo] = useState<DevRequestRow | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  const bottomRef = useRef<HTMLDivElement>(null);
+
+  // 화면을 열면 읽음으로 바꾼다(탭 숫자가 사라진다)
   useEffect(() => {
     markSeen();
     return () => markSeen();
   }, []);
 
-  const { active, done } = useMemo(() => splitRequests(roster.devRequests), [roster.devRequests]);
-  const isDev = me.role === 'developer';
-  const save = (r: DevRequestRow) => void mutate({ upsert: { devRequests: [r] } }, '');
+  const items = useMemo(() => chatItems(roster, openOnly), [roster, openOnly]);
+  const total = items.reduce((n, it) => n + 1 + it.replies.length, 0);
 
-  const add = () => {
-    const r = makeRequest(roster.devRequests, draft, new Date(), userId, me.role);
-    if (!r) return;
-    save(r);
+  // 열면 맨 아래로, 새 글이 생기면 다시 맨 아래로
+  const first = useRef(true);
+  useLayoutEffect(() => {
+    bottomRef.current?.scrollIntoView({ block: 'end', behavior: first.current ? 'auto' : 'smooth' });
+    first.current = false;
+  }, [total]);
+  // 입력칸 높이: 글에 맞춰 자란다(최대 6줄쯤)
+  useLayoutEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, 140)}px`;
+  }, [draft]);
+
+  const toggleOpenOnly = () => {
+    const next = !openOnly;
+    setOpenOnly(next);
+    writeOpenOnly(next);
+  };
+
+  const send = () => {
+    if (!draft.trim()) return;
+    if (replyTo) {
+      const c = makeComment(replyTo, { body: draft, role: me.role, name: me.name || null, userId }, new Date());
+      if (!c) return;
+      void mutate({ upsert: { devRequestComments: [c] } }, '');
+      setReplyTo(null);
+    } else {
+      const r = makeRequest(roster.devRequests, draft, new Date(), userId, me.role);
+      if (!r) return;
+      void mutate({ upsert: { devRequests: [r] } }, '');
+    }
     setDraft('');
   };
 
@@ -47,173 +80,173 @@ export function DevPage() {
     if (!text) return showToast('복사할 것이 없어요');
     try {
       await navigator.clipboard.writeText(text);
-      showToast(`진행 중 ${active.length}개를 복사했어요`);
+      showToast('안 고친 것을 복사했어요');
     } catch {
       showToast('복사하지 못했어요');
     }
   };
 
+  const startReply = (r: DevRequestRow) => {
+    setReplyTo(r);
+    setMenuId(null);
+    window.setTimeout(() => inputRef.current?.focus(), 0);
+  };
+
   return (
     <div>
       <PageHeader title="앱개선" />
-      <div className="mb-3 flex items-start gap-2">
-        <textarea
-          value={draft}
-          rows={1}
-          maxLength={MAX_REQUEST_LENGTH}
-          onChange={(e) => setDraft(e.target.value)}
-          placeholder={isDev ? '제안할 것' : '불편한 점·바라는 점'}
-          aria-label={isDev ? '새 제안' : '새 요청'}
-          className="min-h-11 flex-1 resize-none rounded-ctl border border-line bg-surface px-3 py-2.5 text-[15px] leading-snug focus:border-pri focus:outline-none"
-        />
-        <Button variant="primary" className="shrink-0" onClick={add} disabled={!draft.trim()}>
-          올리기
-        </Button>
+      <div className="mb-3 flex items-center gap-2">
+        <button
+          type="button"
+          role="switch"
+          aria-checked={openOnly}
+          onClick={toggleOpenOnly}
+          className={`flex h-11 items-center gap-2 rounded-full border px-3.5 text-[14px] font-bold ${openOnly ? 'border-pri bg-pri-soft text-pri' : 'border-line bg-surface text-ink2'}`}
+        >
+          <span aria-hidden className={`flex h-4 w-4 items-center justify-center rounded-full border text-[10px] ${openOnly ? 'border-pri bg-pri text-white' : 'border-[#B6BCC6]'}`}>
+            {openOnly ? '✓' : ''}
+          </span>
+          안 고친 것만
+        </button>
+        {isDev && (
+          <Button className="ml-auto" onClick={() => void copy()}>
+            안 고친 것 복사
+          </Button>
+        )}
       </div>
 
-      {active.length === 0 && <p className="py-6 text-center text-[15px] text-ink2">진행 중인 것이 없어요.</p>}
-      <ul className="space-y-2.5">
-        {active.map((r) => (
-          <RequestCard key={r.id} r={r} comments={commentsOf(roster.devRequestComments, r.id)} me={me} userId={userId} seenBefore={seenBefore} onEdit={setEditing} />
+      {items.length === 0 && <p className="py-10 text-center text-[15px] text-ink2">{openOnly ? '안 고친 글이 없어요.' : '아직 글이 없어요. 아래에 적어 보내 주세요.'}</p>}
+      <ul className="space-y-3">
+        {items.map(({ request: r, replies }) => (
+          <li key={r.id}>
+            <Message
+              side={kindOf(r) === 'proposal' ? 'right' : 'left'}
+              text={r.text}
+              iso={r.createdAt}
+              done={isDone(r)}
+              doneAt={r.doneAt}
+              mine={isMine(r.createdBy, userId)}
+              menu={menuId === r.id}
+              onTap={() => setMenuId(menuId === r.id ? null : r.id)}
+              onLong={() => setEditing({ kind: 'request', row: r })}
+              actions={
+                <>
+                  {isDev && kindOf(r) === 'request' && (isDone(r) ? <Button onClick={() => (void mutate({ upsert: { devRequests: [undoDone(r)] } }, ''), setMenuId(null))}>완료 취소</Button> : <Button variant="primary" onClick={() => (void mutate({ upsert: { devRequests: [markDone(r, new Date())] } }, ''), setMenuId(null))}>완료</Button>)}
+                  <Button onClick={() => startReply(r)}>답글</Button>
+                  <Button onClick={() => setMenuId(null)}>취소</Button>
+                </>
+              }
+            />
+            {replies.map((c) => (
+              <div key={c.id} className="mt-1.5">
+                <Message
+                  small
+                  side={c.authorRole === 'developer' ? 'right' : 'left'}
+                  text={c.body}
+                  iso={c.createdAt}
+                  mine={isMine(c.createdBy, userId)}
+                  menu={menuId === c.id}
+                  onTap={() => setMenuId(menuId === c.id ? null : c.id)}
+                  onLong={() => setEditing({ kind: 'comment', row: c })}
+                  actions={
+                    <>
+                      <Button onClick={() => startReply(r)}>답글</Button>
+                      <Button onClick={() => setMenuId(null)}>취소</Button>
+                    </>
+                  }
+                />
+              </div>
+            ))}
+          </li>
         ))}
       </ul>
+      <div ref={bottomRef} className="h-24" aria-hidden />
 
-      {done.length > 0 && (
-        <div className="mt-3">
-          <button type="button" onClick={() => setShowDone((v) => !v)} aria-expanded={showDone} className="flex min-h-11 w-full items-center justify-between rounded-box border border-line bg-surface px-4 text-[14px] font-bold text-ink2">
-            <span>끝난 것 {done.length}개</span>
-            <ChevronRight className={`h-[18px] w-[18px] transition-transform ${showDone ? 'rotate-90' : ''}`} />
-          </button>
-          {showDone && (
-            <ul className="mt-2 space-y-2.5">
-              {done.map((r) => (
-                <RequestCard key={r.id} r={r} comments={commentsOf(roster.devRequestComments, r.id)} me={me} userId={userId} seenBefore={seenBefore} onEdit={setEditing} />
-              ))}
-            </ul>
+      {/* 맨 아래 입력칸(하단 탭 바로 위) */}
+      <div className="fixed inset-x-0 bottom-[calc(4rem+env(safe-area-inset-bottom))] z-20 border-t border-line bg-bg/95 backdrop-blur">
+        <div className="mx-auto max-w-[640px] px-3.5 py-2">
+          {replyTo && (
+            <div className="mb-1.5 flex items-center gap-2 text-[13px] text-ink2">
+              <span className="min-w-0 flex-1 truncate">“{replyTo.text.split('\n')[0].slice(0, 20)}” 글에 답글</span>
+              <button type="button" onClick={() => setReplyTo(null)} className="h-8 shrink-0 rounded-ctl px-2 font-bold hover:bg-hover">
+                답글 그만두기
+              </button>
+            </div>
           )}
+          <div className="flex items-end gap-2">
+            <textarea
+              ref={inputRef}
+              value={draft}
+              rows={1}
+              maxLength={MAX_REQUEST_LENGTH}
+              onChange={(e) => setDraft(e.target.value)}
+              placeholder={replyTo ? '답글' : isDev ? '제안할 것' : '불편한 점·바라는 점'}
+              aria-label={replyTo ? '답글' : '새 글'}
+              className="min-h-11 flex-1 resize-none rounded-[20px] border border-line bg-surface px-4 py-2.5 text-[15px] leading-snug focus:border-pri focus:outline-none"
+            />
+            <Button variant="primary" className="h-11 shrink-0" onClick={send} disabled={!draft.trim()}>
+              보내기
+            </Button>
+          </div>
         </div>
-      )}
-
-      {isDev && active.length > 0 && (
-        <Button className="mt-4 w-full" onClick={() => void copy()}>
-          진행 중 전체 복사
-        </Button>
-      )}
+      </div>
 
       {editing && <EditSheet target={editing} onClose={() => setEditing(null)} />}
     </div>
   );
 }
 
-const isMine = (createdBy: string | null | undefined, userId: string | null) => !userId || !createdBy || createdBy === userId;
-
-function RequestCard({
-  r,
-  comments,
-  me,
-  userId,
-  seenBefore,
-  onEdit,
+/** 말풍선 하나. 눌러 메뉴, 길게 눌러 고치기(자기 글만) */
+function Message({
+  side,
+  text,
+  iso,
+  done,
+  doneAt,
+  mine,
+  small,
+  menu,
+  onTap,
+  onLong,
+  actions,
 }: {
-  r: DevRequestRow;
-  comments: DevRequestCommentRow[];
-  me: { name: string; role: 'teacher' | 'developer' };
-  userId: string | null;
-  seenBefore: string | null;
-  onEdit: (t: { kind: 'request'; row: DevRequestRow } | { kind: 'comment'; row: DevRequestCommentRow }) => void;
+  side: 'left' | 'right';
+  text: string;
+  iso: string;
+  done?: boolean;
+  doneAt?: string | null;
+  mine: boolean;
+  small?: boolean;
+  menu: boolean;
+  onTap: () => void;
+  onLong: () => void;
+  actions: React.ReactNode;
 }) {
-  const { mutate } = useRoster();
-  const [reply, setReply] = useState('');
-  const [marks, setMarks] = useState(false);
-  const status = statusOf(r);
-  const proposal = kindOf(r) === 'proposal';
-  const mine = isMine(r.createdBy, userId);
-  const press = useLongPress(() => mine && onEdit({ kind: 'request', row: r }));
-  const unread = (iso: string) => !!seenBefore && iso > seenBefore;
-  const who = proposal ? '개발자' : mine && me.role === 'teacher' && me.name ? me.name : '선생님';
-
-  const send = () => {
-    const res = addComment(r, { body: reply, role: me.role, name: me.name || null, userId, marksDone: marks }, new Date());
-    if (!res) return;
-    void mutate({ upsert: { devRequests: [res.request], devRequestComments: [res.comment] } }, '');
-    setReply('');
-    setMarks(false);
-  };
-
+  const press = useLongPress(() => mine && onLong());
+  const right = side === 'right';
   return (
-    <li className={`rounded-box border bg-surface p-3.5 ${proposal ? 'border-dev-edge' : 'border-line'}`}>
-      <div className="mb-1.5 flex items-center gap-2 text-[13px]">
-        <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${proposal && status === 'open' ? 'bg-dev' : DOT[status]}`} aria-hidden />
-        <b className={`font-extrabold ${proposal && status === 'open' ? 'text-dev-ink' : STATUS_INK[status]}`}>{proposal && status === 'open' ? '개발자 제안' : STATUS_TEXT[status]}</b>
-        {unread(r.createdAt) && !mine && <b className="font-extrabold text-danger">새 글</b>}
-        <span className="ml-auto text-ink2">
-          {who} · {shortDate(localDate(r.createdAt))}
-        </span>
+    <div className={`flex flex-col ${right ? 'items-end' : 'items-start'} ${small ? (right ? 'pr-0 pl-8' : 'pl-5') : ''}`}>
+      <button
+        type="button"
+        onClick={onTap}
+        aria-expanded={menu}
+        className={`max-w-[85%] select-none rounded-[16px] px-3.5 py-2.5 text-left leading-snug [-webkit-touch-callout:none] ${small ? 'text-[14px]' : 'text-[15px]'} ${
+          right ? 'rounded-br-[4px] bg-[#E8EDFA]' : 'rounded-bl-[4px] border border-line bg-surface'
+        } ${done ? 'text-[#6B7280] line-through' : 'text-ink'}`}
+        {...press}
+      >
+        <span className="block whitespace-pre-wrap break-words">{text}</span>
+      </button>
+      <div className="mt-0.5 flex items-center gap-2 px-1 text-[11.5px] text-[#6B7280]">
+        <span>{stamp(iso)}</span>
+        {done && <span className="font-bold text-[#15803D]">✓ {shortDate(localDate(doneAt ?? iso))} 고침</span>}
       </div>
-      <p className="select-none whitespace-pre-wrap text-[15px] leading-snug [-webkit-touch-callout:none]" {...press}>
-        {r.text}
-      </p>
-
-      {comments.length > 0 && (
-        <div className="mt-2.5 space-y-1.5">
-          {comments.map((c) => (
-            <Bubble key={c.id} c={c} mine={isMine(c.createdBy, userId)} fresh={unread(c.createdAt) && c.authorRole !== me.role} onEdit={onEdit} />
-          ))}
-        </div>
-      )}
-
-      {status !== 'done' && (
-        <div className="mt-2.5 border-t border-line2 pt-2.5">
-          {status === 'check' && me.role === 'teacher' && (
-            <Button variant="primary" className="mb-2 flex w-full items-center justify-center gap-1.5" onClick={() => void mutate({ upsert: { devRequests: [confirmDone(r, new Date())!] } }, '')}>
-              <ThumbIcon className="h-[18px] w-[18px]" />
-              잘 돼요
-            </Button>
-          )}
-          <div className="flex items-start gap-2">
-            <textarea
-              value={reply}
-              rows={1}
-              maxLength={MAX_REQUEST_LENGTH}
-              onChange={(e) => setReply(e.target.value)}
-              placeholder="답글"
-              aria-label="답글"
-              className="min-h-11 flex-1 resize-none rounded-ctl border border-line bg-bg px-3 py-2.5 text-[15px] leading-snug focus:border-pri focus:outline-none"
-            />
-            <Button className="shrink-0" onClick={send} disabled={!reply.trim()}>
-              보내기
-            </Button>
-          </div>
-          {me.role === 'developer' && (
-            <label className="mt-1 flex min-h-11 items-center gap-2 text-[14px] font-bold text-ink2">
-              <input type="checkbox" className="h-5 w-5 accent-pri" checked={marks} onChange={(e) => setMarks(e.target.checked)} />
-              반영했어요
-            </label>
-          )}
-        </div>
-      )}
-    </li>
-  );
-}
-
-function Bubble({ c, mine, fresh, onEdit }: { c: DevRequestCommentRow; mine: boolean; fresh: boolean; onEdit: (t: { kind: 'comment'; row: DevRequestCommentRow }) => void }) {
-  const press = useLongPress(() => mine && onEdit({ kind: 'comment', row: c }));
-  const dev = c.authorRole === 'developer';
-  return (
-    <div className={`flex ${dev ? 'justify-end' : 'justify-start'}`}>
-      <div className={`max-w-[85%] rounded-box px-3 py-2 text-[15px] leading-snug ${dev ? 'bg-dev-soft' : 'bg-seg'}`} {...press}>
-        <small className={`mb-0.5 block text-[12px] font-extrabold ${dev ? 'text-dev-ink' : 'text-ink2'}`}>
-          {c.authorName || (dev ? '개발자' : '선생님')}
-          {c.marksDone ? ' · 반영했어요' : ''}
-          {fresh && <span className="ml-1 text-danger">새 글</span>}
-        </small>
-        <span className="block select-none whitespace-pre-wrap [-webkit-touch-callout:none]">{c.body}</span>
-      </div>
+      {menu && <div className="mt-1 flex flex-wrap gap-1.5">{actions}</div>}
     </div>
   );
 }
 
-function EditSheet({ target, onClose }: { target: { kind: 'request'; row: DevRequestRow } | { kind: 'comment'; row: DevRequestCommentRow }; onClose: () => void }) {
+function EditSheet({ target, onClose }: { target: Target; onClose: () => void }) {
   const { mutate } = useRoster();
   const [text, setText] = useState(target.kind === 'request' ? target.row.text : target.row.body);
   const [del, setDel] = useState(false);
@@ -235,7 +268,7 @@ function EditSheet({ target, onClose }: { target: { kind: 'request'; row: DevReq
   };
 
   return (
-    <BottomSheet title={target.kind === 'request' ? '글 고치기' : '답글 고치기'} onClose={onClose}>
+    <BottomSheet title="고치기" onClose={onClose}>
       <textarea
         ref={ref}
         value={text}

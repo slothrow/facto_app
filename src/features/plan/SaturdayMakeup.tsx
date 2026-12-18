@@ -1,4 +1,4 @@
-// 토요 보강: 10:00~ 30분 타임마다 이름 칩 + ＋. 한 아이는 같은 날 두 타임까지(칩에 1/2, 2/2).
+// 토요 보강: 10:00~ 30분 타임마다 이름 칩 + ＋. 한 아이는 같은 날 여러 타임 가능(칩에 1/N … N/N).
 import { useState } from 'react';
 import { useAppData } from '../../app/AppDataContext.tsx';
 import { useRoster } from '../../app/RosterContext.tsx';
@@ -9,7 +9,7 @@ import type { MakeupBookingRow } from '../../storage/rosterTypes.ts';
 import { updateSettings } from '../../app/mutations.ts';
 import { MakeupHoursEditor } from '../makeup/MakeupHoursEditor.tsx';
 import { hhmm12 } from '../../engine/timeFmt.ts';
-import { MAKEUP_MINUTES, MAX_SLOTS_PER_STUDENT, bookingsOutside, daySlots, defaultMakeupHours, makeupHoursFor, withDayHours, makeupSummary, planAddBooking, planCancelBooking, planMoveBooking, slotCrowded } from '../makeup/makeupModel.ts';
+import { MAKEUP_MINUTES, bookingsOutside, daySlots, defaultMakeupHours, makeupHoursFor, withDayHours, makeupSummary, planAddBooking, planCancelBooking, planMoveBooking, slotCrowded } from '../makeup/makeupModel.ts';
 import { studentGradeLabel } from '../roster/rosterModel.ts';
 import { matchesName } from '../roster/students/studentModel.ts';
 import { fromMinutes, toMinutes } from '../../engine/classTime.ts';
@@ -103,8 +103,10 @@ function AddSheet({ date, time, onClose }: { date: string; time: string; onClose
   const { showToast } = useAppData();
   const [q, setQ] = useState('');
   const todayCount = (id: string) => roster.makeupBookings.filter((b) => b.date === date && b.studentId === id).length;
+  // 이 타임에 이미 들어 있는 아이만 뺀다(같은 타임 두 번만 막음)
+  const hasSlot = (id: string) => roster.makeupBookings.some((b) => b.date === date && b.startTime === time && b.studentId === id);
   const list = q.trim()
-    ? roster.students.filter((s) => s.status !== 'left' && matchesName(s.name, q) && todayCount(s.id) < MAX_SLOTS_PER_STUDENT).slice(0, 10)
+    ? roster.students.filter((s) => s.status !== 'left' && matchesName(s.name, q) && !hasSlot(s.id)).slice(0, 10)
     : [];
   const add = async (id: string) => {
     const plan = planAddBooking(roster, id, date, time);
@@ -120,7 +122,7 @@ function AddSheet({ date, time, onClose }: { date: string; time: string; onClose
             <button type="button" onClick={() => void add(s.id)} className="flex min-h-12 w-full items-center gap-2 text-left hover:bg-hover">
               <span className="text-[16px] font-bold">{s.name}</span>
               <span className="text-[13px] text-ink2">{studentGradeLabel(s, date)}</span>
-              {todayCount(s.id) === 1 && <span className="ml-auto text-[13px] font-bold text-mk-ink">이 날 한 번 더</span>}
+              {todayCount(s.id) >= 1 && <span className="ml-auto text-[13px] font-bold text-mk-ink">이 날 한 번 더</span>}
             </button>
           </li>
         ))}

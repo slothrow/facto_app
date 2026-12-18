@@ -1,87 +1,115 @@
 import { describe, expect, it } from 'vitest';
 import type { DevRequestCommentRow, DevRequestRow } from '../../storage/rosterTypes.ts';
-import { addComment, attentionIds, confirmDone, copyText, devBadgeCount, makeRequest, splitRequests, statusOf } from './devModel.ts';
+import { chatItems, copyText, developerBadge, devBadgeCount, makeComment, makeRequest, markDone, stamp, statusOf, teacherBadge, undoDone } from './devModel.ts';
 
-const NOW = new Date('2026-12-04T03:00:00Z');
+const NOW = new Date('2026-12-18T03:00:00Z');
 const req = (p: Partial<DevRequestRow> = {}): DevRequestRow => ({ id: 'r1', text: '글', done: false, doneAt: null, sort: 1, createdBy: 'u1', createdAt: '2026-12-01T00:00:00Z', kind: 'request', status: 'open', ...p });
 const cm = (p: Partial<DevRequestCommentRow> = {}): DevRequestCommentRow => ({ id: 'c1', requestId: 'r1', body: '답', marksDone: false, createdBy: 'u2', authorRole: 'developer', createdAt: '2026-12-02T00:00:00Z', ...p });
+const roster = (reqs: DevRequestRow[], comments: DevRequestCommentRow[] = []) => ({ devRequests: reqs, devRequestComments: comments });
 
-describe('앱개선 상태 전이', () => {
-  it('새 글: 선생님은 요청, 개발자는 제안. 빈 글은 만들지 않는다', () => {
+describe('앱개선 글·완료', () => {
+  it('새 글: 원장님은 요청, 개발자는 제안. 빈 글은 만들지 않는다', () => {
     expect(makeRequest([], '  ', NOW, 'u', 'teacher')).toBeNull();
     expect(makeRequest([], '고쳐 주세요', NOW, 'u', 'teacher')).toMatchObject({ kind: 'request', status: 'open' });
     expect(makeRequest([req()], '이렇게 하면?', NOW, 'd', 'developer')).toMatchObject({ kind: 'proposal', status: 'open', sort: 2 });
   });
 
-  it('open → (개발자 [반영했어요] 답글) → check → (선생님 [잘 돼요]) → done', () => {
-    const r = req();
-    const a = addComment(r, { body: '고쳤어요', role: 'developer', name: null, userId: 'd', marksDone: true }, NOW)!;
-    expect(a.request.status).toBe('check');
-    expect(a.comment).toMatchObject({ marksDone: true, authorRole: 'developer', requestId: 'r1' });
-    const done = confirmDone(a.request, NOW)!;
-    expect(done).toMatchObject({ status: 'done', done: true });
-    expect(done.doneAt).toBe(NOW.toISOString());
+  it('[완료] → done + 시각, [완료 취소] → 다시 open', () => {
+    const d = markDone(req(), NOW);
+    expect(d).toMatchObject({ status: 'done', done: true, doneAt: NOW.toISOString() });
+    expect(undoDone(d)).toMatchObject({ status: 'open', done: false, doneAt: null });
   });
 
-  it('check에서 답글을 달면 다시 진행 중', () => {
-    const check = req({ status: 'check' });
-    const back = addComment(check, { body: '아직 안 돼요', role: 'teacher', name: '원장님', userId: 'u1' }, NOW)!;
-    expect(back.request.status).toBe('open');
-    expect(back.comment.authorName).toBe('원장님');
+  it('답글은 글의 상태를 바꾸지 않고, 빈 답글은 만들지 않는다', () => {
+    expect(makeComment(req(), { body: ' ', role: 'developer', name: null, userId: 'd' }, NOW)).toBeNull();
+    expect(makeComment(req(), { body: '고쳤어요', role: 'developer', name: null, userId: 'd' }, NOW)).toMatchObject({ requestId: 'r1', authorRole: 'developer', body: '고쳤어요' });
   });
 
-  it('선생님이 [반영했어요]를 켜도 무시한다(개발자만 가능). open이 아니면 [잘 돼요]가 안 된다', () => {
-    const t = addComment(req(), { body: 'x', role: 'teacher', name: null, userId: 'u', marksDone: true }, NOW)!;
-    expect(t.request.status).toBe('open');
-    expect(t.comment.marksDone).toBe(false);
-    expect(confirmDone(req(), NOW)).toBeNull();
-  });
-
-  it('예전 행(status 없음)도 읽는다', () => {
+  it('예전 행도 읽는다: status 없음 → done 값, check(확인 부탁)는 그냥 안 고친 글', () => {
     expect(statusOf(req({ status: undefined, done: true }))).toBe('done');
     expect(statusOf(req({ status: undefined }))).toBe('open');
+    expect(statusOf(req({ status: 'check' }))).toBe('open');
   });
 
-  it('목록: 확인해 주세요가 위, 끝난 것은 따로', () => {
-    const { active, done } = splitRequests([req({ id: 'a', sort: 1 }), req({ id: 'b', sort: 2, status: 'check' }), req({ id: 'c', status: 'done', done: true, doneAt: '2026-12-03T00:00:00Z' })]);
-    expect(active.map((r) => r.id)).toEqual(['b', 'a']);
-    expect(done.map((r) => r.id)).toEqual(['c']);
-  });
-});
-
-describe('탭 숫자', () => {
-  const roster = (reqs: DevRequestRow[], comments: DevRequestCommentRow[] = []) => ({ devRequests: reqs, devRequestComments: comments });
-
-  it('선생님: 확인해 주세요 + 본 뒤에 올라온 개발자 제안·답글', () => {
-    const r = roster(
-      [req({ id: 'a', status: 'check' }), req({ id: 'b', kind: 'proposal', createdBy: 'd', createdAt: '2026-12-03T00:00:00Z' }), req({ id: 'c' }), req({ id: 'd', status: 'done', done: true })],
-      [cm({ requestId: 'c', createdAt: '2026-12-03T05:00:00Z' })],
-    );
-    expect(devBadgeCount(r, 'teacher', null, 'u1')).toBe(3);
-    // 마지막 본 뒤에 올라온 것만: 확인해 주세요(a)는 계속 센다
-    expect(devBadgeCount(r, 'teacher', '2026-12-03T06:00:00Z', 'u1')).toBe(1);
-  });
-
-  it('개발자: 새 요청 + 선생님 답글. 자기 글은 세지 않는다', () => {
-    const r = roster(
-      [req({ id: 'a', createdAt: '2026-12-03T00:00:00Z' }), req({ id: 'b', kind: 'proposal', createdBy: 'd' })],
-      [cm({ id: 'x', requestId: 'b', authorRole: 'teacher', createdBy: 'u1', createdAt: '2026-12-03T01:00:00Z' }), cm({ id: 'y', requestId: 'b', authorRole: 'developer', createdBy: 'd' })],
-    );
-    expect([...attentionIds(r, 'developer', '2026-12-02T00:00:00Z', 'd')].sort()).toEqual(['a', 'b']);
-    expect(devBadgeCount(r, 'developer', '2026-12-04T00:00:00Z', 'd')).toBe(0);
-  });
-
-  it('끝난 요청은 세지 않는다', () => {
-    expect(devBadgeCount(roster([req({ status: 'done', done: true })], [cm()]), 'teacher', null)).toBe(0);
+  it('시각 표시는 "12/18 9:23"', () => {
+    expect(stamp('2026-12-18T00:23:00+09:00')).toMatch(/^12\/1[78] \d{1,2}:23$/);
   });
 });
 
-describe('전체 복사', () => {
-  it('진행 중인 것만, 제안 표시와 대화 포함', () => {
-    const text = copyText([req({ id: 'a', text: '첫 줄\n둘째 줄' }), req({ id: 'p', kind: 'proposal', text: '제안', sort: 2 }), req({ id: 'z', status: 'done', done: true, text: '끝' })], [cm({ requestId: 'a', body: '답글' })]);
+describe('대화방 순서', () => {
+  it('오래된 글이 위, 맨 아래가 최신. 답글은 글 바로 아래(오래된 순)', () => {
+    const rows = [req({ id: 'b', createdAt: '2026-12-10T00:00:00Z' }), req({ id: 'a', createdAt: '2026-12-05T00:00:00Z' }), req({ id: 'c', createdAt: '2026-12-15T00:00:00Z', kind: 'proposal' })];
+    const comments = [cm({ id: 'x2', requestId: 'a', createdAt: '2026-12-16T00:00:00Z' }), cm({ id: 'x1', requestId: 'a', createdAt: '2026-12-11T00:00:00Z' })];
+    const items = chatItems(roster(rows, comments), false);
+    expect(items.map((i) => i.request.id)).toEqual(['a', 'b', 'c']);
+    expect(items[0].replies.map((c) => c.id)).toEqual(['x1', 'x2']);
+  });
+
+  it('[안 고친 것만]이면 완료 글을 숨긴다', () => {
+    const rows = [req({ id: 'a' }), req({ id: 'b', status: 'done', done: true, doneAt: '2026-12-12T00:00:00Z' }), req({ id: 'c', status: 'check' })];
+    expect(chatItems(roster(rows), true).map((i) => i.request.id)).toEqual(['a', 'c']);
+    expect(chatItems(roster(rows), false)).toHaveLength(3);
+  });
+});
+
+describe('탭 숫자(K5)', () => {
+  const seen = '2026-12-10T00:00:00Z';
+
+  it('개발자 빨간 숫자 = 본 뒤 원장님이 쓴 글 + 원장님 답글 (개발자 글·답글은 세지 않는다)', () => {
+    const r = roster(
+      [
+        req({ id: 'old', createdAt: '2026-12-09T00:00:00Z' }),
+        req({ id: 'new1', createdAt: '2026-12-11T00:00:00Z' }),
+        req({ id: 'new2', createdAt: '2026-12-12T00:00:00Z', status: 'done', done: true, doneAt: '2026-12-13T00:00:00Z' }),
+        req({ id: 'mine', kind: 'proposal', createdAt: '2026-12-12T00:00:00Z' }),
+      ],
+      [cm({ id: 't', authorRole: 'teacher', createdAt: '2026-12-14T00:00:00Z' }), cm({ id: 'tOld', authorRole: 'teacher', createdAt: '2026-12-08T00:00:00Z' }), cm({ id: 'd', authorRole: 'developer', createdAt: '2026-12-14T00:00:00Z' })],
+    );
+    expect(developerBadge(r, seen)).toBe(3);
+    expect(devBadgeCount(r, 'developer', seen)).toBe(3);
+  });
+
+  it('원장님 초록 숫자 = 본 뒤 개발자가 [완료]한 글 + 개발자 답글 (개발자 새 글·원장님 글은 세지 않는다)', () => {
+    const r = roster(
+      [
+        req({ id: 'a', status: 'done', done: true, doneAt: '2026-12-11T00:00:00Z' }),
+        req({ id: 'b', status: 'done', done: true, doneAt: '2026-12-09T00:00:00Z' }),
+        req({ id: 'c', createdAt: '2026-12-12T00:00:00Z' }),
+        req({ id: 'p', kind: 'proposal', createdAt: '2026-12-12T00:00:00Z' }),
+      ],
+      [cm({ id: 'd1', createdAt: '2026-12-12T00:00:00Z' }), cm({ id: 'd2', createdAt: '2026-12-02T00:00:00Z' }), cm({ id: 't1', authorRole: 'teacher', createdAt: '2026-12-12T00:00:00Z' })],
+    );
+    expect(teacherBadge(r, seen)).toBe(2);
+    expect(devBadgeCount(r, 'teacher', seen)).toBe(2);
+  });
+
+  it('완료를 취소하면 초록 숫자에서 빠진다. 처음 보는 기기: 원장님 0, 개발자는 안 고친 글만', () => {
+    const undone = roster([req({ id: 'a', status: 'done', done: true, doneAt: '2026-12-11T00:00:00Z' })]);
+    expect(teacherBadge(roster([undoDone(undone.devRequests[0])]), seen)).toBe(0);
+    const all = roster([req({ id: 'a' }), req({ id: 'b', status: 'done', done: true, doneAt: '2026-12-11T00:00:00Z' })], [cm({ authorRole: 'developer' })]);
+    expect(teacherBadge(all, null)).toBe(0);
+    expect(developerBadge(all, null)).toBe(1);
+  });
+});
+
+describe('시각 비교', () => {
+  it('Z·+09:00 표기가 섞여도 시간값으로 비교한다', () => {
+    const r = roster([req({ id: 'a', createdAt: '2026-12-18T09:23:00+09:00' })]);
+    // 09:23 KST = 00:23Z → 01:30Z에 본 뒤가 아니다
+    expect(developerBadge(r, '2026-12-18T01:30:00.000Z')).toBe(0);
+    expect(developerBadge(r, '2026-12-18T00:00:00.000Z')).toBe(1);
+  });
+});
+
+describe('안 고친 것 복사', () => {
+  it('완료 안 된 원장님 글 + 그 답글만(개발자 제안·완료 글은 뺀다)', () => {
+    const text = copyText(
+      [req({ id: 'a', text: '첫 줄\n둘째 줄' }), req({ id: 'p', kind: 'proposal', text: '제안', sort: 2 }), req({ id: 'z', status: 'done', done: true, text: '끝' })],
+      [cm({ requestId: 'a', body: '답글' })],
+    );
     expect(text).toContain('- 첫 줄\n  둘째 줄');
-    expect(text).toContain('[제안] 제안');
     expect(text).toContain('개발자: 답글');
+    expect(text).not.toContain('제안');
     expect(text).not.toContain('끝');
   });
 });

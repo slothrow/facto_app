@@ -105,7 +105,7 @@ function Shell() {
                   {t.label}
                 </button>
                 {n > 0 && (
-                  <span className="pointer-events-none absolute top-[7px] left-1/2 ml-[7px] flex h-4 min-w-4 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-extrabold text-white" aria-label={`${n}개`}>
+                  <span className={`pointer-events-none absolute top-[7px] left-1/2 ml-[7px] flex h-4 min-w-4 items-center justify-center rounded-full px-1 text-[10px] font-extrabold text-white ${t.id === 'dev' && me.role === 'teacher' ? 'bg-[#15803D]' : 'bg-danger'}`} aria-label={`${n}개`}>
                     {n}
                   </span>
                 )}

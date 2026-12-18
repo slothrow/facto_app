@@ -50,18 +50,22 @@ describe('토요보강', () => {
     expect([5, 6, 7].map(slotCrowded)).toEqual([false, true, true]);
   });
 
-  it('같은 타임 두 번은 안 되고, 같은 날 두 타임까지는 되고, 세 번째는 막힌다', () => {
+  it('같은 타임 두 번만 막고, 같은 날 3·4타임도 들어가며 순번은 1/N…N/N', () => {
     let r = roster();
     r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '10:00')));
     expect(planAddBooking(r, 's1', '2026-11-28', '10:00')).toMatchObject({ ok: false, reason: '이미 이 타임에 들어 있어요' });
     r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '11:30')));
-    expect(planAddBooking(r, 's1', '2026-11-28', '12:00')).toMatchObject({ ok: false, reason: '한 아이는 하루 두 타임까지예요' });
+    r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '12:00')));
+    r = applyChange(r, ok(planAddBooking(r, 's1', '2026-11-28', '12:30')));
+    expect(planAddBooking(r, 's1', '2026-11-28', '12:30')).toMatchObject({ ok: false, reason: '이미 이 타임에 들어 있어요' });
     // 다른 학생은 같은 타임에 들어갈 수 있다
     expect(planAddBooking(r, 's2', '2026-11-28', '10:00').ok).toBe(true);
-    // 두 타임이면 칩에 1/2, 2/2
+    // 네 타임이면 칩에 1/4 … 4/4
     const slots = monthMakeup(data, r, '2026-11').days[0].slots;
-    expect(slots.find((x) => x.time === '10:00')!.entries[0].ordinal).toEqual({ n: 1, of: 2 });
-    expect(slots.find((x) => x.time === '11:30')!.entries[0].ordinal).toEqual({ n: 2, of: 2 });
+    expect(slots.find((x) => x.time === '10:00')!.entries.find((e) => e.booking.studentId === 's1')!.ordinal).toEqual({ n: 1, of: 4 });
+    expect(slots.find((x) => x.time === '11:30')!.entries[0].ordinal).toEqual({ n: 2, of: 4 });
+    expect(slots.find((x) => x.time === '12:00')!.entries[0].ordinal).toEqual({ n: 3, of: 4 });
+    expect(slots.find((x) => x.time === '12:30')!.entries[0].ordinal).toEqual({ n: 4, of: 4 });
   });
 
   it('예약 옮기기: 옮길 날 다른 예약이 같은 타임이면 막는다', () => {

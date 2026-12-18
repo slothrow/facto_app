@@ -14,7 +14,7 @@ export function NameParts({ name, size = 16, subSize = 12, className = '' }: { n
         </small>
       )}
       {note && (
-        <span className="block font-semibold whitespace-normal break-words text-[#9A5B13]" style={{ fontSize: 11, lineHeight: '13px', paddingLeft: 5 }}>
+        <span className="block font-semibold whitespace-normal text-[#9A5B13]" style={{ fontSize: 11, lineHeight: '13px', paddingLeft: 5, wordBreak: 'keep-all', overflowWrap: 'anywhere' }}>
           {note}
         </span>
       )}

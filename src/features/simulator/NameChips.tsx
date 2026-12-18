@@ -214,12 +214,20 @@ export function NameChips({
     >
       {shown.map((c) =>
         editId === c.id ? (
-          <input
+          <textarea
             key={c.id}
             autoFocus
+            rows={1}
             value={draft}
             aria-label={`${c.text} 고치기`}
-            onChange={(e) => setDraft(e.target.value)}
+            ref={(el) => {
+              // 글이 길면 여러 줄로 자라서 앞 글자까지 전부 보이게
+              if (el) {
+                el.style.height = 'auto';
+                el.style.height = `${el.scrollHeight}px`;
+              }
+            }}
+            onChange={(e) => setDraft(e.target.value.replace(/\n/g, ' '))}
             onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
             onBlur={commit}
             onKeyDown={(e) => {
@@ -231,7 +239,7 @@ export function NameChips({
                 endEdit();
               }
             }}
-            className="h-9 min-w-[8rem] max-w-full flex-1 rounded-full border-2 border-pri bg-white px-3 text-[14px] font-bold outline-none"
+            className="block min-h-9 w-full basis-full resize-none overflow-hidden rounded-[18px] border-2 border-pri bg-white px-3 py-1.5 text-[14px] leading-[1.35] font-bold outline-none"
             style={{ outline: 'none' }}
           />
         ) : (

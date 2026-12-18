@@ -39,6 +39,38 @@ export function compactTrialTime(text: string): string {
   return t;
 }
 
+/** 글 앞의 시간 표기("7시", "6시반", "6:40", "6시 40분")를 뺀 나머지. 같은 아이를 두 번 적었는지 비교할 때 쓴다 */
+export function trialRest(text: string): string {
+  const t = text.trim();
+  const rest = t
+    .replace(/^\d{1,2}\s*시\s*반/, '')
+    .replace(/^\d{1,2}\s*시\s*\d{1,2}\s*분/, '')
+    .replace(/^\d{1,2}\s*:\s*\d{2}/, '')
+    .replace(/^\d{1,2}\s*시/, '');
+  return rest.replace(/\s+/g, ' ').trim();
+}
+
+/** 그날 체험 전부(반에 붙은 것 + 안 붙은 것). 시간 글자 순 → 만든 순(저장된 순서). 빈 글은 맨 뒤 */
+export function trialsOfDay(roster: Pick<RosterData, 'trialLessons' | 'waitlist'>, date: string): TrialLessonRow[] {
+  const rows = roster.trialLessons.filter((t) => t.date === date);
+  // 정렬 열쇠 = 글 앞의 시간("6:30", "7시")만. 시간이 없으면 빈 글자(맨 뒤)
+  const key = (t: TrialLessonRow) => {
+    const m = compactTrialTime(trialText(roster, t)).match(/^(\d{1,2})(?::(\d{2})|시)/);
+    return m ? `${m[1].padStart(2, '0')}:${m[2] ?? '00'}` : '';
+  };
+  return rows
+    .map((t, i) => ({ t, i, k: key(t) }))
+    .sort((a, b) => (a.k === '' ? 1 : 0) - (b.k === '' ? 1 : 0) || (a.k < b.k ? -1 : a.k > b.k ? 1 : 0) || a.i - b.i)
+    .map((x) => x.t);
+}
+
+/** 새로 적은 글과 "시간 뺀 나머지"가 같은 기존 체험(그날). 없으면 null */
+export function similarTrial(roster: Pick<RosterData, 'trialLessons' | 'waitlist'>, date: string, text: string, exceptId?: string): TrialLessonRow | null {
+  const rest = trialRest(text);
+  if (!rest) return null;
+  return roster.trialLessons.find((t) => t.date === date && t.id !== exceptId && trialRest(trialText(roster, t)) === rest) ?? null;
+}
+
 /** 새 체험 칸(빈 글). 글은 전부 memo에, name은 '' (DB 구조는 그대로) */
 export const newTrial = (date: string, classId: string | null = null): TrialLessonRow => ({
   id: newId(),

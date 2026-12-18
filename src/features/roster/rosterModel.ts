@@ -180,9 +180,14 @@ export function rosterSummary(
   };
 }
 
-/** 반 머리줄: 시작 시간("5:40")과 인원("4/4"), 50분이 아니면 아래 작은 "90분 수업" */
-export function classHeaderParts(cls: Pick<ClassRow, 'startTime'>, count: number, minutes: number): { time: string; count: string; long: string | null } {
-  return { time: shortTime(cls.startTime), count: `${count}/${CAPACITY}`, long: minutes !== CLASS_MINUTES ? `${minutes}분 수업` : null };
+/** 반 머리줄: 시작 시간("5:40")과 학년("초1", 없으면 ''), 인원("4/4")은 칸 아래 오른쪽. 50분이 아니면 아래 작은 "90분 수업" */
+export function classHeaderParts(
+  cls: Pick<ClassRow, 'startTime'>,
+  count: number,
+  minutes: number,
+  gradeCode: number | null = null,
+): { time: string; grade: string; count: string; long: string | null } {
+  return { time: shortTime(cls.startTime), grade: gradeCode === null ? '' : gradeLabel(gradeCode), count: `${count}/${CAPACITY}`, long: minutes !== CLASS_MINUTES ? `${minutes}분 수업` : null };
 }
 
 /** 학생 목록 나누기: 재원 / 휴원 / 퇴원(맨 아래 접힘) */
